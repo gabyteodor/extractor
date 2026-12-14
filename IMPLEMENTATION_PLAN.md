@@ -1,0 +1,211 @@
+# Implementation Plan: Elemental Synthesis - Spec-Based Guide
+
+## Overview
+This plan implements the "Elemental Synthesis" game specification based on the comprehensive updates to `GAME_SPEC.md`. The plan is organized by priority and incorporates all clarifications from our question-answering session.
+
+## Implementation Priority Order
+
+### Phase 1: Core Foundation (Weeks 1-3)
+**1.1 Atoms & Electrons (Spec: Section 2)**
+- Implement atom types 1-99 with electron distribution across 4 areas (Top/Right/Bottom/Left)
+- Electron capacity: 0-4 per area
+- Orientation matters: atom with 1e on left ≠ atom with 1e on right/top/bottom
+- **Deliverable**: Atom type definitions, electron state validation
+
+**1.2 Compound Notation (Spec: Section 2.4)**
+- Implement notation: `*-*` (horizontal), `| |` (vertical)
+- Rotations not equivalent, 90-degree links only
+- **Deliverable**: Compound parser, notation validation
+
+**1.3 Basic Component Anatomy (Spec: Section 4.1)**
+- Component data structure with typeId, tier, position, rotation, inputs, outputs
+- State machine: Idle | Processing | WaitingInput | WaitingOutput | Error
+- **Deliverable**: Base Component class, rotation handling
+
+### Phase 2: Production & Fusing (Weeks 4-6)
+**2.1 Production Components (Spec: Section 4.2)**
+- EE (Electron Emitter): produces electrons per second, 4 outputs
+- CS (Core Stabilizer): produces element X per second, 2 outputs
+- AP (Atom Producer): combines EE+CS inputs, probability-based electron attachment (15/45/35/4/1 distribution)
+- **Deliverable**: Production system, AP probability distribution
+
+**2.2 Atom Accelerator (Spec: Section 4.2 - New)**
+- AA takes 2 same-type atoms X, produces 1 atom nucleus X→2X (where 2X < 100)
+- **Linear probability distribution**: P(Q) = k × (2X - Q + 1) where k = 200/((X+1)(X+2))
+- **Example X=10**: 16.67%→10, 15.15%→11, …, 1.52%→20 (sums to 100%)
+- **Electrons preserved**, only nucleus changes
+- **Limit**: 2X ≥ 100 not allowed
+- **Deliverable**: AA component, probability calculator
+
+**2.3 Atomic Fuser (Spec: Section 4.5)**
+- FZ: fuses 2 atoms into 1 compound
+- Random valid fusion direction following linking rules
+- **Deliverable**: FZ component, fusion logic
+
+**2.4 Compound Fuser (Spec: Section 4.6)**
+- CF: fuses 2 compounds with 6-step algorithm
+  1. Map compounds to 1-unit grids
+  2. Find linkable atoms (electrons ≥1, not saturated)
+  3. Match opposite-side pairing (top↔bottom, left↔right)
+  4. Position 2nd compound 1 unit from 1st atom
+  5. Check overlaps (atom positions + link directions)
+  6. Pick random valid combination
+- **Positioning rule**: A top→B bottom only, A left→B right only
+- **Overlap detection**: Same atom pairing = overlap; geometric overlaps excluded
+- **Deliverable**: CF component with full fusion algorithm
+
+### Phase 3: Filters & Compounds (Weeks 7-9)
+**3.1 Filter Components (Spec: Section 4.3)**
+- EF (Electron Filter): routes based on per-side electron conditions
+- NF (Nucleus Filter): routes based on nucleus number match only
+
+**3.2 Compound Filters (Spec: Section 4.9 - New)**
+- CNF (Number Filter): detects nucleus number in compound
+- CLF (Length Filter): determines max atom count in compound
+- CCF (Cyclic Filter): detects cycles/loops in compound structure
+- CBF (Bound Filter): checks electron bound count (1-4)
+- CSF (Shape Filter): checks exact shape/grid footprint
+- **Deliverable**: All 5 filter types, evaluation engine
+
+### Phase 4: Inventory & Economy (Weeks 10-12)
+**4.1 Inventory System (Spec: Section 8.2)**
+- 10-slot player inventory
+- Components buyable and storable (1 slot each)
+- Components consumed per schematic usage
+- **Deliverable**: Inventory system, component storage/retrieval
+
+**4.2 Money & Economy (Spec: Section 9)**
+- Atom money: X × (A+B+C+D) × (number of 4s)
+- Compound money: [Money(X1)+Money(X2)] × bond_multiplier
+- Bond multipliers: 1(weak)-4(powerful)
+- **Deliverable**: Money calculation, selling mechanic
+
+**4.3 Schematix Feature (Spec: Section 10)**
+- One price only: schematicPrice (blueprint fee) at listing/purchase
+- Per-usage componentCost deducted from buyer's balance
+- Unlimited usage after purchase
+- **Deliverable**: Market system, schematic blueprint + usage cost
+
+### Phase 5: Advanced Features (Weeks 13-15)
+**5.1 Tech Tree (Spec: Section 6)**
+- DAG-based tech tree with points + money prerequisites
+- Inventory/container upgrades as tech nodes
+- **Deliverable**: Tech tree unlock system
+
+**5.2 FZ (Atomic Fuser) & CF (Compound Fuser) Integration**
+- Full fusion algorithm with overlap detection
+- Positioning: opposite-side rule (top↔bottom, left↔right)
+- **Deliverable**: FZ and CF components functional
+
+**5.3 Notation & Visuals**
+- Proper grid-aligned atom/link rendering
+- 90-degree links only
+- **Deliverable**: Canvas 2D rendering, grid system
+
+## Detailed Implementation by Area
+
+### A. Probability & Statistics (From Question 1)
+**Formula**: P(Q) = k × (2X - Q + 1) for Q ∈ [X, 2X]
+- k = 200.0 / ((X + 1) × (X + 2))
+- Valid for any X where 2X < 100
+- X=1: P(1)=66.67%, P(2)=33.33%
+- X=10: 11 outcomes with probabilities 16.67%→1.52%
+- **Implementation**: Pre-computed lookup table per X value, or direct formula calculation
+
+**Key Properties Verified**:
+- ✅ Probabilities sum to 100%
+- ✅ Monotonically decreasing: P(X) > P(X+1) > ... > P(2X)
+- ✅ P(2X) > 0 (e.g., 1.52% for X=10) — "very low but not impossible"
+- ✅ Increases as X decreases (higher absolute probabilities)
+
+### B. CF Algorithm (From Questions 2-3)
+**6-Step Algorithm**:
+1. Map compounds to 1-unit grid (relative atom positions)
+2. Identify linkable atoms (sides with ≥1 electrons, not all 4 saturated)
+3. For each loose side, find opposite-side match in other compound (≥1 electrons, ≠ -1)
+4. Position 2nd compound: opposite to its linkable side
+   - Bottom→on top of 1st, Top→under 1st, Left→right of 1st, Right→left of 1st
+5. Check overlaps:
+   - Atom overlaps: same grid cell occupied
+   - Link overlaps: same atom pairing from both compounds
+6. Collect valid combinations, pick random
+
+**Positioning Rules Confirmed**:
+- A top→B bottom: place B "under" A (B's bottom ↔ A's top)
+- A left→B right: place B "right of" A (B's left ↔ A's right)
+- A bottom→B top: place B "above" A
+- A right→B left: place B "left of" A
+
+### D. Component Cost (From Question 4)
+**Tech Tree Level Scaling**:
+- Each component type has baseCost and techScale
+- componentCost = baseCost × techLevelMultiplier
+- Example config:
+  - EE, CS: base=3, scales with tech tier
+  - AP, EF, NF: base=5, techScale=1.5
+  - EH, Rotator: base=8, techScale=2.0
+  - AA, CF, FZ: base=15, techScale=2.5
+- **Config file**: JSON with componentCosts mapping
+- **UI**: Web app can adjust these values (per user request)
+
+### E. Filter Evaluation (From Question 7 - Deferred)
+**To be implemented during Phase 3**:
+- CNF: compound.contains(nucleusNumber)
+- CLF: max(atomCount) ≥ threshold
+- CCF: has cycle in link graph
+- CBF: count of loose electron sides = target
+- CSF: shape matches grid footprint pattern
+
+## Testing Plan
+
+### Unit Tests (Per Spec Section 13)
+- **Core.Tests**: Atom definitions, electron calculations, money formulas, component types
+- **Application.Tests**: Production logic, probability distributions, filter evaluation, fusion algorithm, money earning
+- **Web.Tests**: Schematic marketplace UI, MediatR dispatch, component placement
+
+**Test Data**: Use fictional elements (numbers 1-99), never real chemistry. All test fixtures live in respective test projects.
+
+**Coverage Requirements**:
+- 100% of projects referenced in Section 12 have test projects
+- 100% of UI components/pages have bUnit tests
+- Tests run on every build/CI pull request; failing test blocks merge
+
+## Milestones (From Spec Section 18)
+
+**M1**: Solution & Core domain with Core/Infrastructure/Application/Web projects + MediatR 12.x
+**M2**: MediatR wiring + grid placement + Canvas 2D rendering
+**M3**: Inventory & Containers (10 slots, capacity upgrades)
+**M4**: Money & Selling (atom/compond formulas)
+**M5**: Production components (EE, CS, AP with probability distribution)
+**M6**: Server-side game tick loop
+**M7**: Filter components (EF, NF)
+**M8**: Enhancer component (EH)
+**M9**: Connections & transformation (Rotator, Atom Mirror, Reverser)
+**M10**: Recipes & synthesis
+**M11**: Tech tree with inventory/container upgrades + money costs
+**M12**: Exploration (map ruins, data samples)
+**M13**: Win condition (Pattern Match component)
+**M14**: Save/load (JSON export/inventory/container/money state)
+**M15**: Logging pipelines (MediatR behaviors)
+**M16**: Polish & full test coverage
+
+## Risk Mitigation
+
+1. **Probability Distribution**: Use pre-computed lookup tables for MVP; formula can be added later for flexibility
+2. **CF Overlap Detection**: Implement atom pairing overlap first, then add geometric overlap checking in subsequent iteration
+3. **Component Cost Balancing**: Start with fixed base costs; add tech tree scaling in Phase 4; provide config file for easy balancing
+4. **Grid Alignment**: Use fixed grid coordinates (100px per cell) from the start to avoid positioning issues
+5. **Link Validation**: Start with opposite-side rule only; add overlap detection in subsequent iteration
+
+## Deliverables
+
+**Upon completion of all phases**:
+- Fully functional game with all specified components
+- Web configurator JSON structure (Section 19)
+- Complete test coverage (100% per spec requirements)
+- Save/load functionality with inventory/container/money state
+- Market system with schematics and pricing
+- All 5 compound filters operational
+- Tech tree with upgrade prerequisites
+
+This plan provides a clear roadmap for implementing the full specification while incorporating all clarifications from our review process. Each phase builds upon the previous, ensuring foundation-first development consistent with the spec's "Core-first" approach.
