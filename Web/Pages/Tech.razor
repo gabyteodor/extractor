@@ -17,11 +17,12 @@
     <div class="tech-nodes">
         @foreach (var node in GameState.TechTree.GetPurchasedNodes())
         {
-            <div class="tech-node purchased">@node.Name</div>
+            <div class="tech-node purchased" title="@node.Description">@node.Name</div>
         }
         @foreach (var node in GameState.TechTree.GetUnlockedNodes().Where(n => !n.IsPurchased))
         {
-            <div class="tech-node unlocked" @onclick="async () => await PurchaseNode(node.Id)">
+            <div class="tech-node unlocked" @onclick="async () => await PurchaseNode(node.Id)"
+                 title="@node.Description">
                 @node.Name - @node.CostMoney.ToString("F0") money
             </div>
         }

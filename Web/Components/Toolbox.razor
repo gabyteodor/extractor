@@ -18,7 +18,7 @@
                     <li>
                         <button class="toolbox-entry @(entry.TypeId == SelectedTypeId ? "selected" : "")"
                                 disabled="@(!unlocked)"
-                                title="@(unlocked ? entry.Name : lockReason)"
+                                title="@(unlocked ? (entry.Description ?? entry.Name) : lockReason)"
                                 @onclick="() => Select(entry)">
                             <span class="toolbox-icon">@entry.Icon</span>
                             <span class="toolbox-text">

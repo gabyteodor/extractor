@@ -22,30 +22,48 @@ public static class ComponentCatalog
     public static IReadOnlyList<ComponentCatalogEntry> All { get; } = new List<ComponentCatalogEntry>
     {
         // Production (Spec 4.2)
-        new("EE", "Electron Emitter", ComponentCategory.Production, "⚡", "ee_unlock", availableAtStart: true),
-        new("CS", "Core Stabilizer", ComponentCategory.Production, "⚛️", "cs_unlock", availableAtStart: true),
-        new("AP", "Atom Producer", ComponentCategory.Production, "🏭", "ap_unlock", availableAtStart: true),
-        new("AA", "Atom Accelerator", ComponentCategory.Production, "💥", "aa_unlock", availableAtStart: true),
+        new("EE", "Electron Emitter", ComponentCategory.Production, "⚡", "ee_unlock", availableAtStart: true,
+            description: "Produces 1 electron per second from each of its 4 outputs. No inputs required."),
+        new("CS", "Core Stabilizer", ComponentCategory.Production, "⚛️", "cs_unlock", availableAtStart: true,
+            description: "Produces element X per second with 2 alternating outputs. No inputs required."),
+        new("AP", "Atom Producer", ComponentCategory.Production, "🏭", "ap_unlock", availableAtStart: true,
+            description: "Combines EE and CS inputs to produce atoms using probability-based electron attachment (15/45/35/4/1 distribution)."),
+        new("AA", "Atom Accelerator", ComponentCategory.Production, "💥", "aa_unlock", availableAtStart: true,
+            description: "Fuses 2 same-type atoms into 1 atom with nucleus X→2X using linear probability. 2X must be < 100."),
 
         // Filters (Spec 4.3 and 4.9)
-        new("EF", "Electron Filter", ComponentCategory.Filters, "🎛️", availableAtStart: true),
-        new("NF", "Nucleus Filter", ComponentCategory.Filters, "🎯", availableAtStart: true),
-        new("CNF", "Compound Number Filter", ComponentCategory.Filters, "🔢", availableAtStart: true),
-        new("CLF", "Compound Length Filter", ComponentCategory.Filters, "📏", availableAtStart: true),
-        new("CCF", "Compound Cyclic Filter", ComponentCategory.Filters, "🔁", availableAtStart: true),
-        new("CBF", "Compound Bound Filter", ComponentCategory.Filters, "🔗", availableAtStart: true),
-        new("CSF", "Compound Shape Filter", ComponentCategory.Filters, "🧩", availableAtStart: true),
+        new("EF", "Electron Filter", ComponentCategory.Filters, "🎛️", availableAtStart: true,
+            description: "Routes atoms based on per-side electron conditions (exact/min/max/range)."),
+        new("NF", "Nucleus Filter", ComponentCategory.Filters, "🎯", availableAtStart: true,
+            description: "Routes atoms based on nucleus number match."),
+        new("CNF", "Compound Number Filter", ComponentCategory.Filters, "🔢", availableAtStart: true,
+            description: "Detects if a compound contains an atom with a specific nucleus number."),
+        new("CLF", "Compound Length Filter", ComponentCategory.Filters, "📏", availableAtStart: true,
+            description: "Checks if a compound's atom count is at or below a threshold."),
+        new("CCF", "Compound Cyclic Filter", ComponentCategory.Filters, "🔁", availableAtStart: true,
+            description: "Detects cycles/loops in compound link structure."),
+        new("CBF", "Compound Bound Filter", ComponentCategory.Filters, "🔗", availableAtStart: true,
+            description: "Checks if electron bound count is at or below a limit (1-4)."),
+        new("CSF", "Compound Shape Filter", ComponentCategory.Filters, "🧩", availableAtStart: true,
+            description: "Checks if a compound's grid footprint matches expected dimensions."),
 
         // Enhancer (Spec 4.4)
-        new("EH", "Electron Enhancer", ComponentCategory.Enhancer, "✨", "enhancer_unlock", availableAtStart: true),
+        new("EH", "Electron Enhancer", ComponentCategory.Enhancer, "✨", "enhancer_unlock", availableAtStart: true,
+            description: "Boosts production rate of connected components. 4 enhancement levels (+10% to +50%)."),
 
         // Transformation (Spec 4.5 - 4.7)
-        new("FZ", "Atomic Fuser", ComponentCategory.Transformation, "⚗️", "fz_unlock", availableAtStart: true),
-        new("CF", "Compound Fuser", ComponentCategory.Transformation, "🧪", "cf_unlock", availableAtStart: true),
-        new("ROT", "Rotator", ComponentCategory.Transformation, "🔄", null, availableAtStart: true),
-        new("MIR", "Atom Mirror", ComponentCategory.Transformation, "🪞", availableAtStart: true),
-        new("REV", "Reverser", ComponentCategory.Transformation, "↩️", availableAtStart: true),
-        new("PM", "Pattern Match", ComponentCategory.Transformation, "🏁", availableAtStart: true)
+        new("FZ", "Atomic Fuser", ComponentCategory.Transformation, "⚗️", "fz_unlock", availableAtStart: true,
+            description: "Fuses 2 atoms into 1 compound using opposite-side pairing (top↔bottom, left↔right). Tier 20."),
+        new("CF", "Compound Fuser", ComponentCategory.Transformation, "🧪", "cf_unlock", availableAtStart: true,
+            description: "Fuses 2 compounds using a 6-step fusion algorithm with overlap detection."),
+        new("ROT", "Rotator", ComponentCategory.Transformation, "🔄", null, availableAtStart: true,
+            description: "Rotates connected components 90 degrees clockwise."),
+        new("MIR", "Atom Mirror", ComponentCategory.Transformation, "🪞", availableAtStart: true,
+            description: "Mirrors atom structure across a horizontal or vertical axis."),
+        new("REV", "Reverser", ComponentCategory.Transformation, "↩️", availableAtStart: true,
+            description: "Reverses electron flow direction between connected ports."),
+        new("PM", "Pattern Match", ComponentCategory.Transformation, "🏁", availableAtStart: true,
+            description: "Win condition component. Checks if a compound matches a target pattern (nucleus, electron, shape, cyclic, bound).")
     };
 
     /// <summary>

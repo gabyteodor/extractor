@@ -1,11 +1,11 @@
 @inject GameStateService GameState
 
 <div class="info-panel">
-    <div class="info-stat">
+    <div class="info-stat" title="Your current money balance. Earned by selling atoms and compounds.">
         <span class="info-label">Money</span>
         <span class="info-value">@GameState.Money.ToString("F0")</span>
     </div>
-    <div class="info-stat">
+    <div class="info-stat" title="Your current atom count. Atoms are produced by production components and used for tech research.">
         <span class="info-label">Atoms</span>
         <span class="info-value">@GameState.Atoms.ToString("F0")</span>
     </div>

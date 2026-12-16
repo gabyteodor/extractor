@@ -41,6 +41,11 @@ public class ComponentCatalogEntry
     public bool AvailableAtStart { get; }
 
     /// <summary>
+    /// A short description of what the component does, shown as a tooltip in the toolbox.
+    /// </summary>
+    public string? Description { get; }
+
+    /// <summary>
     /// Creates a new catalog entry.
     /// </summary>
     /// <param name="typeId">The component type identifier.</param>
@@ -49,8 +54,9 @@ public class ComponentCatalogEntry
     /// <param name="icon">The toolbox emoji icon.</param>
     /// <param name="unlockTechId">The unlocking tech node id, or null.</param>
     /// <param name="availableAtStart">Whether the component is available at game start.</param>
+    /// <param name="description">A short description of what the component does.</param>
     public ComponentCatalogEntry(string typeId, string name, ComponentCategory category, string icon,
-        string? unlockTechId = null, bool availableAtStart = false)
+        string? unlockTechId = null, bool availableAtStart = false, string? description = null)
     {
         TypeId = typeId;
         Name = name;
@@ -58,5 +64,6 @@ public class ComponentCatalogEntry
         Icon = icon;
         UnlockTechId = unlockTechId;
         AvailableAtStart = availableAtStart;
+        Description = description;
     }
 }
