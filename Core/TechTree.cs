@@ -1,0 +1,348 @@
+// File: TechTree.cs
+// Purpose: DAG-based tech tree with points + money prerequisites.
+// Spec: Section 6 - Tech Tree
+// Part of: Elemental Synthesis - Game Specification
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ElementalSynthesis.Core;
+
+/// <summary>
+/// Represents a node in the tech tree.
+/// </summary>
+public class TechNode
+{
+    /// <summary>
+    /// The unique identifier for this tech node.
+    /// </summary>
+    public string Id { get; }
+
+    /// <summary>
+    /// The human-readable name of this tech node.
+    /// </summary>
+    public string Name { get; }
+
+    /// <summary>
+    /// The description of this tech node.
+    /// </summary>
+    public string Description { get; }
+
+    /// <summary>
+    /// The cost in atoms to unlock this tech.
+    /// </summary>
+    public double CostAtoms { get; }
+
+    /// <summary>
+    /// The cost in money to unlock this tech.
+    /// </summary>
+    public double CostMoney { get; }
+
+    /// <summary>
+    /// The prerequisite tech node IDs (DAG - can have multiple prerequisites).
+    /// </summary>
+    public List<string> Prerequisites { get; }
+
+    /// <summary>
+    /// Whether this tech node is unlocked.
+    /// </summary>
+    public bool IsUnlocked { get; set; }
+
+    /// <summary>
+    /// Whether this tech node has been purchased.
+    /// </summary>
+    public bool IsPurchased { get; set; }
+
+    /// <summary>
+    /// Creates a new TechNode.
+    /// </summary>
+    /// <param "id">The unique identifier.</param>
+    /// <param "name">The display name.</param>
+    /// <param "description">The description.</param>
+    /// <param "costAtoms">The atom cost.</param>
+    /// <param "costMoney">The money cost.</param>
+    /// <param "prerequisites">The prerequisite node IDs.</param>
+    public TechNode(string id, string name, string description, double costAtoms, double costMoney, List<string> prerequisites = null)
+    {
+        Id = id;
+        Name = name;
+        Description = description;
+        CostAtoms = costAtoms;
+        CostMoney = costMoney;
+        Prerequisites = prerequisites ?? new List<string>();
+        IsUnlocked = false;
+        IsPurchased = false;
+    }
+}
+
+/// <summary>
+/// Tech Tree management system.
+/// DAG-based tech tree with points + money prerequisites.
+/// Inventory/container upgrades are tech nodes.
+/// </summary>
+public class TechTree
+{
+    /// <summary>
+    /// All tech nodes in the tree.
+    /// </summary>
+    private Dictionary<string, TechNode> _nodes;
+
+    /// <summary>
+    /// The player's current atom count.
+    /// </summary>
+    public double Atoms { get; set; }
+
+    /// <summary>
+    /// The player's current money count.
+    /// </summary>
+    public double Money { get; set; }
+
+    /// <summary>
+    /// Creates a new TechTree with default nodes.
+    /// </summary>
+    public TechTree()
+    {
+        _nodes = new Dictionary<string, TechNode>();
+
+        // Initialize default tech nodes
+        InitializeDefaultNodes();
+    }
+
+    /// <summary>
+    /// Initializes the default tech nodes for the game.
+    /// </summary>
+    private void InitializeDefaultNodes()
+    {
+        // Tier 1: Basic unlocks
+        _nodes["ee_unlock"] = new TechNode(
+            "ee_unlock",
+            "Electron Emitter Unlock",
+            "Unlocks the Electron Emitter component",
+            costAtoms: 0,
+            costMoney: 50,
+            prerequisites: null);
+
+        _nodes["cs_unlock"] = new TechNode(
+            "cs_unlock",
+            "Core Stabilizer Unlock",
+            "Unlocks the Core Stabilizer component",
+            costAtoms: 0,
+            costMoney: 75,
+            prerequisites: null);
+
+        _nodes["ap_unlock"] = new TechNode(
+            "ap_unlock",
+            "Atom Producer Unlock",
+            "Unlocks the Atom Producer component",
+            costAtoms: 0,
+            costMoney: 100,
+            prerequisites: new List<string> { "ee_unlock", "cs_unlock" });
+
+        // Tier 2: Production upgrades
+        _nodes["ee_capacity"] = new TechNode(
+            "ee_capacity",
+            "EE Production Capacity",
+            "Increases EE production rate by 50%",
+            costAtoms: 10,
+            costMoney: 150,
+            prerequisites: new List<string> { "ee_unlock" });
+
+        _nodes["cs_capacity"] = new TechNode(
+            "cs_capacity",
+            "CS Production Capacity",
+            "Increases CS production rate by 50%",
+            costAtoms: 10,
+            costMoney: 150,
+            prerequisites: new List<string> { "cs_unlock" });
+
+        // Tier 3: Advanced components
+        _nodes["aa_unlock"] = new TechNode(
+            "aa_unlock",
+            "Atom Accelerator Unlock",
+            "Unlocks the Atom Accelerator component",
+            costAtoms: 0,
+            costMoney: 200,
+            prerequisites: new List<string> { "ap_unlock" });
+
+        _nodes["fz_unlock"] = new TechNode(
+            "fz_unlock",
+            "Atomic Fuser Unlock",
+            "Unlocks the Atomic Fuser component",
+            costAtoms: 0,
+            costMoney: 250,
+            prerequisites: new List<string> { "ap_unlock" });
+
+        // Tier 4: Inventory upgrades
+        _nodes["inventory11"] = new TechNode(
+            "inventory11",
+            "Inventory Expansion (11 slots)",
+            "Increases inventory from 10 to 11 slots",
+            costAtoms: 5,
+            costMoney: 300,
+            prerequisites: new List<string> { "ee_unlock", "cs_unlock" });
+
+        _nodes["inventory12"] = new TechNode(
+            "inventory12",
+            "Inventory Expansion (12 slots)",
+            "Increases inventory from 11 to 12 slots",
+            costAtoms: 5,
+            costMoney: 350,
+            prerequisites: new List<string> { "inventory11" });
+
+        // Tier 5: Advanced features
+        _nodes["cf_unlock"] = new TechNode(
+            "cf_unlock",
+            "Compound Fuser Unlock",
+            "Unlocks the Compound Fuser component",
+            costAtoms: 0,
+            costMoney: 300,
+            prerequisites: new List<string> { "aa_unlock", "fz_unlock" });
+
+        _nodes["enhancer_unlock"] = new TechNode(
+            "enhancer_unlock",
+            "Enhancer Unlock",
+            "Unlocks the Enhancer component",
+            costAtoms: 0,
+            costMoney: 350,
+            prerequisites: new List<string> { "aa_unlock" });
+    }
+
+    /// <summary>
+    /// Gets a tech node by ID.
+    /// </summary>
+    /// <param "id">The node ID.</param>
+    /// <returns>The TechNode if found, null otherwise.</returns>
+    public TechNode GetNode(string id)
+    {
+        if (_nodes.TryGetValue(id, out var node))
+        {
+            return node;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Attempts to purchase a tech node.
+    /// </summary>
+    /// <param "id">The node ID to purchase.</param>
+    /// <returns>true if the purchase was successful; false if requirements not met.</returns>
+    public bool PurchaseNode(string id)
+    {
+        var node = GetNode(id);
+        if (node == null) return false;
+
+        // Check if already purchased
+        if (node.IsPurchased) return false;
+
+        // Check prerequisites
+        foreach (var prereqId in node.Prerequisites)
+        {
+            var prereqNode = GetNode(prereqId);
+            if (prereqNode == null || !prereqNode.IsPurchased)
+            {
+                return false; // Prerequisite not met
+            }
+        }
+
+        // Check atom cost
+        if (Atoms < node.CostAtoms)
+        {
+            return false; // Not enough atoms
+        }
+
+        // Check money cost
+        if (Money < node.CostMoney)
+        {
+            return false; // Not enough money
+        }
+
+        // Purchase the node
+        Atoms -= node.CostAtoms;
+        Money -= node.CostMoney;
+        node.IsPurchased = true;
+        node.IsUnlocked = true;
+
+        // Unlock all dependent nodes (nodes that have this node as a prerequisite)
+        UnlockDependents(node.Id);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Unlocks all tech nodes that have the specified node as a prerequisite.
+    /// </summary>
+    /// <param "nodeId">The ID of the node whose dependents to unlock.</param>
+    private void UnlockDependents(string nodeId)
+    {
+        foreach (var kvp in _nodes)
+        {
+            var node = kvp.Value;
+            if (!node.IsPurchased && node.Prerequisites.Contains(nodeId))
+            {
+                // Check if all prerequisites are now met
+                bool allPrereqsMet = node.Prerequisites.All(p => _nodes[p].IsPurchased);
+                if (allPrereqsMet)
+                {
+                    node.IsUnlocked = true;
+                    UnlockDependents(node.Id); // Recursively unlock dependents
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Unlocks a tech node without purchasing (for prerequisite-only unlocking).
+    /// </summary>
+    /// <param "id">The node ID to unlock.</param>
+    /// <returns>true if the node was unlocked successfully.</returns>
+    public bool UnlockNode(string id)
+    {
+        var node = GetNode(id);
+        if (node == null) return false;
+
+        // Check prerequisites
+        foreach (var prereqId in node.Prerequisites)
+        {
+            var prereqNode = GetNode(prereqId);
+            if (prereqNode == null || !prereqNode.IsPurchased)
+            {
+                return false; // Prerequisite not met
+            }
+        }
+
+        node.IsUnlocked = true;
+        UnlockDependents(id);
+        return true;
+    }
+
+    /// <summary>
+    /// Gets all unlocked tech nodes.
+    /// </summary>
+    /// <returns>A list of unlocked tech nodes.</returns>
+    public List<TechNode> GetUnlockedNodes()
+    {
+        return _nodes.Values.Where(n => n.IsUnlocked).ToList();
+    }
+
+    /// <summary>
+    /// Gets all purchased tech nodes.
+    /// </summary>
+    /// <returns>A list of purchased tech nodes.</returns>
+    public List<TechNode> GetPurchasedNodes()
+    {
+        return _nodes.Values.Where(n => n.IsPurchased).ToList();
+    }
+
+    /// <summary>
+    /// Returns a string representation of the tech tree.
+    /// </summary>
+    /// <returns>String describing the tech tree state.</returns>
+    public override string ToString()
+    {
+        int unlocked = _nodes.Values.Count(n => n.IsUnlocked);
+        int purchased = _nodes.Values.Count(n => n.IsPurchased);
+        return $"Tech Tree: {purchased}/{_nodes.Count} purchased, {unlocked} unlocked. Atoms: {Atoms}, Money: {Money:F1}";
+    }
+}

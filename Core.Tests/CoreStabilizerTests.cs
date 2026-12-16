@@ -1,0 +1,54 @@
+// File: CoreStabilizerTests.cs
+// Purpose: Unit tests for the CoreStabilizer (CS) component.
+// Spec: Section 4.2 - Production Components
+// Part of: Elemental Synthesis - Game Specification
+
+using NUnit.Framework;
+using ElementalSynthesis.Core;
+
+namespace ElementalSynthesis.Core.Tests;
+
+[TestFixture]
+public class CoreStabilizerTests
+{
+    [Test]
+    public void CoreStabilizer_TypeId_IsCS()
+    {
+        var cs = new CoreStabilizer((0, 0));
+        Assert.That(cs.TypeId, Is.EqualTo("CS"));
+    }
+
+    [Test]
+    public void CoreStabilizer_Tier_IsTwo()
+    {
+        var cs = new CoreStabilizer((0, 0));
+        Assert.That(cs.Tier, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void CoreStabilizer_ElementType_DefaultsToOne()
+    {
+        var cs = new CoreStabilizer((0, 0));
+        Assert.That(cs.ElementType, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void CoreStabilizer_Outputs_AreAlternating()
+    {
+        var cs = new CoreStabilizer((0, 0));
+
+        Assert.That(cs.Outputs.Top, Is.EqualTo(1));
+        Assert.That(cs.Outputs.Right, Is.EqualTo(0));
+        Assert.That(cs.Outputs.Bottom, Is.EqualTo(1));
+        Assert.That(cs.Outputs.Left, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void CoreStabilizer_Update_SetsStateToProcessing()
+    {
+        var cs = new CoreStabilizer((0, 0));
+        cs.Update(1.0);
+
+        Assert.That(cs.State, Is.EqualTo(ComponentState.Processing));
+    }
+}

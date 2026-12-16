@@ -1,0 +1,26 @@
+<Solution>
+  <Folder Name="/Application.Tests/">
+    <Project Path="Application.Tests/ElementalSynthesis.Application.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Application/">
+    <Project Path="Application/ElementalSynthesis.Application.csproj" />
+  </Folder>
+  <Folder Name="/Core.Tests/">
+    <Project Path="Core.Tests/ElementalSynthesis.Core.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Core/">
+    <Project Path="Core/ElementalSynthesis.Core.csproj" />
+  </Folder>
+  <Folder Name="/Infrastructure/">
+    <Project Path="Infrastructure/ElementalSynthesis.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Infrastructure.Tests/">
+    <Project Path="Infrastructure.Tests/ElementalSynthesis.Infrastructure.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Web/">
+    <Project Path="Web/ElementalSynthesis.Web.csproj" />
+  </Folder>
+  <Folder Name="/Web.Tests/">
+    <Project Path="Web.Tests/ElementalSynthesis.Web.Tests.csproj" />
+  </Folder>
+</Solution>

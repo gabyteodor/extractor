@@ -1,0 +1,79 @@
+// File: ResearchTechHandlerTests.cs
+// Purpose: Unit tests for the ResearchTechHandler.
+// Part of: Elemental Synthesis - Game Specification
+
+using NUnit.Framework;
+using ElementalSynthesis.Application.Services;
+using ElementalSynthesis.Application.Handlers;
+using System.Threading;
+
+namespace ElementalSynthesis.Application.Tests;
+
+[TestFixture]
+public class ResearchTechHandlerTests
+{
+    [Test]
+    public async Task ResearchTechHandler_SufficientResources_PurchasesNode()
+    {
+        var gameState = new GameStateService
+        {
+            Money = 1000,
+            Atoms = 100
+        };
+        var handler = new ResearchTechHandler(gameState);
+
+        var response = await handler.Handle(new ResearchTechCommand("ee_unlock"), CancellationToken.None);
+
+        Assert.That(response.Success, Is.True);
+        Assert.That(response.NodeId, Is.EqualTo("ee_unlock"));
+        Assert.That(response.RemainingMoney, Is.EqualTo(950)); // 1000 - 50
+    }
+
+    [Test]
+    public async Task ResearchTechHandler_InsufficientMoney_ReturnsFailure()
+    {
+        var gameState = new GameStateService
+        {
+            Money = 10,
+            Atoms = 100
+        };
+        var handler = new ResearchTechHandler(gameState);
+
+        var response = await handler.Handle(new ResearchTechCommand("ee_unlock"), CancellationToken.None);
+
+        Assert.That(response.Success, Is.False);
+        Assert.That(response.Error, Is.EqualTo("Not enough money"));
+    }
+
+    [Test]
+    public async Task ResearchTechHandler_UnknownNode_ReturnsFailure()
+    {
+        var gameState = new GameStateService
+        {
+            Money = 1000,
+            Atoms = 100
+        };
+        var handler = new ResearchTechHandler(gameState);
+
+        var response = await handler.Handle(new ResearchTechCommand("unknown_node"), CancellationToken.None);
+
+        Assert.That(response.Success, Is.False);
+        Assert.That(response.Error, Is.EqualTo("Tech node not found: unknown_node"));
+    }
+
+    [Test]
+    public async Task ResearchTechHandler_UnmetPrerequisite_ReturnsFailure()
+    {
+        var gameState = new GameStateService
+        {
+            Money = 1000,
+            Atoms = 1000
+        };
+        var handler = new ResearchTechHandler(gameState);
+
+        // ap_unlock requires ee_unlock and cs_unlock
+        var response = await handler.Handle(new ResearchTechCommand("ap_unlock"), CancellationToken.None);
+
+        Assert.That(response.Success, Is.False);
+    }
+}

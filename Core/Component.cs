@@ -1,0 +1,194 @@
+using System;
+
+// File: Component.cs
+// Purpose: Base Component class with state machine and rotation handling.
+// Part of: Elemental Synthesis - Game Specification
+
+namespace ElementalSynthesis.Core;
+
+/// <summary>
+/// Component state machine states.
+/// </summary>
+public enum ComponentState
+{
+    /// <summary>
+    /// Component is idle and ready to start processing.
+    /// </summary>
+    Idle,
+
+    /// <summary>
+    /// Component is currently processing.
+    /// </summary>
+    Processing,
+
+    /// <summary>
+    /// Component is waiting for input.
+    /// </summary>
+    WaitingInput,
+
+    /// <summary>
+    /// Component is waiting for output.
+    /// </summary>
+    WaitingOutput,
+
+    /// <summary>
+    /// Component has encountered an error.
+    /// </summary>
+    Error
+}
+
+/// <summary>
+/// Base class for all game components.
+/// </summary>
+public class Component
+{
+    /// <summary>
+    /// Unique identifier for the component type.
+    /// </summary>
+    public string TypeId { get; set; }
+
+    /// <summary>
+    /// Tier of the component (affects cost and capabilities).
+    /// </summary>
+    public int Tier { get; set; }
+
+    /// <summary>
+    /// Grid position of the component.
+    /// </summary>
+    public (int X, int Y) Position { get; set; }
+
+    /// <summary>
+    /// Rotation of the component (0, 90, 180, 270 degrees).
+    /// </summary>
+    public int Rotation { get; set; } // 0, 90, 180, 270
+
+    /// <summary>
+    /// Input electron areas required for processing.
+    /// </summary>
+    public (int Top, int Right, int Bottom, int Left) Inputs { get; set; }
+
+    /// <summary>
+    /// Output electron areas produced by the component.
+    /// </summary>
+    public (int Top, int Right, int Bottom, int Left) Outputs { get; set; }
+
+    /// <summary>
+    /// Current state of the component.
+    /// </summary>
+    public ComponentState State { get; set; }
+
+    /// <summary>
+    /// Creates a new Component with the specified properties.
+    /// </summary>
+    /// <param name="typeId">The component type identifier.</param>
+    /// <param name="tier">The component tier.</param>
+    /// <param name="position">The grid position (X, Y).</param>
+    /// <param name="rotation">The rotation in degrees (0, 90, 180, 270).</param>
+    /// <param name="inputs">The required electron inputs per side.</param>
+    /// <param name="outputs">The produced electron outputs per side.</param>
+    public Component(string typeId, int tier, (int X, int Y) position, int rotation,
+        (int Top, int Right, int Bottom, int Left) inputs, (int Top, int Right, int Bottom, int Left) outputs)
+    {
+        TypeId = typeId;
+        Tier = tier;
+        Position = position;
+        Rotation = rotation;
+        Inputs = inputs;
+        Outputs = outputs;
+        State = ComponentState.Idle;
+    }
+
+    /// <summary>
+    /// Rotates the component 90 degrees clockwise.
+    /// </summary>
+    public void RotateClockwise()
+    {
+        Rotation = (Rotation + 90) % 360;
+
+        // Rotate inputs and outputs
+        var (t, r, b, l) = Inputs;
+        Inputs = (l, t, r, b); // Rotate inputs: Top←Left, Right←Top, Bottom←Right, Left←Bottom
+
+        var (ot, or, ob, ol) = Outputs;
+        Outputs = (ol, ot, or, ob); // Rotate outputs similarly
+    }
+
+    /// <summary>
+    /// Rotates the component 90 degrees counter-clockwise.
+    /// </summary>
+    public void RotateCounterClockwise()
+    {
+        Rotation = (Rotation - 90 + 360) % 360;
+
+        // Rotate inputs counter-clockwise
+        var (t, r, b, l) = Inputs;
+        Inputs = (r, b, l, t); // Rotate inputs: Top←Right, Right←Bottom, Bottom←Left, Left←Top
+
+        var (ot, or, ob, ol) = Outputs;
+        Outputs = (or, ob, ol, ot); // Rotate outputs similarly
+    }
+
+    /// <summary>
+    /// Checks if the component can accept input on the specified side.
+    /// </summary>
+    /// <param name="side">The side to check.</param>
+    /// <returns>true if the component can accept input on this side.</returns>
+    public bool CanAcceptInput(string side)
+    {
+        return side switch
+        {
+            "Top" => Inputs.Top > 0,
+            "Right" => Inputs.Right > 0,
+            "Bottom" => Inputs.Bottom > 0,
+            "Left" => Inputs.Left > 0,
+            _ => false
+        };
+    }
+
+    /// <summary>
+    /// Checks if the component can produce output on the specified side.
+    /// </summary>
+    /// <param name="side">The side to check.</param>
+    /// <returns>true if the component can produce output on this side.</returns>
+    public bool CanOutput(string side)
+    {
+        return side switch
+        {
+            "Top" => Outputs.Top > 0,
+            "Right" => Outputs.Right > 0,
+            "Bottom" => Outputs.Bottom > 0,
+            "Left" => Outputs.Left > 0,
+            _ => false
+        };
+    }
+
+    /// <summary>
+    /// Transitions the component to a new state.
+    /// </summary>
+    /// <param name="newState">The new state to transition to.</param>
+    public void TransitionTo(ComponentState newState)
+    {
+        State = newState;
+    }
+
+    public override string ToString()
+    {
+        return $"Component(TypeId={TypeId}, Tier={Tier}, Position=({Position.X},{Position.Y}), Rotation={Rotation}°, State={State})";
+    }
+
+    public bool Equals(Component? other)
+    {
+        if (other is null) return false;
+        return TypeId == other.TypeId && Tier == other.Tier && Position.Equals(other.Position) && Rotation == other.Rotation && Inputs.Equals(other.Inputs) && Outputs.Equals(other.Outputs) && State == other.State;
+    }
+
+    public override bool Equals(object? obj)
+    {
+        return obj is Component other && Equals(other);
+    }
+
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(TypeId, Tier, Position, Rotation, Inputs, Outputs, State);
+    }
+}

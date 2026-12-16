@@ -1,0 +1,25 @@
+@page "/"
+@page "/game"
+@inject IMediator Mediator
+@inject GameStateService GameState
+
+<PageTitle>Elemental Synthesis - Game</PageTitle>
+
+<div class="game-page">
+    <div class="game-area">
+        <GameGrid SelectedTypeId="@selectedTypeId" SelectedTypeIdChanged="@OnSelectionChanged" />
+        <div class="game-side">
+            <InfoPanel />
+            <Toolbox SelectedTypeId="@selectedTypeId" SelectedTypeIdChanged="@OnSelectionChanged" />
+        </div>
+    </div>
+</div>
+
+@code {
+    private string? selectedTypeId;
+
+    private void OnSelectionChanged(string? typeId)
+    {
+        selectedTypeId = typeId;
+    }
+}

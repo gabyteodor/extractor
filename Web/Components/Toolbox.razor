@@ -1,0 +1,63 @@
+@inject GameStateService GameState
+
+<aside class="toolbox">
+    <div class="toolbox-header">
+        <h2>Toolbox</h2>
+        <p>@(SelectedTypeId is null ? "Select a component to build" : $"Selected: {ComponentCatalog.Find(SelectedTypeId)?.Name}")</p>
+    </div>
+
+    @foreach (var category in Categories)
+    {
+        <div class="toolbox-category">
+            <h3>@category</h3>
+            <ul class="toolbox-list">
+                @foreach (var entry in ComponentCatalog.ByCategory(category))
+                {
+                    var unlocked = ComponentCatalog.IsUnlocked(entry, GameState.TechTree);
+                    var lockReason = ComponentCatalog.GetLockReason(entry, GameState.TechTree);
+                    <li>
+                        <button class="toolbox-entry @(entry.TypeId == SelectedTypeId ? "selected" : "")"
+                                disabled="@(!unlocked)"
+                                title="@(unlocked ? entry.Name : lockReason)"
+                                @onclick="() => Select(entry)">
+                            <span class="toolbox-icon">@entry.Icon</span>
+                            <span class="toolbox-text">
+                                <span class="toolbox-name">@entry.Name</span>
+                                @if (!unlocked)
+                                {
+                                    <span class="toolbox-lock">&#128274; @lockReason</span>
+                                }
+                            </span>
+                            @if (entry.TypeId == SelectedTypeId)
+                            {
+                                <span class="toolbox-check">&#10003;</span>
+                            }
+                        </button>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</aside>
+
+@code {
+    private static readonly ComponentCategory[] Categories =
+        (ComponentCategory[])Enum.GetValues(typeof(ComponentCategory));
+
+    /// <summary>
+    /// The currently selected component type id, or null when nothing is selected.
+    /// </summary>
+    [Parameter]
+    public string? SelectedTypeId { get; set; }
+
+    /// <summary>
+    /// Raised when the selection changes; null deselects.
+    /// </summary>
+    [Parameter]
+    public EventCallback<string?> SelectedTypeIdChanged { get; set; }
+
+    private Task Select(ComponentCatalogEntry entry)
+    {
+        return SelectedTypeIdChanged.InvokeAsync(entry.TypeId == SelectedTypeId ? null : entry.TypeId);
+    }
+}

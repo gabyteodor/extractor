@@ -1,0 +1,12 @@
+@inject GameStateService GameState
+
+<div class="info-panel">
+    <div class="info-stat">
+        <span class="info-label">Money</span>
+        <span class="info-value">@GameState.Money.ToString("F0")</span>
+    </div>
+    <div class="info-stat">
+        <span class="info-label">Atoms</span>
+        <span class="info-value">@GameState.Atoms.ToString("F0")</span>
+    </div>
+</div>

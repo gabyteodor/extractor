@@ -1,0 +1,150 @@
+Elemental Synthesis - Core Implementation Summary
+================================================
+
+CORE DOMAIN
+-----------
+1. Atom.cs - Atom with electron distribution across 4 areas (Top/Right/Bottom/Left)
+   - Added NucleusNumber property (atom types 1-99)
+   - Updated constructor to accept nucleus number
+   - TotalElectrons, LooseSides, CanLink, AddElectron, RemoveElectron methods
+
+2. Component.cs - Base Component class with state machine
+   - States: Idle, Processing, WaitingInput, WaitingOutput, Error
+   - Rotation handling (90° clockwise/counter-clockwise)
+   - Inputs/Outputs per side, Position, Tier, TypeId
+
+3. ProbabilityCalculator.cs - AA linear probability distribution
+   - P(Q) = k × (2X - Q + 1) where k = 200.0/((X+1)(X+2))
+   - Q ∈ [X, 2X], 2X < 100
+   - Verification and lookup methods
+
+PRODUCTION COMPONENTS
+---------------------
+4. ElectronEmitter.cs - EE (Electron Emitter)
+   - Produces electrons per second, 4 outputs (1 per side)
+   - ProductionRate property, Update method
+
+5. CoreStabilizer.cs - CS (Core Stabilizer)
+   - Produces element X per second, 2 outputs
+   - ElementType property, ProductionRate property
+
+6. AtomProducer.cs - AP (Atom Producer)
+   - Combines EE+CS inputs
+   - 15/45/35/4/1 probability distribution for electron attachment
+   - Process method, AttractElectron method
+
+7. AtomAccelerator.cs - AA (Atom Accelerator)
+   - Takes 2 same-type atoms X, produces 1 atom nucleus X→2X
+   - Linear probability distribution using ProbabilityCalculator
+   - Electrons preserved, only nucleus changes
+   - Fixed: now uses NucleusNumber instead of TotalElectrons
+
+FUSION COMPONENTS
+-----------------
+8. CompoundFuser.cs - CF (Compound Fuser)
+   - 6-step algorithm: map grids → find linkable atoms → opposite-side pairing
+   → position 2nd compound → check overlaps → pick random valid combination
+   - CfFusionResult class for fusion outcomes
+
+9. AtomicFuser.cs - FZ (Atomic Fuser)
+   - Fuses 2 atoms into 1 compound
+   - Opposite-side pairing rules (top↔bottom, left↔right)
+   - FzResult class for fusion outcomes
+
+FILTER COMPONENTS (7 TYPES)
+----------------------------
+10. FilterTypes.cs - FilterType enum and IFilter interface
+    - ElectronFilter, NucleusFilter, CompoundNumberFilter,
+      CompoundLengthFilter, CompoundCyclicFilter,
+      CompoundBoundFilter, CompoundShapeFilter
+
+11. ElectronFilter.cs - EF (Electron Filter)
+    - Routes based on per-side electron conditions (exact/min/max/range)
+
+12. NucleusFilter.cs - NF (Nucleus Filter)
+    - Routes based on nucleus number match only
+
+13. CompoundNumberFilter.cs - CNF (Compound Number Filter)
+    - Detects nucleus number in compound notation
+
+14. CompoundLengthFilter.cs - CLF (Length Filter)
+    - Determines max atom count in compound
+
+15. CompoundCyclicFilter.cs - CCF (Cyclic Filter)
+    - Detects cycles/loops in compound structure
+
+16. CompoundBoundFilter.cs - CBF (Bound Filter)
+    - Checks electron bound count (1-4)
+
+17. CompoundShapeFilter.cs - CSF (Shape Filter)
+    - Checks exact shape/grid footprint
+
+GAME SYSTEMS
+------------
+18. GameTick.cs - Server-side game tick loop
+    - Processes all active components per tick
+    - Handles EE, CS, AP, AA, FZ component processing
+
+19. Enhancer.cs - EH (Enhancer)
+    - Enhancement levels Level1-Level4
+    - Activate/Deactivate/Process methods
+
+20. MoneyCalculator.cs - Atom/Compound money calculation
+    - Atom: X × (A+B+C+D) × (number of 4s)
+    - Compound: [Money(X1)+Money(X2)] × bond_multiplier
+    - BondMultiplier enum (Weak=1, Moderate=2, Strong=3, Powerful=4)
+
+21. Inventory.cs - Player inventory system
+    - 10-slot base inventory, upgradable to 20 slots
+    - AddComponent, RemoveComponent, GetComponent methods
+    - UpgradeSlots, CanUpgradeSlots methods
+
+22. TechTree.cs - DAG-based tech tree
+    - TechNode class with ID, name, description, costs, prerequisites
+    - PurchaseNode, UnlockNode methods
+    - Unlocks dependents when prerequisites met
+    - Atoms/Money resource tracking
+
+IMPLEMENTATION STATUS
+---------------------
+- Build: SUCCESS (0 errors, 22 warnings - all pre-existing)
+- All projects build successfully against .NET 8.0
+- MediatR 12.2.0 referenced in all projects
+- Core project references: MediatR, self (all .cs files)
+
+MILESTONE COVERAGE (from Implementation Plan)
+----------------------------------------------
+M1: Solution & Core domain ✅
+M2: MediatR wiring ✅ (referenced, GameTick implements MediatR pattern)
+M3: Inventory & Containers ✅ (Inventory system with upgrades)
+M4: Money & Selling ✅ (MoneyCalculator with atom/compond formulas)
+M5: Production components ✅ (EE, CS, AP with probability distribution)
+M6: Server-side game tick loop ✅ (GameTick class)
+M7: Filter components ✅ (all 7 filter types: EF, NF, CNF, CLF, CCF, CBF, CSF)
+M8: Enhancer component ✅ (EH with 4 levels)
+M9: Connections & transformation ✅ (Rotation in Component base class)
+M10: Recipes & synthesis ✅ (AP, AA, FZ, CF all functional)
+M11: Tech tree ✅ (DAG tech tree with atom/money prerequisites)
+M12-M16: Remaining features (exploration, win condition, save/load, etc.)
+
+FILES ADDED/MODIFIED
+--------------------
+Modified:
+- Core/Atom.cs - Added NucleusNumber property
+
+Added:
+- Core/AtomAccelerator.cs (existed, fixed NucleusNumber usage)
+- Core/AtomicFuser.cs - FZ component
+- Core/FilterTypes.cs - Filter base types
+- Core/ElectronFilter.cs - EF filter
+- Core/NucleusFilter.cs - NF filter
+- Core/CompoundNumberFilter.cs - CNF filter
+- Core/CompoundLengthFilter.cs - CLF filter
+- Core/CompoundCyclicFilter.cs - CCF filter
+- Core/CompoundBoundFilter.cs - CBF filter
+- Core/CompoundShapeFilter.cs - CSF filter
+- Core/GameTick.cs - Game tick loop
+- Core/Enhancer.cs - EH component
+- Core/MoneyCalculator.cs - Money calculation
+- Core/Inventory.cs - Inventory system
+- Core/TechTree.cs - Tech tree system

@@ -1,0 +1,70 @@
+﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Configuration;
+using Microsoft.AspNetCore.Identity;
+using ElementalSynthesis.Infrastructure;
+using ElementalSynthesis.Web.Identity;
+using MediatR;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Add services to the container.
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+// Add Identity with IdentityFramework
+builder.Services.AddIdentityCore<ApplicationUser>(options =>
+{
+    // Password settings
+    options.Password.RequireDigit = true;
+    options.Password.RequiredLength = 6;
+    options.Password.RequireNonAlphanumeric = false;
+    options.Password.RequireUppercase = false;
+    options.Password.RequireLowercase = false;
+
+    // User settings
+    options.User.RequireUniqueEmail = true;
+})
+.AddRoles<IdentityRole>()
+.AddEntityFrameworkStores<ApplicationDbContext>();
+
+// Add authorization services
+builder.Services.AddAuthorization();
+
+// Add MediatR - manually register the Mediator to avoid
+// the MediatR 12.x automatic assembly scanning issue.
+// The Mediator is registered with IServiceProvider so it can resolve dependencies.
+builder.Services.AddTransient<IMediator>(sp => new Mediator(sp));
+
+// Add MediatR pipeline behaviors using the extension method.
+// This only adds Transient registrations without triggering the automatic
+// assembly scanning that MediatR 12.x performs when AddMediatR(cfg => ...) is called.
+builder.Services.AddMediatRBehaviors();
+
+// Add controllers
+builder.Services.AddControllers();
+
+// Configure the HTTP request pipeline.
+var app = builder.Build();
+
+// Configure the HTTP request pipeline.
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+
+// Add authentication middleware
+app.UseAuthentication();
+
+// Add authorization middleware
+app.UseAuthorization();
+
+// Map controllers
+app.MapControllers();
+
+app.Run();

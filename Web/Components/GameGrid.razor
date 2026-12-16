@@ -1,0 +1,361 @@
+@inject IJSRuntime JS
+@inject IMediator Mediator
+@inject GameStateService GameState
+@implements IAsyncDisposable
+
+<div class="game-grid">
+    <canvas @ref="canvas"></canvas>
+    @if (notice is not null)
+    {
+        <div class="grid-notice">@notice</div>
+    }
+    <div class="grid-controls">
+        <button class="grid-zoom-btn" @onclick="ZoomIn" disabled="@(zoomLevel == 0)"
+                title="Zoom in" aria-label="Zoom in">+</button>
+        <span class="grid-zoom-label">@ZoomLabels[zoomLevel] &middot; level @(zoomLevel + 1)/5</span>
+        <button class="grid-zoom-btn" @onclick="ZoomOut" disabled="@(zoomLevel == ZoomLabels.Length - 1)"
+                title="Zoom out" aria-label="Zoom out">&minus;</button>
+        <button class="grid-zoom-btn" @onclick="ResetView" title="Reset view" aria-label="Reset view">&#8962;</button>
+    </div>
+    <div class="grid-hint">@HintText</div>
+</div>
+
+@code {
+    private static readonly string[] ZoomLabels = { "1x", "1/2x", "1/4x", "1/8x", "1/10x" };
+
+    private ElementReference canvas;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<GameGrid>? selfRef;
+    private int zoomLevel;
+    private (int X, int Y, PortSide Side)? pendingPort;
+    private (int X, int Y)? selectedInstance;
+    private string? notice;
+
+    /// <summary>
+    /// The component type selected in the toolbox, or null when not placing.
+    /// </summary>
+    [Parameter]
+    public string? SelectedTypeId { get; set; }
+
+    /// <summary>
+    /// Raised to clear the selection (Esc / right-click on the grid).
+    /// </summary>
+    [Parameter]
+    public EventCallback<string?> SelectedTypeIdChanged { get; set; }
+
+    private string HintText => pendingPort is not null
+        ? "Click a target port to connect · Esc or right-click to cancel"
+        : SelectedTypeId is not null
+            ? $"Click a cell to place {ComponentCatalog.Find(SelectedTypeId)?.Name} · Esc or right-click to cancel"
+            : selectedInstance is not null
+                ? "Drag to move · Delete to remove · Esc to deselect"
+                : "Drag to pan · wheel to zoom · click ports to connect · right-click a line to remove";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/game-grid.js");
+        selfRef = DotNetObjectReference.Create(this);
+        await module.InvokeVoidAsync("init", canvas, selfRef);
+        await PushSelection();
+        await PushComponents();
+        await PushConnectors();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (module is null) return;
+
+        // Selecting a toolbox component cancels a pending connector or instance selection.
+        if (SelectedTypeId is not null)
+        {
+            if (pendingPort is not null)
+            {
+                pendingPort = null;
+                _ = PushPending();
+            }
+
+            if (selectedInstance is not null)
+            {
+                selectedInstance = null;
+                _ = PushInstance();
+            }
+        }
+
+        _ = PushSelection();
+    }
+
+    /// <summary>
+    /// Called from the canvas module whenever the zoom level changes.
+    /// </summary>
+    /// <param name="level">The new zoom level index (0-4).</param>
+    [JSInvokable]
+    public void OnZoomChanged(int level)
+    {
+        zoomLevel = level;
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Called from the canvas module when a cell is clicked; places the selection.
+    /// </summary>
+    /// <param name="x">The clicked cell column.</param>
+    /// <param name="y">The clicked cell row.</param>
+    /// <returns>true when a component was placed.</returns>
+    [JSInvokable]
+    public async Task<bool> OnCellClicked(int x, int y)
+    {
+        if (SelectedTypeId is null) return false;
+
+        var response = await Mediator.Send(new PlaceComponentCommand(SelectedTypeId, x, y));
+        if (response.Success)
+        {
+            notice = null;
+            await PushComponents();
+        }
+        else
+        {
+            notice = response.Error;
+        }
+
+        return response.Success;
+    }
+
+    /// <summary>
+    /// Called from the canvas module when a port is clicked; starts or completes a connector.
+    /// </summary>
+    /// <param name="x">The port's component cell column.</param>
+    /// <param name="y">The port's component cell row.</param>
+    /// <param name="side">The port side index (0-3).</param>
+    /// <returns>true when a connector was created or the pending port was toggled.</returns>
+    [JSInvokable]
+    public async Task<bool> OnPortClicked(int x, int y, int side)
+    {
+        var port = (X: x, Y: y, Side: (PortSide)side);
+
+        if (pendingPort is null)
+        {
+            pendingPort = port;
+            selectedInstance = null;
+            await PushInstance();
+            await SelectedTypeIdChanged.InvokeAsync(null);
+            await PushPending();
+            return true;
+        }
+
+        if (pendingPort.Value == port)
+        {
+            pendingPort = null;
+            await PushPending();
+            return true;
+        }
+
+        var source = pendingPort.Value;
+        var response = await Mediator.Send(new ConnectComponentsCommand(
+            source.X, source.Y, source.Side, port.X, port.Y, port.Side));
+
+        if (response.Success)
+        {
+            pendingPort = null;
+            notice = null;
+            await PushConnectors();
+            await PushPending();
+        }
+        else
+        {
+            notice = response.Error;
+        }
+
+        return response.Success;
+    }
+
+    /// <summary>
+    /// Called from the canvas module when a connector line is right-clicked.
+    /// </summary>
+    /// <param name="fromX">The source component cell column.</param>
+    /// <param name="fromY">The source component cell row.</param>
+    /// <param name="fromSide">The source port side index (0-3).</param>
+    /// <param name="toX">The target component cell column.</param>
+    /// <param name="toY">The target component cell row.</param>
+    /// <param name="toSide">The target port side index (0-3).</param>
+    /// <returns>true when the connector was removed.</returns>
+    [JSInvokable]
+    public async Task<bool> OnConnectorRightClicked(int fromX, int fromY, int fromSide, int toX, int toY, int toSide)
+    {
+        var response = await Mediator.Send(new RemoveConnectorCommand(
+            fromX, fromY, (PortSide)fromSide, toX, toY, (PortSide)toSide));
+
+        if (response.Success)
+        {
+            notice = null;
+            await PushConnectors();
+        }
+
+        return response.Success;
+    }
+
+    /// <summary>
+    /// Called from the canvas module on Esc / right-click to cancel any active mode.
+    /// </summary>
+    [JSInvokable]
+    public async Task OnCancelSelection()
+    {
+        pendingPort = null;
+        selectedInstance = null;
+        notice = null;
+        await PushPending();
+        await PushInstance();
+        await SelectedTypeIdChanged.InvokeAsync(null);
+    }
+
+    /// <summary>
+    /// Called from the canvas module when a placed component is clicked or deselected.
+    /// </summary>
+    /// <param name="hasValue">Whether an instance is selected.</param>
+    /// <param name="x">The selected component cell column.</param>
+    /// <param name="y">The selected component cell row.</param>
+    [JSInvokable]
+    public void OnInstanceSelected(bool hasValue, int x, int y)
+    {
+        selectedInstance = hasValue ? (x, y) : null;
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Called from the canvas module when a component drag ends on a target cell.
+    /// </summary>
+    /// <param name="fromX">The source cell column.</param>
+    /// <param name="fromY">The source cell row.</param>
+    /// <param name="toX">The target cell column.</param>
+    /// <param name="toY">The target cell row.</param>
+    /// <returns>true when the component was moved.</returns>
+    [JSInvokable]
+    public async Task<bool> OnComponentDropped(int fromX, int fromY, int toX, int toY)
+    {
+        var response = await Mediator.Send(new MoveComponentCommand(fromX, fromY, toX, toY));
+        if (response.Success)
+        {
+            selectedInstance = (toX, toY);
+            notice = null;
+            await PushComponents();
+            await PushConnectors();
+            await PushInstance();
+        }
+        else
+        {
+            notice = response.Error;
+        }
+
+        return response.Success;
+    }
+
+    /// <summary>
+    /// Called from the canvas module on Delete / Backspace with an instance selected.
+    /// </summary>
+    /// <returns>true when a component was removed.</returns>
+    [JSInvokable]
+    public async Task<bool> OnDeleteSelected()
+    {
+        if (selectedInstance is null) return false;
+
+        var (x, y) = selectedInstance.Value;
+        var response = await Mediator.Send(new RemoveComponentCommand(x, y));
+        if (response.Success)
+        {
+            selectedInstance = null;
+            notice = null;
+            await PushComponents();
+            await PushConnectors();
+            await PushInstance();
+        }
+
+        return response.Success;
+    }
+
+    private Task PushInstance()
+    {
+        object? instance = selectedInstance is null
+            ? null
+            : new { x = selectedInstance.Value.X, y = selectedInstance.Value.Y };
+
+        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelectedInstance", instance).AsTask();
+    }
+
+    private Task PushConnectors()
+    {
+        var connectors = GameState.Connectors
+            .Select(c => new
+            {
+                from = new { x = c.From.X, y = c.From.Y, side = (int)c.FromSide },
+                to = new { x = c.To.X, y = c.To.Y, side = (int)c.ToSide },
+                cells = c.Cells.Select(p => new { x = p.X, y = p.Y }).ToArray()
+            })
+            .ToArray();
+
+        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setConnectors", new object[] { connectors }).AsTask();
+    }
+
+    private Task PushPending()
+    {
+        object? port = pendingPort is null
+            ? null
+            : new { x = pendingPort.Value.X, y = pendingPort.Value.Y, side = (int)pendingPort.Value.Side };
+
+        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setPendingPort", port).AsTask();
+    }
+
+    private Task PushComponents()
+    {
+        var components = GameState.Grid.Components
+            .Select(c => new
+            {
+                typeId = c.TypeId,
+                x = c.Position.X,
+                y = c.Position.Y,
+                rotation = c.Rotation,
+                icon = ComponentCatalog.Find(c.TypeId)?.Icon ?? "?"
+            })
+            .ToArray();
+
+        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setComponents", new object[] { components }).AsTask();
+    }
+
+    private Task PushSelection()
+    {
+        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelection", SelectedTypeId).AsTask();
+    }
+
+    private Task ZoomIn() => Invoke("stepZoom", -1);
+
+    private Task ZoomOut() => Invoke("stepZoom", 1);
+
+    private Task ResetView() => Invoke("resetView");
+
+    private Task Invoke(string function, params object[] args)
+    {
+        return module is null ? Task.CompletedTask : module.InvokeVoidAsync(function, args).AsTask();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module is not null)
+        {
+            try
+            {
+                await module.InvokeVoidAsync("dispose");
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // Circuit already disconnected; the browser page tears down with it.
+            }
+            catch (JSException)
+            {
+                // Circuit already disconnected; nothing to clean up in the browser.
+            }
+        }
+
+        selfRef?.Dispose();
+    }
+}

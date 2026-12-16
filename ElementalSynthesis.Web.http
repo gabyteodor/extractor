@@ -1,0 +1,6 @@
+@ElementalSynthesis.Web_HostAddress = http://localhost:5252
+
+GET {{ElementalSynthesis.Web_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
