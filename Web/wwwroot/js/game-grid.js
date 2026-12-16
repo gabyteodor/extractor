@@ -13,6 +13,8 @@ const STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
 const CLICK_SLOP = 4;                       // Px of movement still counted as a click.
 const FLASH_MS = 350;                       // Placement/move success/failure flash duration.
 const CONNECTOR_COLOR = "#22d3ee";          // Connector line color (cyan).
+const PORT_OUTPUT_COLOR = "#22c55e";        // Output port color (green).
+const PORT_INPUT_COLOR = "#ef4444";         // Input port color (red).
 const CONNECTOR_WIDTH = 6;                  // Connector width in px at zoom 1x.
 const INSTANCE_COLOR = "#f59e0b";           // Selected component ring color (amber).
 
@@ -22,8 +24,10 @@ let camera = { x: 0, y: 0 };   // World px at the viewport center.
 let hover = null;              // { x, y } cell under the pointer.
 let hoverPort = null;          // { x, y, side } port under the pointer.
 let hoverComp = null;          // { x, y } component under the pointer.
-let pendingPort = null;        // Connector source port awaiting a target.
+let pendingPort = null;        // { x, y, side, role } pending connector port.
+let portRoles = new Map();     // Persisted port roles: key "${x},${y},${side}" -> "output"|"input"
 let selectedInstance = null;   // { x, y } selected placed component.
+let selectedConnector = null;  // { from, to, cells } selected connector line.
 let dragComp = null;           // { from, cell } component being dragged.
 let mode = "pan";              // pan | port | component for the active pointer.
 let dragging = false;
@@ -34,6 +38,8 @@ let components = [];           // { typeId, x, y, rotation, icon } from server s
 let connectors = [];           // { from, to, cells } from server state.
 let selected = null;           // Selected toolbox component type id, or null.
 let flash = null;              // { x, y, ok, until } action feedback.
+let notice = null;             // Temporary message shown at top of canvas.
+let noticeUntil = 0;
 let raf = 0;
 let observer;
 
@@ -82,6 +88,9 @@ export function setConnectors(list) {
 
 export function setPendingPort(port) {
     pendingPort = port || null;
+    if (pendingPort) {
+        portRoles.set(`${pendingPort.x},${pendingPort.y},${pendingPort.side}`, pendingPort.role);
+    }
     requestDraw();
 }
 
@@ -158,13 +167,24 @@ function onContextMenu(e) {
 }
 
 function onKeyDown(e) {
-    if (e.key === "Escape" && (selected || pendingPort || selectedInstance)) {
+    if (e.key === "Escape" && (selected || pendingPort || selectedInstance || selectedConnector)) {
         dotNet?.invokeMethodAsync("OnCancelSelection");
     }
 
-    if ((e.key === "Delete" || e.key === "Backspace") && selectedInstance) {
-        e.preventDefault();
-        dotNet?.invokeMethodAsync("OnDeleteSelected");
+    if (e.key === "Delete" || e.key === "Backspace") {
+        if (selectedConnector) {
+            e.preventDefault();
+            dotNet?.invokeMethodAsync("OnDeleteSelectedConnector",
+                selectedConnector.from.x, selectedConnector.from.y, selectedConnector.from.side,
+                selectedConnector.to.x, selectedConnector.to.y, selectedConnector.to.side);
+            selectedConnector = null;
+            requestDraw();
+            return;
+        }
+        if (selectedInstance) {
+            e.preventDefault();
+            dotNet?.invokeMethodAsync("OnDeleteSelected");
+        }
     }
 }
 
@@ -255,7 +275,54 @@ async function onPointerUp(e) {
     if (wasMode === "port") {
         if (!moved) {
             const port = portAt(px, py);
-            if (port) await dotNet.invokeMethodAsync("OnPortClicked", port.x, port.y, port.side);
+            if (port) {
+                const samePort = pendingPort
+                    && pendingPort.x === port.x
+                    && pendingPort.y === port.y
+                    && pendingPort.side === port.side;
+
+                if (samePort) {
+                    // Toggle role for bidirectional components (Scenario 3)
+                    const newRole = pendingPort.role === "output" ? "input" : "output";
+                    pendingPort.role = newRole;
+                    portRoles.set(`${port.x},${port.y},${port.side}`, newRole);
+                    await dotNet.invokeMethodAsync("OnPortClicked", port.x, port.y, port.side, newRole);
+                } else if (!pendingPort) {
+                    // First click: check source capacity, determine role and set as pending
+                    const err = checkPortCapacity(port, true);
+                    if (err) {
+                        notice = err;
+                        requestDraw();
+                        setTimeout(() => { notice = null; requestDraw(); }, 2000);
+                        return;
+                    }
+                    const role = determinePortRole(port);
+                    pendingPort = { ...port, role };
+                    portRoles.set(`${port.x},${port.y},${port.side}`, role);
+                    await dotNet.invokeMethodAsync("OnPortClicked", port.x, port.y, port.side, role);
+                } else {
+                    // Second port: check both source and target capacity
+                    const sourceErr = checkPortCapacity(pendingPort, true);
+                    if (sourceErr) {
+                        notice = sourceErr;
+                        requestDraw();
+                        setTimeout(() => { notice = null; requestDraw(); }, 2000);
+                        pendingPort = null;
+                        return;
+                    }
+                    const targetErr = checkPortCapacity(port, false);
+                    if (targetErr) {
+                        notice = targetErr;
+                        requestDraw();
+                        setTimeout(() => { notice = null; requestDraw(); }, 2000);
+                        pendingPort = null;
+                        return;
+                    }
+                    // Target role is opposite of pending
+                    const targetRole = pendingPort.role === "output" ? "input" : "output";
+                    await dotNet.invokeMethodAsync("OnPortClicked", port.x, port.y, port.side, targetRole);
+                }
+            }
         }
         requestDraw();
         return;
@@ -263,6 +330,7 @@ async function onPointerUp(e) {
 
     if (wasMode === "component") {
         if (!moved) {
+            selectedConnector = null;
             selectedInstance = { x: drag.from.x, y: drag.from.y };
             dotNet?.invokeMethodAsync("OnInstanceSelected", true, drag.from.x, drag.from.y);
         } else {
@@ -277,7 +345,18 @@ async function onPointerUp(e) {
 
     if (moved) return;
 
+    // Click on a connector to select it (deselects any component).
+    const conn = connectorAt(px, py);
+    if (conn) {
+        selectedConnector = conn;
+        selectedInstance = null;
+        dotNet?.invokeMethodAsync("OnInstanceSelected", false, 0, 0);
+        requestDraw();
+        return;
+    }
+
     if (selected) {
+        selectedConnector = null;
         const cell = cellAt(px, py);
         const ok = await dotNet.invokeMethodAsync("OnCellClicked", cell.x, cell.y);
         flash = { x: cell.x, y: cell.y, ok, until: performance.now() + FLASH_MS };
@@ -360,6 +439,91 @@ function portAt(px, py) {
     return null;
 }
 
+/// <summary>
+/// Counts existing connectors touching a component on a given side.
+/// </summary>
+function countConnectorsOnSide(x, y, side) {
+    let count = 0;
+    for (const conn of connectors) {
+        if ((conn.from.x === x && conn.from.y === y && conn.from.side === side) ||
+            (conn.to.x === x && conn.to.y === y && conn.to.side === side)) {
+            count++;
+        }
+    }
+    return count;
+}
+
+/// <summary>
+/// Counts total connectors touching a component (either end).
+/// </summary>
+function countTotalConnectors(x, y) {
+    return connectors.filter(c => (c.from.x === x && c.from.y === y) || (c.to.x === x && c.to.y === y)).length;
+}
+
+/// <summary>
+/// Gets the input capacity count for a side of a component.
+/// </summary>
+function inputCapacity(comp, side) {
+    const sideIndex = side;
+    const counts = [comp.inputs?.topCount, comp.inputs?.rightCount, comp.inputs?.bottomCount, comp.inputs?.leftCount];
+    return counts[sideIndex] ?? 0;
+}
+
+/// <summary>
+/// Gets the output capacity count for a side of a component.
+/// </summary>
+function outputCapacity(comp, side) {
+    const sideIndex = side;
+    const counts = [comp.outputs?.topCount, comp.outputs?.rightCount, comp.outputs?.bottomCount, comp.outputs?.leftCount];
+    return counts[sideIndex] ?? 0;
+}
+
+/// <summary>
+/// Determines the role (output/input) for a port click.
+/// Checks saved port roles first, then component capabilities.
+/// Returns null if the port is at capacity and cannot be used.
+/// </summary>
+function determinePortRole(port) {
+    const key = `${port.x},${port.y},${port.side}`;
+
+    // Use saved role if this port was used before
+    if (portRoles.has(key)) {
+        return portRoles.get(key);
+    }
+
+    // Determine from component capabilities
+    const comp = components.find(c => c.x === port.x && c.y === port.y);
+    if (!comp) return "output";
+
+    const sideIndex = port.side;
+    const hasInput = [comp.inputs?.top, comp.inputs?.right, comp.inputs?.bottom, comp.inputs?.left][sideIndex] === true;
+    const hasOutput = [comp.outputs?.top, comp.outputs?.right, comp.outputs?.bottom, comp.outputs?.left][sideIndex] === true;
+
+    if (hasOutput && !hasInput) return "output";
+    if (hasInput && !hasOutput) return "input";
+    if (hasInput && hasOutput) return "output"; // bidirectional: default to output
+
+    return "output";
+}
+
+/// <summary>
+/// Checks whether a port can be used as a new connector endpoint.
+/// Connectors can attach to any side; only the total MaxConnectors limit applies.
+/// Returns an error message if the port is at capacity, or null if OK.
+/// </summary>
+function checkPortCapacity(port, isSource) {
+    const comp = components.find(c => c.x === port.x && c.y === port.y);
+    if (!comp) return null;
+
+    // Total connector limit only (no per-side restrictions).
+    const total = countTotalConnectors(port.x, port.y);
+    if (total >= comp.maxConnectors) {
+        return `${comp.typeId} is at its maximum connector limit (${comp.maxConnectors}).`;
+    }
+
+    return null;
+}
+
 function resize() {
     const rect = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
@@ -400,13 +564,31 @@ function draw() {
         step, majorEvery, i => (i * BASE_CELL - camera.y) * s + h / 2, false, w);
 
     strokeConnectors(ctx, connectors, toScreen, BASE_CELL, Math.max(2, CONNECTOR_WIDTH * s), CONNECTOR_COLOR);
+    if (selectedConnector) {
+        strokeConnectors(ctx, [selectedConnector], toScreen, BASE_CELL, Math.max(3, CONNECTOR_WIDTH * s * 1.5), "#f59e0b");
+    }
     drawComponents(w, h, s, cell);
     drawDragGhost(s, cell, w, h);
-    drawPortDots(ctx, connectors, toScreen, BASE_CELL, Math.max(2.5, 4 * s), CONNECTOR_COLOR);
+    drawPortDots(ctx, connectors, toScreen, BASE_CELL, Math.max(2.5, 4 * s));
     drawPortHighlights(toScreen, s);
     drawInstanceRing(s, cell, w, h);
     drawHover(s, cell, w, h);
     drawFlash(s, cell, w, h);
+    drawNotice(s, w, h);
+}
+
+function drawNotice(s, w, h) {
+    if (!notice || performance.now() > noticeUntil) {
+        notice = null;
+        return;
+    }
+    ctx.fillStyle = "rgba(239, 68, 68, 0.9)";
+    ctx.fillRect(w / 2 - 200, 10, 400, 30);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "600 14px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(notice, w / 2, 25);
 }
 
 function drawLines(from, to, step, majorEvery, toScreen, vertical, extent) {
@@ -487,7 +669,10 @@ function drawPortHighlights(toScreen, s) {
         ctx.stroke();
     };
 
-    if (pendingPort) ring(pendingPort, CONNECTOR_COLOR, Math.max(6, 8 * s));
+    if (pendingPort) {
+        const color = pendingPort.role === "output" ? PORT_OUTPUT_COLOR : PORT_INPUT_COLOR;
+        ring(pendingPort, color, Math.max(6, 8 * s));
+    }
     if (hoverPort) ring(hoverPort, "rgba(248, 250, 252, 0.75)", Math.max(5, 7 * s));
 }
 

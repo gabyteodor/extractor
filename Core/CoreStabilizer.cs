@@ -29,7 +29,8 @@ public class CoreStabilizer : Component
     public CoreStabilizer((int X, int Y) position, int rotation = 0)
         : base("CS", 2, position, rotation,
             inputs: (0, 0, 0, 0), // No inputs
-            outputs: (1, 0, 1, 0)) // 2 outputs (alternating)
+            outputs: (1, 0, 1, 0), // 2 outputs (alternating)
+            maxConnectors: 2)
     {
         TypeId = "CS";
         Tier = 2;

@@ -46,6 +46,22 @@ public class ComponentCatalogEntry
     public string? Description { get; }
 
     /// <summary>
+    /// Whether each side (Top, Right, Bottom, Left) accepts input.
+    /// </summary>
+    public (bool Top, bool Right, bool Bottom, bool Left) Inputs { get; }
+
+    /// <summary>
+    /// Whether each side (Top, Right, Bottom, Left) produces output.
+    /// </summary>
+    public (bool Top, bool Right, bool Bottom, bool Left) Outputs { get; }
+
+    /// <summary>
+    /// Maximum total connectors this component can have (across all sides).
+    /// Zero means no connectors allowed (e.g. Pattern Match).
+    /// </summary>
+    public int MaxConnectors { get; }
+
+    /// <summary>
     /// Creates a new catalog entry.
     /// </summary>
     /// <param name="typeId">The component type identifier.</param>
@@ -55,8 +71,14 @@ public class ComponentCatalogEntry
     /// <param name="unlockTechId">The unlocking tech node id, or null.</param>
     /// <param name="availableAtStart">Whether the component is available at game start.</param>
     /// <param name="description">A short description of what the component does.</param>
+    /// <param name="inputs">Whether each side accepts input.</param>
+    /// <param name="outputs">Whether each side produces output.</param>
+    /// <param name="maxConnectors">Maximum total connectors allowed on this component.</param>
     public ComponentCatalogEntry(string typeId, string name, ComponentCategory category, string icon,
-        string? unlockTechId = null, bool availableAtStart = false, string? description = null)
+        string? unlockTechId = null, bool availableAtStart = false, string? description = null,
+        (bool Top, bool Right, bool Bottom, bool Left) inputs = default,
+        (bool Top, bool Right, bool Bottom, bool Left) outputs = default,
+        int maxConnectors = 4)
     {
         TypeId = typeId;
         Name = name;
@@ -65,5 +87,8 @@ public class ComponentCatalogEntry
         UnlockTechId = unlockTechId;
         AvailableAtStart = availableAtStart;
         Description = description;
+        Inputs = inputs;
+        Outputs = outputs;
+        MaxConnectors = maxConnectors;
     }
 }

@@ -91,7 +91,8 @@ public class AtomAccelerator : Component
     public AtomAccelerator((int X, int Y) position, int rotation = 0)
         : base("AA", 15, position, rotation,
             inputs: (1, 1, 1, 1), // Needs 1 electron per side from each atom
-            outputs: (0, 0, 0, 0)) // No outputs (consumed)
+            outputs: (0, 0, 0, 0), // No outputs (consumed)
+            maxConnectors: 4)
     {
         TypeId = "AA";
         Tier = 15;

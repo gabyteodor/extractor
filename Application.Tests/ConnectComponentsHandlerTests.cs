@@ -17,8 +17,10 @@ public class ConnectComponentsHandlerTests
     private static GameStateService StateWithTwoComponents()
     {
         var gameState = new GameStateService();
-        gameState.Grid.TryPlace(new Component("ROT", 1, (0, 0), 0, (0, 0, 0, 0), (0, 0, 0, 0)));
-        gameState.Grid.TryPlace(new Component("EE", 1, (2, 0), 0, (0, 0, 0, 0), (0, 0, 0, 0)));
+        // ROT at (0,0) with an output on its Right side
+        gameState.Grid.TryPlace(new Component("ROT", 1, (0, 0), 0, (0, 0, 0, 0), (0, 1, 0, 0)));
+        // EE at (2,0) with an input on its Left side
+        gameState.Grid.TryPlace(new Component("EE", 1, (2, 0), 0, (0, 0, 0, 1), (0, 0, 0, 0)));
         return gameState;
     }
 
@@ -68,7 +70,7 @@ public class ConnectComponentsHandlerTests
     public async Task ConnectComponentsHandler_BlockedRoute_ReturnsFailure()
     {
         var gameState = StateWithTwoComponents();
-        gameState.Grid.TryPlace(new Component("CS", 1, (1, 0), 0, (0, 0, 0, 0), (0, 0, 0, 0)));
+        gameState.Grid.TryPlace(new Component("CS", 1, (1, 0), 0, (0, 0, 0, 1), (0, 0, 0, 0)));
         var handler = new ConnectComponentsHandler(gameState);
 
         var response = await handler.Handle(

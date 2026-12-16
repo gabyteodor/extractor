@@ -19,7 +19,8 @@ public class ComponentCatalogTests
             "EE", "CS", "AP", "AA",
             "EF", "NF", "CNF", "CLF", "CCF", "CBF", "CSF",
             "EH",
-            "FZ", "CF", "ROT", "MIR", "REV", "PM"
+            "FZ", "CF", "ROT", "MIR", "REV", "PM",
+            "CON"
         };
 
         Assert.That(ComponentCatalog.All.Count, Is.EqualTo(expected.Length));
@@ -34,7 +35,7 @@ public class ComponentCatalogTests
     {
         var production = ComponentCatalog.ByCategory(ComponentCategory.Production);
 
-        Assert.That(production.Select(e => e.TypeId), Is.EqualTo(new[] { "EE", "CS", "AP", "AA" }));
+        Assert.That(production.Select(e => e.TypeId), Is.EqualTo(new[] { "EE", "CS", "AP", "AA", "CON" }));
     }
 
     [Test]

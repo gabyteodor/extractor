@@ -60,14 +60,24 @@ export function strokeConnectors(ctx, connectors, toScreen, base, width, color) 
 }
 
 export function drawPortDots(ctx, connectors, toScreen, base, radius, color) {
-    ctx.fillStyle = color;
+    const PORT_OUTPUT_COLOR = "#22c55e"; // Output dot color (green).
+    const PORT_INPUT_COLOR = "#ef4444";  // Input dot color (red).
+
     for (const conn of connectors) {
-        for (const port of [conn.from, conn.to]) {
-            const w = sideMidWorld(port.x, port.y, port.side, base);
-            const p = toScreen(w.x, w.y);
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
-            ctx.fill();
-        }
+        // From end = output (green)
+        ctx.fillStyle = PORT_OUTPUT_COLOR;
+        const wFrom = sideMidWorld(conn.from.x, conn.from.y, conn.from.side, base);
+        const pFrom = toScreen(wFrom.x, wFrom.y);
+        ctx.beginPath();
+        ctx.arc(pFrom.x, pFrom.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // To end = input (red)
+        ctx.fillStyle = PORT_INPUT_COLOR;
+        const wTo = sideMidWorld(conn.to.x, conn.to.y, conn.to.side, base);
+        const pTo = toScreen(wTo.x, wTo.y);
+        ctx.beginPath();
+        ctx.arc(pTo.x, pTo.y, radius, 0, Math.PI * 2);
+        ctx.fill();
     }
 }

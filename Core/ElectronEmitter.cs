@@ -24,7 +24,8 @@ public class ElectronEmitter : Component
     public ElectronEmitter((int X, int Y) position, int rotation = 0)
         : base("EE", 1, position, rotation,
             inputs: (0, 0, 0, 0), // No inputs
-            outputs: (1, 1, 1, 1)) // 1 electron per second per output area
+            outputs: (1, 1, 1, 1), // 1 electron per second per output area
+            maxConnectors: 4)
     {
         TypeId = "EE";
         Tier = 1;

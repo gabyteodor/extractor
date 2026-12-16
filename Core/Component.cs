@@ -73,6 +73,11 @@ public class Component
     public (int Top, int Right, int Bottom, int Left) Outputs { get; set; }
 
     /// <summary>
+    /// Maximum total connectors this component can have across all sides.
+    /// </summary>
+    public int MaxConnectors { get; set; }
+
+    /// <summary>
     /// Current state of the component.
     /// </summary>
     public ComponentState State { get; set; }
@@ -86,8 +91,10 @@ public class Component
     /// <param name="rotation">The rotation in degrees (0, 90, 180, 270).</param>
     /// <param name="inputs">The required electron inputs per side.</param>
     /// <param name="outputs">The produced electron outputs per side.</param>
+    /// <param name="maxConnectors">Maximum total connectors allowed on this component.</param>
     public Component(string typeId, int tier, (int X, int Y) position, int rotation,
-        (int Top, int Right, int Bottom, int Left) inputs, (int Top, int Right, int Bottom, int Left) outputs)
+        (int Top, int Right, int Bottom, int Left) inputs, (int Top, int Right, int Bottom, int Left) outputs,
+        int maxConnectors = 4)
     {
         TypeId = typeId;
         Tier = tier;
@@ -95,6 +102,7 @@ public class Component
         Rotation = rotation;
         Inputs = inputs;
         Outputs = outputs;
+        MaxConnectors = maxConnectors;
         State = ComponentState.Idle;
     }
 

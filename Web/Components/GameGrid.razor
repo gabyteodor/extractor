@@ -28,7 +28,9 @@
     private DotNetObjectReference<GameGrid>? selfRef;
     private int zoomLevel;
     private (int X, int Y, PortSide Side)? pendingPort;
+    private string? pendingPortRole; // "output" or "input"
     private (int X, int Y)? selectedInstance;
+    private (int FromX, int FromY, int FromSide, int ToX, int ToY, int ToSide)? selectedConnector;
     private string? notice;
 
     /// <summary>
@@ -128,15 +130,17 @@
     /// <param name="x">The port's component cell column.</param>
     /// <param name="y">The port's component cell row.</param>
     /// <param name="side">The port side index (0-3).</param>
+    /// <param name="role">The port role: "output" or "input".</param>
     /// <returns>true when a connector was created or the pending port was toggled.</returns>
     [JSInvokable]
-    public async Task<bool> OnPortClicked(int x, int y, int side)
+    public async Task<bool> OnPortClicked(int x, int y, int side, string role)
     {
         var port = (X: x, Y: y, Side: (PortSide)side);
 
         if (pendingPort is null)
         {
             pendingPort = port;
+            pendingPortRole = role;
             selectedInstance = null;
             await PushInstance();
             await SelectedTypeIdChanged.InvokeAsync(null);
@@ -146,18 +150,32 @@
 
         if (pendingPort.Value == port)
         {
-            pendingPort = null;
+            // Toggle role for bidirectional components (Scenario 3)
+            pendingPortRole = pendingPortRole == "output" ? "input" : "output";
             await PushPending();
             return true;
         }
 
-        var source = pendingPort.Value;
+        // Direction is always output -> input
+        (int X, int Y, PortSide Side) from, to;
+        if (pendingPortRole == "output")
+        {
+            from = pendingPort.Value;
+            to = port;
+        }
+        else
+        {
+            from = port;
+            to = pendingPort.Value;
+        }
+
         var response = await Mediator.Send(new ConnectComponentsCommand(
-            source.X, source.Y, source.Side, port.X, port.Y, port.Side));
+            from.X, from.Y, from.Side, to.X, to.Y, to.Side));
 
         if (response.Success)
         {
             pendingPort = null;
+            pendingPortRole = null;
             notice = null;
             await PushConnectors();
             await PushPending();
@@ -202,7 +220,9 @@
     public async Task OnCancelSelection()
     {
         pendingPort = null;
+        pendingPortRole = null;
         selectedInstance = null;
+        selectedConnector = null;
         notice = null;
         await PushPending();
         await PushInstance();
@@ -273,6 +293,49 @@
         return response.Success;
     }
 
+    /// <summary>
+    /// Called from the canvas module on Delete / Backspace with a connector selected.
+    /// </summary>
+    /// <param name="fromX">Source component cell column.</param>
+    /// <param name="fromY">Source component cell row.</param>
+    /// <param name="fromSide">Source port side.</param>
+    /// <param name="toX">Target component cell column.</param>
+    /// <param name="toY">Target component cell row.</param>
+    /// <param name="toSide">Target port side.</param>
+    /// <returns>true when a connector was removed.</returns>
+    [JSInvokable]
+    public async Task<bool> OnDeleteSelectedConnector(int fromX, int fromY, int fromSide, int toX, int toY, int toSide)
+    {
+        if (selectedConnector is null) return false;
+
+        var response = GameState.RemoveConnectorAt(fromX, fromY, (PortSide)fromSide, toX, toY, (PortSide)toSide);
+        if (response)
+        {
+            selectedConnector = null;
+            notice = null;
+            await PushConnectors();
+        }
+
+        return response;
+    }
+
+    private Task PushSelectedConnector()
+    {
+        object? connector = selectedConnector is null
+            ? null
+            : new
+            {
+                fromX = selectedConnector.Value.FromX,
+                fromY = selectedConnector.Value.FromY,
+                fromSide = selectedConnector.Value.FromSide,
+                toX = selectedConnector.Value.ToX,
+                toY = selectedConnector.Value.ToY,
+                toSide = selectedConnector.Value.ToSide
+            };
+
+        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelectedConnector", connector).AsTask();
+    }
+
     private Task PushInstance()
     {
         object? instance = selectedInstance is null
@@ -300,7 +363,13 @@
     {
         object? port = pendingPort is null
             ? null
-            : new { x = pendingPort.Value.X, y = pendingPort.Value.Y, side = (int)pendingPort.Value.Side };
+            : new
+            {
+                x = pendingPort.Value.X,
+                y = pendingPort.Value.Y,
+                side = (int)pendingPort.Value.Side,
+                role = pendingPortRole
+            };
 
         return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setPendingPort", port).AsTask();
     }
@@ -308,13 +377,40 @@
     private Task PushComponents()
     {
         var components = GameState.Grid.Components
-            .Select(c => new
+            .Select(c =>
             {
-                typeId = c.TypeId,
-                x = c.Position.X,
-                y = c.Position.Y,
-                rotation = c.Rotation,
-                icon = ComponentCatalog.Find(c.TypeId)?.Icon ?? "?"
+                var entry = ComponentCatalog.Find(c.TypeId);
+                return new
+                {
+                    typeId = c.TypeId,
+                    x = c.Position.X,
+                    y = c.Position.Y,
+                    rotation = c.Rotation,
+                    icon = entry?.Icon ?? "?",
+                    maxConnectors = c.MaxConnectors,
+                    inputs = new
+                    {
+                        top = c.Inputs.Top > 0,
+                        right = c.Inputs.Right > 0,
+                        bottom = c.Inputs.Bottom > 0,
+                        left = c.Inputs.Left > 0,
+                        topCount = c.Inputs.Top,
+                        rightCount = c.Inputs.Right,
+                        bottomCount = c.Inputs.Bottom,
+                        leftCount = c.Inputs.Left
+                    },
+                    outputs = new
+                    {
+                        top = c.Outputs.Top > 0,
+                        right = c.Outputs.Right > 0,
+                        bottom = c.Outputs.Bottom > 0,
+                        left = c.Outputs.Left > 0,
+                        topCount = c.Outputs.Top,
+                        rightCount = c.Outputs.Right,
+                        bottomCount = c.Outputs.Bottom,
+                        leftCount = c.Outputs.Left
+                    }
+                };
             })
             .ToArray();
 

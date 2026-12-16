@@ -66,7 +66,8 @@ public class PatternMatch : Component
     public PatternMatch(PatternType patternType, int targetValue, (int X, int Y) position, int rotation = 0)
         : base("PM", 25, position, rotation,
             inputs: (0, 0, 0, 0), // No inputs - self-contained win check
-            outputs: (0, 0, 0, 0)) // No outputs
+            outputs: (0, 0, 0, 0), // No outputs
+            maxConnectors: 0)
     {
         TypeId = "PM";
         Tier = 25;

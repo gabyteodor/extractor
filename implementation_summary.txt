@@ -127,6 +127,66 @@ M10: Recipes & synthesis ✅ (AP, AA, FZ, CF all functional)
 M11: Tech tree ✅ (DAG tech tree with atom/money prerequisites)
 M12-M16: Remaining features (exploration, win condition, save/load, etc.)
 
+CONNECTOR BEHAVIOR (Section 5 - Connections & Transformation)
+------------------------------------------------------------
+Connectors are directional links between two component ports. A port acts as an
+output (green) or input (red), depending on component type and click sequence.
+
+Scenario 1 - Output-only source -> Input target:
+  1. Click a port on an outputs-only component (e.g. Electron Emitter). Port turns green.
+  2. Select only a target component that has inputs or both inputs and outputs.
+  3. Clicking a valid input port creates the connector; target end turns red.
+
+Scenario 2 - Bidirectional component, first click as output:
+  1. Click a port on a both-type component. Port turns green as output.
+  2. Follow Scenario 1: select a target with inputs; connector turns red at input end.
+
+Scenario 3 - Bidirectional component, toggle output -> input:
+  1. Click a port on a both-type component. Port turns green as output.
+  2. Click the same port again. It turns red (input mode).
+  3. Select only a target component that has outputs or both inputs and outputs.
+  4. Clicking a valid output port creates the connector; target end turns green.
+
+Scenario 4 - Input-only source -> Output target (reverse of Scenario 1):
+  1. Click a port on an inputs-only component. Port turns red as input.
+  2. Select only a target component that has outputs or both inputs and outputs.
+  3. Clicking a valid output port creates the connector; target end turns green.
+
+Color coding: Green = output port/end; Red = input port/end.
+
+CONNECTOR LIMITS
+----------------
+Each component type has a maximum total connector limit (MaxConnectors) and
+per-side input/output capacities. Validation rules:
+
+- Connectors can attach to any side of any component - no per-side input/output restrictions.
+- No self-connection (a component cannot connect to itself).
+- Both endpoints must be placed components.
+- Total connectors on a component cannot exceed MaxConnectors.
+- Routes cannot overlap (enforced by ConnectorRouter).
+- Pattern Match (PM) has MaxConnectors = 0 and cannot be connected.
+
+Connector selection & deletion:
+- Click a connector line to select it (highlighted in amber).
+- Press Delete / Backspace with a connector selected to remove it.
+- Press Escape to clear any selection.
+- Right-click a connector to remove it.
+
+Component limits:
+  EE  (Electron Emitter):    Max=4
+  CS  (Core Stabilizer):     Max=2
+  AP  (Atom Producer):       Max=3
+  AA  (Atom Accelerator):    Max=3
+  EF/NF/CNF/CLF/CCF/CBF/CSF: Max=3 (all filters)
+  EH  (Enhancer):            Max=2
+  FZ  (Atomic Fuser):        Max=3
+  CF  (Compound Fuser):      Max=3
+  ROT  (Rotator):            Max=2
+  MIR  (Atom Mirror):        Max=2
+  REV  (Reverser):           Max=2
+  PM  (Pattern Match):       Max=3
+  CON  (Container):          Max=2
+
 FILES ADDED/MODIFIED
 --------------------
 Modified:

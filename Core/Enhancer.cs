@@ -87,7 +87,8 @@ public class Enhancer : Component
     public Enhancer((int X, int Y) position, EnhancerLevel maxLevel = EnhancerLevel.Level3)
         : base("EH", 10, position, rotation: 0,
             inputs: (1, 1, 1, 1), // Needs 1 electron per side to activate
-            outputs: (0, 0, 0, 0)) // No direct outputs (modifies connected components)
+            outputs: (0, 0, 0, 0), // No direct outputs (modifies connected components)
+            maxConnectors: 4)
     {
         TypeId = "EH";
         Tier = 10;

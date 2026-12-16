@@ -33,7 +33,8 @@ public class AtomProducer : Component
     public AtomProducer((int X, int Y) position, int rotation = 0)
         : base("AP", 3, position, rotation,
             inputs: (1, 1, 1, 1), // Needs 1 electron per side from EE and CS
-            outputs: (1, 1, 1, 1)) // 1 output electron area
+            outputs: (1, 1, 1, 1), // 1 output electron area
+            maxConnectors: 8)
     {
         TypeId = "AP";
         Tier = 3;

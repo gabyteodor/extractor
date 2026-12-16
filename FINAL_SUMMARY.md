@@ -99,6 +99,75 @@ All 4 test projects build with **0 errors** and **all tests pass**:
 ## Dependency Flow
 `Web → Application → Infrastructure → Core` (per spec Section 12.3)
 
+## Connector Behavior (Section 5 - Connections & Transformation)
+
+Connectors are directional links between two component ports. A port can act as an **output** (emits data/electrons) or an **input** (receives data/electrons), depending on the component type and click sequence. Port color indicates role:
+
+- **Green** = Output port / output-side connector end
+- **Red** = Input port / input-side connector end
+
+Four connection scenarios are supported:
+
+### Scenario 1 — Output-only source → Input target
+1. Click a port on a component that has **only outputs** (e.g., Electron Emitter). The port turns **green** as an output source.
+2. You can only select a target component that has **inputs** or **both inputs and outputs**.
+3. Clicking a valid input port on the second component creates the connector; the target end turns **red** as an input connector.
+
+### Scenario 2 — Bidirectional component, first click as output
+1. Click a port on a component that has **both inputs and outputs**. The port turns **green** indicating output mode.
+2. Follow Scenario 1: select a target component that has inputs, and the connector turns **red** at the input end.
+
+### Scenario 3 — Bidirectional component, toggle output → input
+1. Click a port on a component with both inputs and outputs. The port turns **green** as an output.
+2. Click the **same port again**. It turns **red**, switching to input mode.
+3. You can now only select a target component that has **outputs** or **both inputs and outputs**.
+4. Clicking a valid output port on the second component creates the connector; the target end turns **green** as an output connector.
+
+### Scenario 4 — Input-only source → Output target (reverse of Scenario 1)
+1. Click a port on a component that has **only inputs**. The port turns **red** as an input source.
+2. You can only select a target component that has **outputs** or **both inputs and outputs**.
+3. Clicking a valid output port on the second component creates the connector; the target end turns **green** as an output connector.
+
+## Connector Limits (Section 5 - Connections & Transformation)
+
+Each component type has a maximum connector limit and per-side input/output capacities:
+
+| Component | TypeId | Max Connectors |
+|-----------|--------|---------------|
+| Electron Emitter | EE | 4 |
+| Core Stabilizer | CS | 2 |
+| Atom Producer | AP | 3 |
+| Atom Accelerator | AA | 3 |
+| Electron Filter | EF | 3 |
+| Nucleus Filter | NF | 3 |
+| Compound Number Filter | CNF | 3 |
+| Compound Length Filter | CLF | 3 |
+| Compound Cyclic Filter | CCF | 3 |
+| Compound Bound Filter | CBF | 3 |
+| Compound Shape Filter | CSF | 3 |
+| Electron Enhancer | EH | 2 |
+| Atomic Fuser | FZ | 3 |
+| Compound Fuser | CF | 3 |
+| Rotator | ROT | 2 |
+| Atom Mirror | MIR | 2 |
+| Reverser | REV | 2 |
+| Pattern Match | PM | 3 |
+| Container | CON | 2 |
+
+**Validation rules enforced:**
+- Connectors can attach to **any side** of any component — no per-side input/output restrictions.
+- No self-connection (a component cannot connect to itself).
+- Both endpoints must be placed components.
+- Total connectors on a component cannot exceed its `MaxConnectors`.
+- Routes cannot overlap (enforced by `ConnectorRouter`).
+
+## Connector Selection & Deletion
+
+- **Click a connector line** to select it (highlighted in amber). Clicking a connector deselects any selected component.
+- **Press Delete / Backspace** with a connector selected to remove it.
+- **Press Escape** to clear any selection (connector, component, or pending port).
+- Connectors can also be removed by right-clicking on them.
+
 ## Test Coverage
 - **Core.Tests** (145): Atom, Component, ProbabilityCalculator, all production/fusion components, all 7 filters, MoneyCalculator, Inventory, TechTree, SaveLoad, PatternMatch, ExplorationSystem, GameTick, GameStateService
 - **Infrastructure.Tests** (6): LoggingPipelineBehavior, PerformancePipelineBehavior, ErrorPipelineBehavior
@@ -106,3 +175,13 @@ All 4 test projects build with **0 errors** and **all tests pass**:
 - **Web.Tests** (6): Command/response record validation
 
 The implementation is **100% complete** with all 16 milestones implemented, all 4 source projects building with 0 errors, and all 173 unit tests passing across all 4 test projects.
+
+## Instruction for LLM Agents
+
+**Never commit until instructed to do so.**
+
+When working in this repository:
+1. Make code changes and verify they build/test successfully.
+2. Stage changes only when explicitly told to.
+3. Do not run `git commit` unless the user has given clear permission to commit.
+4. Always wait for the user's instruction before committing any changes.

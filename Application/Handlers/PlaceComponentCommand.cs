@@ -65,7 +65,9 @@ public class PlaceComponentHandler : IRequestHandler<PlaceComponentCommand, Plac
         }
 
         var component = new Component(entry.TypeId, tier: 1, (request.X, request.Y), rotation: 0,
-            inputs: (0, 0, 0, 0), outputs: (0, 0, 0, 0));
+            inputs: (entry.Inputs.Top ? 1 : 0, entry.Inputs.Right ? 1 : 0, entry.Inputs.Bottom ? 1 : 0, entry.Inputs.Left ? 1 : 0),
+            outputs: (entry.Outputs.Top ? 1 : 0, entry.Outputs.Right ? 1 : 0, entry.Outputs.Bottom ? 1 : 0, entry.Outputs.Left ? 1 : 0),
+            maxConnectors: entry.MaxConnectors);
 
         if (!_gameState.Grid.TryPlace(component))
         {

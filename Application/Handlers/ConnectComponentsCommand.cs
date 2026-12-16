@@ -3,6 +3,7 @@
 // Spec: Section 5 / Section 14 - connections dispatched as commands
 // Part of: Elemental Synthesis - Game Specification
 
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
@@ -40,7 +41,21 @@ public class ConnectComponentsHandler : IRequestHandler<ConnectComponentsCommand
     }
 
     /// <summary>
-    /// Validates both endpoints, routes the connector and stores it.
+    /// Counts total connectors touching a component (either end).
+    /// </summary>
+    /// <param name="x">Component cell column.</param>
+    /// <param name="y">Component cell row.</param>
+    /// <returns>Number of existing connectors touching the component.</returns>
+    private int CountTotalConnectors(int x, int y)
+    {
+        return _gameState.Connectors.Count(c => c.From == (x, y) || c.To == (x, y));
+    }
+
+    /// <summary>
+    /// Validates both endpoints, checks connector limits, routes the connector and stores it.
+    /// Connectors can attach to any side; the only restrictions are:
+    /// no self-connection, both endpoints must exist, MaxConnectors per component,
+    /// and routes cannot overlap.
     /// </summary>
     /// <param name="request">The connection request.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -55,9 +70,25 @@ public class ConnectComponentsHandler : IRequestHandler<ConnectComponentsCommand
             return Task.FromResult(new ConnectComponentsResponse(false, "Cannot connect a component to itself"));
         }
 
-        if (_gameState.Grid.GetAt(from.X, from.Y) is null || _gameState.Grid.GetAt(to.X, to.Y) is null)
+        var fromComp = _gameState.Grid.GetAt(from.X, from.Y);
+        var toComp = _gameState.Grid.GetAt(to.X, to.Y);
+
+        if (fromComp is null || toComp is null)
         {
             return Task.FromResult(new ConnectComponentsResponse(false, "Both connector endpoints must be placed components"));
+        }
+
+        // Total connector limits on both components.
+        if (CountTotalConnectors(from.X, from.Y) >= fromComp.MaxConnectors)
+        {
+            return Task.FromResult(new ConnectComponentsResponse(false,
+                $"{fromComp.TypeId} is at its maximum connector limit ({fromComp.MaxConnectors})."));
+        }
+
+        if (CountTotalConnectors(to.X, to.Y) >= toComp.MaxConnectors)
+        {
+            return Task.FromResult(new ConnectComponentsResponse(false,
+                $"{toComp.TypeId} is at its maximum connector limit ({toComp.MaxConnectors})."));
         }
 
         if (!ConnectorRouter.TryRoute(_gameState.Grid, _gameState.Connectors, from, request.FromSide, to, request.ToSide, out var cells))

@@ -57,6 +57,28 @@ public class GameStateService
     }
 
     /// <summary>
+    /// Removes a connector matching the specified endpoints and sides.
+    /// </summary>
+    /// <param name="fromX">Source component cell column.</param>
+    /// <param name="fromY">Source component cell row.</param>
+    /// <param name="fromSide">Source port side.</param>
+    /// <param name="toX">Target component cell column.</param>
+    /// <param name="toY">Target component cell row.</param>
+    /// <param name="toSide">Target port side.</param>
+    /// <returns>true when a matching connector was found and removed.</returns>
+    public bool RemoveConnectorAt(int fromX, int fromY, PortSide fromSide, int toX, int toY, PortSide toSide)
+    {
+        var connector = _connectors.FirstOrDefault(c =>
+            c.From == (fromX, fromY) && c.FromSide == fromSide &&
+            c.To == (toX, toY) && c.ToSide == toSide);
+
+        if (connector is null) return false;
+
+        _connectors.Remove(connector);
+        return true;
+    }
+
+    /// <summary>
     /// Removes every connector with an endpoint at a cell.
     /// </summary>
     /// <param name="x">The cell column.</param>

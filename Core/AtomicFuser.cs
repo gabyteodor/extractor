@@ -76,7 +76,8 @@ public class AtomicFuser : Component
     public AtomicFuser((int X, int Y) position, int rotation = 0)
         : base("FZ", 20, position, rotation,
             inputs: (1, 1, 1, 1), // Needs 1 electron per side from each atom
-            outputs: (0, 0, 0, 0)) // No outputs (consumed)
+            outputs: (0, 0, 0, 0), // No outputs (consumed)
+            maxConnectors: 4)
     {
         TypeId = "FZ";
         Tier = 20;
