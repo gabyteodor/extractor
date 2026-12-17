@@ -7,9 +7,14 @@
 
 <div class="game-page">
     <div class="game-area">
-        <GameGrid SelectedTypeId="@selectedTypeId" SelectedTypeIdChanged="@OnSelectionChanged" />
+        <GameGrid SelectedTypeId="@selectedTypeId"
+                  SelectedTypeIdChanged="@OnSelectionChanged"
+                  SelectedPosition="@selectedComponentPosition"
+                  SelectedPositionChanged="@OnComponentSelectionChanged" />
         <div class="game-side">
             <InfoPanel />
+            <ProductionPanel SelectedPosition="@selectedComponentPosition"
+                             SelectedPositionChanged="@OnComponentSelectionChanged" />
             <Toolbox SelectedTypeId="@selectedTypeId" SelectedTypeIdChanged="@OnSelectionChanged" />
         </div>
     </div>
@@ -17,9 +22,21 @@
 
 @code {
     private string? selectedTypeId;
+    private (int X, int Y)? selectedComponentPosition;
+
+    protected override void OnInitialized()
+    {
+        selectedComponentPosition = GameState.Grid.Components.OfType<MatterContainer>().FirstOrDefault()?.Position
+            ?? GameState.Grid.Components.FirstOrDefault()?.Position;
+    }
 
     private void OnSelectionChanged(string? typeId)
     {
         selectedTypeId = typeId;
+    }
+
+    private void OnComponentSelectionChanged((int X, int Y)? position)
+    {
+        selectedComponentPosition = position;
     }
 }

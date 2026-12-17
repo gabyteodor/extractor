@@ -44,6 +44,20 @@ public class CoreStabilizerTests
     }
 
     [Test]
+    public void CoreStabilizer_Produce_EmitsOnlyNucleusNumber()
+    {
+        var stabilizer = new CoreStabilizer((0, 0));
+
+        var produced = stabilizer.Produce(1, new[] { PortSide.Bottom });
+        var taken = stabilizer.TryTakeNucleus(PortSide.Bottom, out var nucleusNumber);
+
+        Assert.That(produced, Is.EqualTo(1));
+        Assert.That(taken, Is.True);
+        Assert.That(nucleusNumber, Is.EqualTo(1));
+        Assert.That(stabilizer.BufferedNuclei, Is.EqualTo(0));
+    }
+
+    [Test]
     public void CoreStabilizer_Update_SetsStateToProcessing()
     {
         var cs = new CoreStabilizer((0, 0));

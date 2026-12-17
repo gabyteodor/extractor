@@ -1,11 +1,9 @@
 // File: RunTickCommand.cs
-// Purpose: MediatR request to advance the game tick loop.
+// Purpose: MediatR request to advance the actual component network by one tick.
 // Part of: Elemental Synthesis - Game Specification
 
-using System;
-using System.Collections.Generic;
 using MediatR;
-using ElementalSynthesis.Core;
+using ElementalSynthesis.Application.Services;
 
 namespace ElementalSynthesis.Application.Handlers;
 
@@ -20,23 +18,23 @@ public record RunTickCommand(double ElapsedSeconds) : IRequest<RunTickResponse>;
 public record RunTickResponse(bool Success, int ComponentsProcessed, double ElapsedSeconds);
 
 /// <summary>
-/// Handler for RunTickComponent. Grid components have been removed; the tick
-/// currently processes no components until the grid is rebuilt.
+/// Advances the current game state's production network.
 /// </summary>
 public class RunTickHandler : IRequestHandler<RunTickCommand, RunTickResponse>
 {
-    private readonly IMediator _mediator;
+    private readonly GameStateService _gameState;
 
-    public RunTickHandler(IMediator mediator)
+    /// <summary>
+    /// Creates the handler.
+    /// </summary>
+    public RunTickHandler(GameStateService gameState) => _gameState = gameState;
+
+    /// <summary>
+    /// Runs a production tick.
+    /// </summary>
+    public Task<RunTickResponse> Handle(RunTickCommand request, CancellationToken cancellationToken)
     {
-        _mediator = mediator;
-    }
-
-    public async Task<RunTickResponse> Handle(RunTickCommand request, CancellationToken cancellationToken)
-    {
-        var tick = new GameTick(Array.Empty<Component>(), _mediator);
-        bool processed = tick.Tick(request.ElapsedSeconds);
-
-        return new RunTickResponse(processed, 0, request.ElapsedSeconds);
+        var processed = _gameState.Advance(request.ElapsedSeconds);
+        return Task.FromResult(new RunTickResponse(processed > 0, processed, request.ElapsedSeconds));
     }
 }

@@ -2,6 +2,8 @@
 // Purpose: Parses and validates compound notation: *-* (horizontal), | | (vertical)
 // Part of: Elemental Synthesis - Game Specification
 
+using System.Collections.Generic;
+
 namespace ElementalSynthesis.Core;
 
 /// <summary>
@@ -116,9 +118,29 @@ public class Compound
     public (int Top, int Right, int Bottom, int Left) AtomPositions { get; set; }
 
     /// <summary>
+    /// Gets or sets the atoms and their positions in the compound grid.
+    /// </summary>
+    public IList<PositionedAtom> Atoms { get; set; } = new List<PositionedAtom>();
+
+    /// <summary>
+    /// Gets or sets the bonds connecting atoms in the compound grid.
+    /// </summary>
+    public IList<CompoundBond> Bonds { get; set; } = new List<CompoundBond>();
+
+    /// <summary>
+    /// Creates a compound containing one atom and no bonds.
+    /// </summary>
+    /// <param name="atom">The atom to wrap in a single-atom compound.</param>
+    public Compound(Atom atom)
+        : this("*")
+    {
+        Atoms.Add(new PositionedAtom(atom, 0, 0));
+    }
+
+    /// <summary>
     /// Creates a new Compound with the specified notation.
     /// </summary>
-    /// <param name="notation">The notation string (e.g., "*-*", "| |").</param>
+    /// <param name="notation">The notation string (e.g., "*", "*-*", "| |").</param>
     public Compound(string notation)
     {
         Notation = notation.Trim();

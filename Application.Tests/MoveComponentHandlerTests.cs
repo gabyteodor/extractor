@@ -86,9 +86,9 @@ public class MoveComponentHandlerTests
     public async Task MoveComponentHandler_GreedyOrderConflict_TriesOtherOrdersAndKeepsBothConnectors()
     {
         var gameState = new GameStateService();
-        gameState.Grid.TryPlace(new Component("ROT", 1, (-3, 0), 0, (0, 0, 0, 0), (0, 1, 1, 0)));
-        gameState.Grid.TryPlace(new Component("EE", 1, (0, 3), 0, (0, 0, 0, 1), (0, 0, 0, 0)));
-        gameState.Grid.TryPlace(new Component("CS", 1, (1, 3), 0, (1, 0, 0, 0), (0, 0, 0, 0)));
+        gameState.Grid.TryPlace(new Component("EE", 1, (-3, 0), 0, (0, 0, 0, 0), (0, 1, 1, 0)));
+        gameState.Grid.TryPlace(new Component("AP", 1, (0, 3), 0, (0, 0, 0, 1), (0, 0, 0, 0)));
+        gameState.Grid.TryPlace(new Component("AP", 1, (1, 3), 0, (1, 0, 0, 0), (0, 0, 0, 0)));
         var connect = new ConnectComponentsHandler(gameState);
         Assert.That((await connect.Handle(new ConnectComponentsCommand(-3, 0, PortSide.Right, 0, 3, PortSide.Left), CancellationToken.None)).Success, Is.True);
         Assert.That((await connect.Handle(new ConnectComponentsCommand(-3, 0, PortSide.Bottom, 1, 3, PortSide.Top), CancellationToken.None)).Success, Is.True);
@@ -98,7 +98,7 @@ public class MoveComponentHandlerTests
 
         Assert.That(response.Success, Is.True, response.Error);
         Assert.That(gameState.Connectors.Count, Is.EqualTo(2));
-        Assert.That(gameState.Grid.GetAt(0, 0)!.TypeId, Is.EqualTo("ROT"));
+        Assert.That(gameState.Grid.GetAt(0, 0)!.TypeId, Is.EqualTo("EE"));
     }
 
     [Test]

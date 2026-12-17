@@ -1,5 +1,5 @@
 // File: GameTick.cs
-// Purpose: Server-side game tick loop that processes all components per game tick.
+// Purpose: Advances connected production components and transfers their buffered resources.
 // Part of: Elemental Synthesis - Game Specification
 
 using System;
@@ -10,140 +10,153 @@ using MediatR;
 namespace ElementalSynthesis.Core;
 
 /// <summary>
-/// Game tick loop that processes all active components per tick.
-/// This is the server-side game loop that drives production, fusion, and filter evaluation.
+/// Runs deterministic production over a snapshot of components and connectors.
 /// </summary>
 public class GameTick
 {
-    private readonly IEnumerable<Component> _components;
-    private readonly IMediator _mediator;
+    private readonly Component[] _components;
+    private readonly Connector[] _connectors;
+    private readonly Dictionary<Connector, int> _transferredByConnector = new();
 
     /// <summary>
-    /// Creates a new GameTick.
+    /// Gets the number of production-capable components processed in the last tick.
     /// </summary>
-    /// <param name "components">All active components in the game.</param>
-    /// <param name "mediator">MediatR instance for dispatching requests.</param>
-    public GameTick(IEnumerable<Component> components, IMediator mediator)
+    public int ComponentsProcessed { get; private set; }
+
+    /// <summary>
+    /// Gets the number of atoms completed in the last tick.
+    /// </summary>
+    public int AtomsProduced { get; private set; }
+
+    /// <summary>
+    /// Gets the resource transfer count for each connector in the last tick.
+    /// </summary>
+    public IReadOnlyDictionary<Connector, int> TransferredByConnector => _transferredByConnector;
+
+    /// <summary>
+    /// Creates a tick processor without connectors for compatibility with isolated component tests.
+    /// </summary>
+    public GameTick(IEnumerable<Component> components, IMediator? mediator)
+        : this(components, mediator, Array.Empty<Connector>())
     {
-        _components = components;
-        _mediator = mediator;
     }
 
     /// <summary>
-    /// Runs one game tick, processing all components.
+    /// Creates a tick processor for a component network.
     /// </summary>
-    /// <param name "elapsedSeconds">Time elapsed since last tick in seconds.</param>
-    /// <returns>True if the tick was processed successfully.</returns>
+    public GameTick(IEnumerable<Component> components, IMediator? mediator, IEnumerable<Connector> connectors)
+    {
+        _components = components?.ToArray() ?? throw new ArgumentNullException(nameof(components));
+        _connectors = connectors?.ToArray() ?? throw new ArgumentNullException(nameof(connectors));
+    }
+
+    /// <summary>
+    /// Runs one game tick in deterministic substeps, independent of the caller's elapsed interval.
+    /// </summary>
     public bool Tick(double elapsedSeconds)
     {
-        bool anyProcessed = false;
+        if (!double.IsFinite(elapsedSeconds) || elapsedSeconds < 0 || elapsedSeconds > 600)
+            throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
+        var byPosition = _components.ToDictionary(component => component.Position);
+        ComponentsProcessed = _components.Count(component =>
+            component is ElectronEmitter or CoreStabilizer or AtomProducer);
+        AtomsProduced = 0;
+        _transferredByConnector.Clear();
 
-        foreach (var component in _components)
+        var remaining = elapsedSeconds;
+        var transferred = 0;
+        while (remaining > 1e-9)
         {
-            anyProcessed |= ProcessComponent(component, elapsedSeconds);
+            var step = Math.Min(0.1, remaining);
+            transferred += TickStep(byPosition, step);
+            remaining -= step;
         }
 
-        return anyProcessed;
+        return ComponentsProcessed > 0 || transferred > 0 || AtomsProduced > 0;
     }
 
-    /// <summary>
-    /// Processes a single component during a game tick.
-    /// </summary>
-    /// <param "component">The component to process.</param>
-    /// <param "elapsedSeconds">Time elapsed since last tick.</param>
-    /// <returns>true if the component was processed.</returns>
-    private bool ProcessComponent(Component component, double elapsedSeconds)
+    private int TickStep(IReadOnlyDictionary<(int X, int Y), Component> byPosition, double elapsedSeconds)
     {
-        switch (component)
+        foreach (var emitter in _components.OfType<ElectronEmitter>())
         {
-            case ElectronEmitter ee:
-                return ProcessElectronEmitter(ee, elapsedSeconds);
-
-            case CoreStabilizer cs:
-                return ProcessCoreStabilizer(cs, elapsedSeconds);
-
-            case AtomProducer ap:
-                return ProcessAtomProducer(ap, elapsedSeconds);
-
-            case AtomAccelerator aa:
-                return ProcessAtomAccelerator(aa, elapsedSeconds);
-
-            case AtomicFuser fz:
-                return ProcessAtomicFuser(fz, elapsedSeconds);
-
-            default:
-                // Component has its own Update method or is idle
-                component.TransitionTo(ComponentState.Idle);
-                return false;
+            var outputs = _connectors.Where(c => c.From == emitter.Position).Select(c => c.FromSide);
+            emitter.Produce(elapsedSeconds, outputs);
         }
+
+        foreach (var stabilizer in _components.OfType<CoreStabilizer>())
+        {
+            var outputs = _connectors.Where(c => c.From == stabilizer.Position).Select(c => c.FromSide);
+            stabilizer.Produce(elapsedSeconds, outputs);
+        }
+
+        var transferred = Transfer(byPosition);
+        foreach (var producer in _components.OfType<AtomProducer>())
+        {
+            producer.SetMaximumElectronsPerAtom(GetMaximumElectronsPerAtom(byPosition, _connectors, producer));
+            AtomsProduced += producer.Produce(elapsedSeconds);
+        }
+
+        return transferred + Transfer(byPosition);
     }
 
     /// <summary>
-    /// Processes an ElectronEmitter tick.
+    /// Gets the highest atom charge unlocked by emitters connected to a producer.
     /// </summary>
-    /// <param name="component">The EE component.</param>
-    /// <param name="elapsedSeconds">Time elapsed.</param>
-    /// <returns>true if processed.</returns>
-    private bool ProcessElectronEmitter(ElectronEmitter component, double elapsedSeconds)
+    public static int GetMaximumElectronsPerAtom(IReadOnlyDictionary<(int X, int Y), Component> byPosition,
+        IEnumerable<Connector> connectors, AtomProducer producer)
     {
-        // EE produces electrons per second across 4 output areas
-        // Per tick, produce (rate * elapsedSeconds) electrons
-        // The electrons are produced as output - the game system handles routing
+        var maximum = 1;
+        foreach (var connector in connectors.Where(c => c.To == producer.Position))
+        {
+            if (byPosition.TryGetValue(connector.From, out var source) && source is ElectronEmitter emitter)
+                maximum = Math.Max(maximum, emitter.MaximumAtomCharge);
+        }
 
-        component.Update(elapsedSeconds);
-        return true;
+        return maximum;
     }
 
-    /// <summary>
-    /// Processes a CoreStabilizer tick.
-    /// </summary>
-    /// <param "component">The CS component.</param>
-    /// <param "elapsedSeconds">Time elapsed.</param>
-    /// <returns>true if processed.</returns>
-    private bool ProcessCoreStabilizer(CoreStabilizer component, double elapsedSeconds)
+    private int Transfer(IReadOnlyDictionary<(int X, int Y), Component> byPosition)
     {
-        // CS produces element X per second with 2 outputs
-        component.Update(elapsedSeconds);
-        return true;
+        var transferred = 0;
+        foreach (var connector in _connectors)
+        {
+            if (!byPosition.TryGetValue(connector.From, out var source) ||
+                !byPosition.TryGetValue(connector.To, out var target)) continue;
+
+            if (source is ElectronEmitter emitter && target is AtomProducer electronTarget)
+            {
+                while (electronTarget.CanAcceptElectron && emitter.TryTakeElectron(connector.FromSide))
+                {
+                    electronTarget.TryAddElectron();
+                    RecordTransfer(connector);
+                    transferred++;
+                }
+            }
+            else if (source is CoreStabilizer stabilizer && target is AtomProducer nucleusTarget)
+            {
+                while (nucleusTarget.CanAcceptNucleus && stabilizer.TryTakeNucleus(connector.FromSide, out var nucleus))
+                {
+                    nucleusTarget.TryAddNucleus(nucleus);
+                    RecordTransfer(connector);
+                    transferred++;
+                }
+            }
+            else if (source is AtomProducer producer && target is MatterContainer container)
+            {
+                while (!container.IsFull && producer.TakeOutput() is { } matter)
+                {
+                    container.TryAdd(matter);
+                    RecordTransfer(connector);
+                    transferred++;
+                }
+            }
+        }
+
+        return transferred;
     }
 
-    /// <summary>
-    /// Processes an AtomProducer tick.
-    /// </summary>
-    /// <param "component">The AP component.</param>
-    /// <param "elapsedSeconds">Time elapsed.</param>
-    /// <returns>true if processed.</returns>
-    private bool ProcessAtomProducer(AtomProducer component, double elapsedSeconds)
+    private void RecordTransfer(Connector connector)
     {
-        // AP combines EE and CS inputs, probability-based electron attachment
-        return component.Process(elapsedSeconds);
-    }
-
-    /// <summary>
-    /// Processes an AtomAccelerator tick.
-    /// </summary>
-    /// <param "component">The AA component.</param>
-    /// <param "elapsedSeconds">Time elapsed.</param>
-    /// <returns>true if processed.</returns>
-    private bool ProcessAtomAccelerator(AtomAccelerator component, double elapsedSeconds)
-    {
-        // AA is a one-time operation - not continuous production
-        // It operates when triggered, not per tick
-        component.Update(elapsedSeconds);
-        return false;
-    }
-
-    /// <summary>
-    /// Processes an AtomicFuser tick.
-    /// </summary>
-    /// <param "component">The FZ component.</param>
-    /// <param "elapsedSeconds">Time elapsed.</param>
-    /// <returns>true if processed.</returns>
-    private bool ProcessAtomicFuser(AtomicFuser component, double elapsedSeconds)
-    {
-        // FZ is a one-time operation - not continuous production
-        // It operates when triggered, not per tick
-        component.Update(elapsedSeconds);
-        return false;
+        _transferredByConnector[connector] = _transferredByConnector.GetValueOrDefault(connector) + 1;
     }
 }

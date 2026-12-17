@@ -1,0 +1,38 @@
+// File: ComponentFactory.cs
+// Purpose: Creates runtime components with their production behavior and catalog ports.
+// Part of: Elemental Synthesis - Game Specification
+
+using System;
+
+namespace ElementalSynthesis.Core;
+
+/// <summary>
+/// Creates the correct runtime component type for a catalog entry.
+/// </summary>
+public static class ComponentFactory
+{
+    /// <summary>
+    /// Creates a component at a grid position.
+    /// </summary>
+    /// <param name="entry">The catalog entry describing the component.</param>
+    /// <param name="position">The grid position.</param>
+    /// <param name="rotation">The component rotation.</param>
+    /// <returns>A production-capable subtype where available, otherwise a base component.</returns>
+    public static Component Create(ComponentCatalogEntry entry, (int X, int Y) position, int rotation = 0)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return entry.TypeId switch
+        {
+            "EE" => new ElectronEmitter(position, rotation),
+            "CS" => new CoreStabilizer(position, rotation),
+            "AP" => new AtomProducer(position, rotation),
+            "CON" => new MatterContainer(position, rotation),
+            _ => new Component(entry.TypeId, 1, position, rotation,
+                (entry.Inputs.Top ? 1 : 0, entry.Inputs.Right ? 1 : 0,
+                    entry.Inputs.Bottom ? 1 : 0, entry.Inputs.Left ? 1 : 0),
+                (entry.Outputs.Top ? 1 : 0, entry.Outputs.Right ? 1 : 0,
+                    entry.Outputs.Bottom ? 1 : 0, entry.Outputs.Left ? 1 : 0),
+                entry.MaxConnectors)
+        };
+    }
+}

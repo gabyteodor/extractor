@@ -1,0 +1,210 @@
+// File: ProductionNetworkTests.cs
+// Purpose: Integration tests for EE + CS to AP to CON production.
+// Part of: Elemental Synthesis - Game Specification
+
+using NUnit.Framework;
+using ElementalSynthesis.Core;
+
+namespace ElementalSynthesis.Core.Tests;
+
+[TestFixture]
+public class ProductionNetworkTests
+{
+    [Test]
+    public void GameTick_StarterNetwork_TwoSeconds_StoresBaselineAtom()
+    {
+        var network = CreateNetwork();
+
+        network.Tick.Tick(2);
+
+        Assert.That(network.Container.Count, Is.EqualTo(1));
+        AssertAtom(network.Container.Items[0].Atoms[0].Atom, 1, 1, 0, 0, 0);
+        Assert.That(network.Tick.AtomsProduced, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void GameTick_StarterNetwork_FractionalTicks_MatchWholeTick()
+    {
+        var network = CreateNetwork();
+
+        for (var index = 0; index < 20; index++) network.Tick.Tick(0.1);
+
+        Assert.That(network.Container.Count, Is.EqualTo(1));
+        AssertAtom(network.Container.Items[0].Atoms[0].Atom, 1, 1, 0, 0, 0);
+    }
+
+    [Test]
+    public void GameTick_Transfers_TracksActivityForEveryConnection()
+    {
+        var network = CreateNetwork();
+
+        network.Tick.Tick(2);
+
+        Assert.That(network.Tick.TransferredByConnector, Has.Count.EqualTo(3));
+        Assert.That(network.Tick.TransferredByConnector.Values, Is.EquivalentTo(new[] { 2, 2, 1 }));
+    }
+
+    [Test]
+    public void GameTick_UpgradedEmitterAndProducer_StoresTwoElectronAtom()
+    {
+        var network = CreateNetwork();
+        network.Emitter.Upgrade();
+        network.Producer.SetMaximumElectronsPerAtom(network.Emitter.MaximumAtomCharge);
+        network.Producer.TryConfigureElectrons(2);
+
+        network.Tick.Tick(2);
+
+        Assert.That(network.Container.Count, Is.EqualTo(1));
+        AssertAtom(network.Container.Items[0].Atoms[0].Atom, 1, 2, 0, 0, 0);
+    }
+
+    [Test]
+    public void GameTick_ElectronShortage_SlowsProductionWithoutChangingRecipe()
+    {
+        var network = CreateNetwork();
+        network.Emitter.Upgrade();
+        network.Emitter.Upgrade();
+        network.Producer.SetMaximumElectronsPerAtom(network.Emitter.MaximumAtomCharge);
+        network.Producer.TryConfigureElectrons(4);
+        network.Emitter.ProductionRate = 2;
+
+        network.Tick.Tick(2);
+        Assert.That(network.Container.Count, Is.EqualTo(0));
+        Assert.That(network.Producer.OutputBuffer, Is.EqualTo(0));
+
+        network.Tick.Tick(1);
+        Assert.That(network.Container.Count, Is.EqualTo(1));
+        AssertAtom(network.Container.Items[0].Atoms[0].Atom, 1, 4, 0, 0, 0);
+    }
+
+    [Test]
+    public void GameTick_FullContainer_BackpressuresWithoutDroppingCompletedAtoms()
+    {
+        var network = CreateNetwork(capacity: 1);
+
+        network.Tick.Tick(100);
+
+        Assert.That(network.Container.Count, Is.EqualTo(1));
+        Assert.That(network.Producer.OutputBuffer, Is.EqualTo(16));
+        Assert.That(network.Container.IsFull, Is.True);
+        Assert.That(network.Producer.State, Is.EqualTo(ComponentState.WaitingOutput));
+        Assert.That(network.Tick.AtomsProduced, Is.EqualTo(17));
+    }
+
+    [Test]
+    public void GameTick_NucleusWithoutElectrons_DoesNotProduceAtom()
+    {
+        var stabilizer = new CoreStabilizer((0, -1));
+        var producer = new AtomProducer((0, 0));
+        var container = new MatterContainer((1, 0));
+        var components = new Component[] { stabilizer, producer, container };
+        var connectors = new[]
+        {
+            new Connector(stabilizer.Position, PortSide.Bottom, producer.Position, PortSide.Top,
+                Array.Empty<(int X, int Y)>()),
+            new Connector(producer.Position, PortSide.Right, container.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>())
+        };
+        var tick = new GameTick(components, mediator: null, connectors);
+
+        tick.Tick(2);
+
+        Assert.That(producer.NucleusBuffer, Is.EqualTo(2));
+        Assert.That(producer.ElectronBuffer, Is.EqualTo(0));
+        Assert.That(producer.OutputBuffer, Is.EqualTo(0));
+        Assert.That(producer.WaitingReason, Is.EqualTo("Need electrons"));
+        Assert.That(container.Count, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void ConnectionRules_CSNucleus_CannotBypassAtomProducerIntoContainer()
+    {
+        var grid = new ComponentGrid();
+        var stabilizer = new CoreStabilizer((0, 0));
+        grid.TryPlace(stabilizer);
+        grid.TryPlace(new MatterContainer((0, 1)));
+
+        var connected = ConnectionRules.CanConnect(grid, Array.Empty<Connector>(),
+            stabilizer.Position, PortSide.Bottom, (0, 1), PortSide.Top, out var error);
+
+        Assert.That(connected, Is.False);
+        Assert.That(error, Is.EqualTo("CON cannot accept output from CS: incompatible port types"));
+    }
+
+    [Test]
+    public void GameTick_DisconnectedSources_DoNotCreateMatter()
+    {
+        var emitter = new ElectronEmitter((0, 0));
+        var stabilizer = new CoreStabilizer((1, 0));
+        var producer = new AtomProducer((2, 0));
+        var tick = new GameTick(new Component[] { emitter, stabilizer, producer }, mediator: null, Array.Empty<Connector>());
+
+        tick.Tick(1);
+
+        Assert.That(producer.OutputBuffer, Is.EqualTo(0));
+        Assert.That(emitter.BufferedElectrons, Is.EqualTo(0));
+        Assert.That(stabilizer.BufferedNuclei, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void ElectronEmitter_Upgrade_DoublesRateAndChargeLimit()
+    {
+        var emitter = new ElectronEmitter((0, 0));
+
+        Assert.That(emitter.Upgrade(), Is.True);
+        Assert.That(emitter.UpgradeLevel, Is.EqualTo(2));
+        Assert.That(emitter.ProductionRate, Is.EqualTo(2));
+        Assert.That(emitter.MaximumAtomCharge, Is.EqualTo(2));
+    }
+
+    [TestCase(double.NaN)]
+    [TestCase(double.PositiveInfinity)]
+    [TestCase(-0.1)]
+    [TestCase(601.0)]
+    public void GameTick_InvalidElapsedTime_Throws(double elapsedSeconds)
+    {
+        var tick = new GameTick(Array.Empty<Component>(), mediator: null);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => tick.Tick(elapsedSeconds));
+    }
+
+    [Test]
+    public void ProductionComponents_InvalidRates_Throw()
+    {
+        var emitter = new ElectronEmitter((0, 0));
+        var stabilizer = new CoreStabilizer((0, 0));
+        var producer = new AtomProducer((0, 0));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => emitter.ProductionRate = double.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => stabilizer.ProductionRate = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => producer.ProductionRate = double.PositiveInfinity);
+    }
+
+    private static Network CreateNetwork(int capacity = 50)
+    {
+        var emitter = new ElectronEmitter((-1, -2));
+        var stabilizer = new CoreStabilizer((-1, 2));
+        var producer = new AtomProducer((0, 0));
+        var container = new MatterContainer((1, 0), capacity: capacity);
+        var components = new Component[] { emitter, stabilizer, producer, container };
+        var connectors = new[]
+        {
+            new Connector(emitter.Position, PortSide.Bottom, producer.Position, PortSide.Top,
+                new[] { (-1, -1), (0, -1) }),
+            new Connector(stabilizer.Position, PortSide.Top, producer.Position, PortSide.Bottom,
+                new[] { (-1, 1), (0, 1) }),
+            new Connector(producer.Position, PortSide.Right, container.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>())
+        };
+        return new Network(emitter, stabilizer, producer, container, new GameTick(components, mediator: null, connectors));
+    }
+
+    private static void AssertAtom(Atom atom, int nucleus, int top, int right, int bottom, int left)
+    {
+        Assert.That(atom.NucleusNumber, Is.EqualTo(nucleus));
+        Assert.That((atom.Top, atom.Right, atom.Bottom, atom.Left), Is.EqualTo((top, right, bottom, left)));
+    }
+
+    private sealed record Network(ElectronEmitter Emitter, CoreStabilizer Stabilizer,
+        AtomProducer Producer, MatterContainer Container, GameTick Tick);
+}

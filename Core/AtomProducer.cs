@@ -1,124 +1,224 @@
 // File: AtomProducer.cs
-// Purpose: AP (Atom Producer) production component.
-// Combines EE+CS inputs, probability-based electron attachment (15/45/35/4/1 distribution).
+// Purpose: Combines CS nucleus numbers and EE electrons into deterministic single-atom compounds.
 // Part of: Elemental Synthesis - Game Specification
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace ElementalSynthesis.Core;
 
 /// <summary>
-/// Represents an Atom Producer component.
-/// Combines EE and CS inputs to produce atoms with probability-based electron attachment.
+/// Produces atoms using a fixed nucleus and electron recipe.
 /// </summary>
 public class AtomProducer : Component
 {
-    /// <summary>
-    /// The electron emitter input component.
-    /// </summary>
-    public ElectronEmitter EEInput { get; set; }
+    private const int InputCapacity = 64;
+    private const int OutputCapacity = 16;
+    private readonly Queue<int> _nuclei = new();
+    private readonly Queue<Compound> _outputs = new();
+    private bool _inProgress;
+    private double _productionRate = 1.0;
+    private int _cycleNucleus;
+    private int _cycleElectrons;
 
     /// <summary>
-    /// The core stabilizer input component.
+    /// Gets or sets the maximum synthesis cycles per second.
     /// </summary>
-    public CoreStabilizer CSInput { get; set; }
-
-    /// <summary>
-    /// Creates a new AtomProducer component.
-    /// </summary>
-    /// <param name="position">The grid position.</param>
-    /// <param name="rotation">The rotation in degrees.</param>
-    public AtomProducer((int X, int Y) position, int rotation = 0)
-        : base("AP", 3, position, rotation,
-            inputs: (1, 1, 1, 1), // Needs 1 electron per side from EE and CS
-            outputs: (1, 1, 1, 1), // 1 output electron area
-            maxConnectors: 8)
+    public double ProductionRate
     {
-        TypeId = "AP";
-        Tier = 3;
-        State = ComponentState.Idle;
-        EEInput = null;
-        CSInput = null;
+        get => _productionRate;
+        set => _productionRate = double.IsFinite(value) && value >= 0
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value));
     }
 
     /// <summary>
-    /// Processes the component, attaching electrons based on the probability distribution.
+    /// Gets the configured electron count for subsequent cycles.
     /// </summary>
-    /// <param name="elapsedSeconds">Time elapsed since last update.</param>
-    /// <returns>true if processing was successful.</returns>
-    public bool Process(double elapsedSeconds)
+    public int ElectronsPerAtom { get; private set; } = 1;
+
+    /// <summary>
+    /// Gets the charge limit supplied by connected emitter upgrades.
+    /// </summary>
+    public int MaximumElectronsPerAtom { get; private set; } = 1;
+
+    /// <summary>
+    /// Gets the buffered electron count.
+    /// </summary>
+    public int ElectronBuffer { get; private set; }
+
+    /// <summary>
+    /// Gets the buffered nucleus count.
+    /// </summary>
+    public int NucleusBuffer => _nuclei.Count;
+
+    /// <summary>
+    /// Gets the completed output count waiting for transfer.
+    /// </summary>
+    public int OutputBuffer => _outputs.Count;
+
+    /// <summary>
+    /// Whether at least one additional electron can be buffered.
+    /// </summary>
+    public bool CanAcceptElectron => ElectronBuffer < InputCapacity;
+
+    /// <summary>
+    /// Whether at least one additional nucleus can be buffered.
+    /// </summary>
+    public bool CanAcceptNucleus => _nuclei.Count < InputCapacity;
+
+    /// <summary>
+    /// Gets progress through the active cycle, from 0 to 1.
+    /// </summary>
+    public double CycleProgress { get; private set; }
+
+    /// <summary>
+    /// Gets a user-facing description of the current production state.
+    /// </summary>
+    public string WaitingReason => _outputs.Count >= OutputCapacity ? "Output blocked"
+        : _inProgress ? "Processing"
+        : _nuclei.Count == 0 ? "Need nucleus"
+        : ElectronBuffer < ElectronsPerAtom ? "Need electrons"
+        : "Ready";
+
+    /// <summary>
+    /// Creates an atom producer.
+    /// </summary>
+    public AtomProducer((int X, int Y) position, int rotation = 0)
+        : base("AP", 3, position, rotation,
+            inputs: (1, 1, 1, 1), outputs: (1, 1, 1, 1), maxConnectors: 3)
     {
-        State = ComponentState.Processing;
+        State = ComponentState.Idle;
+    }
 
-        if (EEInput == null || CSInput == null)
-        {
-            return false;
-        }
+    /// <summary>
+    /// Changes the charge limit and clamps the configured recipe if necessary.
+    /// </summary>
+    public void SetMaximumElectronsPerAtom(int maximum)
+    {
+        MaximumElectronsPerAtom = Math.Clamp(maximum, 1, 16);
+        ElectronsPerAtom = Math.Min(ElectronsPerAtom, MaximumElectronsPerAtom);
+    }
 
-        // The AP combines electrons from EE and CS inputs
-        // The AP attaches an electron to the nucleus based on the probability distribution
-        // 15/45/35/4/1 distribution for nucleus number increase
-
-        // Use nucleus number 1 as default for the produced atom
-        // The nucleus number will be determined by the game configuration or schematic
-        int currentNucleus = 1;
-
-        // Attract an electron using the probability distribution
-        var outcomes = AttractElectron(currentNucleus);
-
-        // Select an outcome based on probabilities (roulette wheel selection)
-        var random = new Random();
-        double total = outcomes.Sum(o => o.Value);
-        double randomValue = random.NextDouble() * total;
-        double cumulative = 0.0;
-
-        int selectedNucleus = currentNucleus; // Default: no change
-        foreach (var outcome in outcomes)
-        {
-            cumulative += outcome.Value;
-            if (randomValue <= cumulative)
-            {
-                selectedNucleus = outcome.Key;
-                break;
-            }
-        }
-
-        // Create a new atom with the increased nucleus number
-        // Preserve electron distribution: EE provides 1 electron per side, CS provides alternating
-        // The new atom starts with electrons from the EE input pattern
-        var newAtom = new Atom(1, 1, 1, 1, selectedNucleus);
-
-        // Mark as processed
+    /// <summary>
+    /// Configures electrons consumed by each subsequent atom.
+    /// </summary>
+    public bool TryConfigureElectrons(int electronCount)
+    {
+        if (electronCount < 1 || electronCount > MaximumElectronsPerAtom) return false;
+        ElectronsPerAtom = electronCount;
         return true;
     }
 
     /// <summary>
-    /// Attracts an electron to the atom nucleus using the probability distribution.
+    /// Adds an electron if input space is available.
     /// </summary>
-    /// <param name="nucleusNumber">The current nucleus number X.</param>
-    /// <returns>A list of possible outcomes with probabilities.</returns>
-    public List<KeyValuePair<int, double>> AttractElectron(int nucleusNumber)
+    public bool TryAddElectron()
     {
-        // AP probability distribution: 15/45/35/4/1
-        // These are relative weights for nucleus number increases
-        var weights = new[] { 15, 45, 35, 4, 1 };
-        var totalWeight = weights.Sum();
+        if (ElectronBuffer >= InputCapacity) return false;
+        ElectronBuffer++;
+        return true;
+    }
 
-        var outcomes = new List<KeyValuePair<int, double>>();
-        for (int i = 0; i < weights.Length; i++)
+    /// <summary>
+    /// Adds a CS nucleus number if input space is available. No electrons are attached by this input.
+    /// </summary>
+    public bool TryAddNucleus(int nucleusNumber)
+    {
+        if (nucleusNumber < 1) throw new ArgumentOutOfRangeException(nameof(nucleusNumber));
+        if (_nuclei.Count >= InputCapacity) return false;
+        _nuclei.Enqueue(nucleusNumber);
+        return true;
+    }
+
+    /// <summary>
+    /// Removes the oldest completed atom from the output buffer.
+    /// </summary>
+    public Compound? TakeOutput() => _outputs.Count == 0 ? null : _outputs.Dequeue();
+
+    /// <summary>
+    /// Builds a preview without consuming inputs.
+    /// </summary>
+    public Compound CreatePreview(int nucleusNumber = 1) =>
+        new(AtomPattern.Create(nucleusNumber, ElectronsPerAtom, Rotation));
+
+    /// <summary>
+    /// Runs production and returns the number of atoms completed.
+    /// </summary>
+    public int Produce(double elapsedSeconds)
+    {
+        if (!double.IsFinite(elapsedSeconds) || elapsedSeconds < 0)
+            throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
+        if (ProductionRate <= 0)
         {
-            double probability = ((double)weights[i] / totalWeight) * 100.0;
-            int newNucleus = nucleusNumber + i + 1; // +1 because outcomes start from X to 2X
-            outcomes.Add(new KeyValuePair<int, double>(newNucleus, probability));
+            State = ComponentState.Idle;
+            return 0;
         }
 
-        return outcomes;
+        var remaining = elapsedSeconds;
+        var produced = 0;
+        while (remaining > 1e-9)
+        {
+            if (_outputs.Count >= OutputCapacity)
+            {
+                State = ComponentState.WaitingOutput;
+                break;
+            }
+
+            if (!_inProgress)
+            {
+                if (_nuclei.Count == 0 || ElectronBuffer < ElectronsPerAtom)
+                {
+                    State = ComponentState.WaitingInput;
+                    break;
+                }
+
+                _cycleNucleus = _nuclei.Dequeue();
+                _cycleElectrons = ElectronsPerAtom;
+                ElectronBuffer -= _cycleElectrons;
+                CycleProgress = 0;
+                _inProgress = true;
+                State = ComponentState.Processing;
+            }
+
+            var secondsNeeded = (1 - CycleProgress) / ProductionRate;
+            if (remaining + 1e-9 < secondsNeeded)
+            {
+                CycleProgress += remaining * ProductionRate;
+                remaining = 0;
+                break;
+            }
+
+            remaining -= secondsNeeded;
+            _outputs.Enqueue(new Compound(AtomPattern.Create(_cycleNucleus, _cycleElectrons, Rotation)));
+            produced++;
+            _inProgress = false;
+            CycleProgress = 0;
+        }
+
+        if (_outputs.Count >= OutputCapacity)
+        {
+            State = ComponentState.WaitingOutput;
+        }
+        else if (_inProgress)
+        {
+            State = ComponentState.Processing;
+        }
+        else
+        {
+            State = _nuclei.Count == 0 || ElectronBuffer < ElectronsPerAtom
+                ? ComponentState.WaitingInput
+                : ComponentState.Idle;
+        }
+
+        return produced;
     }
 
-    public override string ToString()
-    {
-        return $"AtomProducer(EE={EEInput != null}, CS={CSInput != null}, Outputs={Outputs.Top},{Outputs.Right},{Outputs.Bottom},{Outputs.Left})";
-    }
+    /// <summary>
+    /// Compatibility wrapper that reports whether a cycle completed.
+    /// </summary>
+    public bool Process(double elapsedSeconds) => Produce(elapsedSeconds) > 0;
+
+    public override string ToString() =>
+        $"AtomProducer(Charge={ElectronsPerAtom}, Nuclei={NucleusBuffer}, Electrons={ElectronBuffer}, Output={OutputBuffer})";
 }

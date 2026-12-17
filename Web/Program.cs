@@ -11,8 +11,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorPages();
 builder.Services.AddServerSideBlazor();
 
-// Register the game state service as a singleton (shared across Blazor circuits).
-builder.Services.AddSingleton<GameStateService>();
+// Register one synchronized game and its continuous production loop.
+builder.Services.AddSingleton(new GameStateService(includeStarterNetwork: true));
+builder.Services.AddHostedService<ElementalSynthesis.Web.Services.GameLoopService>();
 
 // Register MediatR with the Application assembly so handlers are discovered.
 builder.Services.AddMediatR(cfg =>

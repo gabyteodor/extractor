@@ -152,12 +152,21 @@ public class AtomicFuser : Component
         // Create the compound notation based on the link direction
         string notation = CompoundNotationParser.ToNotation(selected.direction);
 
-        // Create the compound with atom positions
-        // The compound has 2 atoms linked together
-        var compound = new Compound(notation)
+        // Store the actual atoms and their bond so the result can be rendered.
+        var firstPosition = (X: 0, Y: 0);
+        var secondPosition = selected.side1 switch
         {
-            AtomPositions = (0, 0, 0, 0) // Will be set by the caller/game state
+            "Top" => (X: 0, Y: -1),
+            "Right" => (X: 1, Y: 0),
+            "Bottom" => (X: 0, Y: 1),
+            "Left" => (X: -1, Y: 0),
+            _ => (X: 1, Y: 0)
         };
+
+        var compound = new Compound(notation);
+        compound.Atoms.Add(new PositionedAtom(atom1, firstPosition.X, firstPosition.Y));
+        compound.Atoms.Add(new PositionedAtom(atom2, secondPosition.X, secondPosition.Y));
+        compound.Bonds.Add(new CompoundBond(firstPosition, secondPosition));
 
         // Create the result
         var result = new FzResult(

@@ -1,0 +1,175 @@
+@inject GameStateService GameState
+@inject IMediator Mediator
+@implements IDisposable
+
+<section class="production-panel" aria-labelledby="production-title">
+    <div class="production-header">
+        <h2 id="production-title">Production</h2>
+        <span class="production-live">● Live</span>
+    </div>
+
+    <select class="production-selector" value="@SelectedKey" @onchange="SelectComponent" aria-label="Inspect production component">
+        @foreach (var component in InspectableComponents)
+        {
+            <option value="@Key(component)">@Name(component)</option>
+        }
+    </select>
+
+    @if (SelectedComponent is ElectronEmitter emitter)
+    {
+        <div class="production-summary">
+            <div><span>Level</span><strong>@emitter.UpgradeLevel / @ElectronEmitter.MaximumUpgradeLevel</strong></div>
+            <div><span>Electron supply</span><strong>@emitter.ProductionRate.ToString("0") e/s per output</strong></div>
+            <div><span>Maximum atom charge</span><strong>@emitter.MaximumAtomCharge</strong></div>
+            <div><span>Buffered</span><strong>@emitter.BufferedElectrons electrons</strong></div>
+        </div>
+        <button class="production-action" disabled="@(emitter.UpgradeLevel >= ElectronEmitter.MaximumUpgradeLevel)" @onclick="UpgradeEmitter">
+            @(emitter.UpgradeLevel >= ElectronEmitter.MaximumUpgradeLevel ? "Maximum level" : $"Upgrade to {emitter.MaximumAtomCharge * 2} e/s")
+        </button>
+    }
+    else if (SelectedComponent is CoreStabilizer stabilizer)
+    {
+        <div class="production-summary">
+            <div><span>Nucleus</span><strong>@stabilizer.ElementType</strong></div>
+            <div><span>Nucleus supply</span><strong>@stabilizer.ProductionRate.ToString("0") nuclei/s per output</strong></div>
+            <div><span>Buffered</span><strong>@stabilizer.BufferedNuclei nuclei · no electrons</strong></div>
+            <div><span>State</span><strong>@stabilizer.State</strong></div>
+        </div>
+    }
+    else if (SelectedComponent is AtomProducer producer)
+    {
+        <div class="producer-recipe">
+            <CompoundView Compound="producer.CreatePreview()" AtomSize="80" />
+            <div>
+                <label for="atom-charge">Electrons / atom</label>
+                <select id="atom-charge" class="production-selector" value="@producer.ElectronsPerAtom" @onchange="ConfigureProducer">
+                    @for (var charge = 1; charge <= GameState.GetAtomProducerChargeLimit(producer); charge++)
+                    {
+                        <option value="@charge">@charge</option>
+                    }
+                </select>
+                <span class="production-status">@producer.WaitingReason</span>
+            </div>
+        </div>
+        <div class="production-progress" title="Synthesis cycle progress">
+            <span style="width: @(ProgressPercent(producer))%"></span>
+        </div>
+        <div class="production-summary compact">
+            <div><span>Nuclei</span><strong>@producer.NucleusBuffer</strong></div>
+            <div><span>Electrons</span><strong>@producer.ElectronBuffer</strong></div>
+            <div><span>Output</span><strong>@producer.OutputBuffer</strong></div>
+        </div>
+    }
+    else if (SelectedComponent is MatterContainer container)
+    {
+        <div class="container-heading">
+            <strong>@container.Count / @container.Capacity items</strong>
+            <span>@container.StoredAtomCount atoms</span>
+        </div>
+        @if (container.Count == 0)
+        {
+            <p class="production-empty">Waiting for the first atom…</p>
+        }
+        else
+        {
+            <div class="container-items">
+                @foreach (var matter in container.Items.Reverse().Take(2))
+                {
+                    <div class="container-item" @key="matter">
+                        <CompoundView Compound="matter" AtomSize="56" BondLength="8" />
+                        <span>@Notation(matter)</span>
+                    </div>
+                }
+            </div>
+            @if (container.Count > 2)
+            {
+                <p class="production-empty">Showing the 2 newest of @container.Count items.</p>
+            }
+        }
+    }
+
+    @if (error is not null)
+    {
+        <p class="production-error" role="alert">@error</p>
+    }
+</section>
+
+@code {
+    /// <summary>
+    /// The grid position shared with the canvas selection.
+    /// </summary>
+    [Parameter]
+    public (int X, int Y)? SelectedPosition { get; set; }
+
+    /// <summary>
+    /// Raised when the inspector selects another grid component.
+    /// </summary>
+    [Parameter]
+    public EventCallback<(int X, int Y)?> SelectedPositionChanged { get; set; }
+
+    private string? error;
+
+    private IEnumerable<Component> InspectableComponents => GameState.Grid.Components
+        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or MatterContainer)
+        .OrderBy(component => component.Position.Y).ThenBy(component => component.Position.X);
+
+    private Component? SelectedComponent => SelectedPosition is { } position
+        ? GameState.Grid.GetAt(position.X, position.Y)
+        : null;
+
+    private string SelectedKey => SelectedComponent is { } component ? Key(component) : string.Empty;
+
+    protected override void OnInitialized()
+    {
+        GameState.Changed += OnGameStateChanged;
+        if (SelectedPosition is null && !SelectedPositionChanged.HasDelegate)
+        {
+            SelectedPosition = InspectableComponents.OfType<MatterContainer>().FirstOrDefault()?.Position
+                ?? InspectableComponents.FirstOrDefault()?.Position;
+        }
+    }
+
+    private static string Key(Component component) => $"{component.Position.X}:{component.Position.Y}";
+
+    private static string Name(Component component) =>
+        $"{ComponentCatalog.Find(component.TypeId)?.Name ?? component.TypeId} ({component.Position.X}, {component.Position.Y})";
+
+    private static int ProgressPercent(AtomProducer producer) =>
+        (int)Math.Round(Math.Clamp(producer.CycleProgress, 0, 1) * 100);
+
+    private static string Notation(Compound compound)
+    {
+        if (compound.Atoms.Count != 1) return $"{compound.Atoms.Count}-atom compound";
+        var atom = compound.Atoms[0].Atom;
+        return $"{atom.NucleusNumber}[{atom.Top},{atom.Right},{atom.Bottom},{atom.Left}]";
+    }
+
+    private async Task SelectComponent(ChangeEventArgs args)
+    {
+        var parts = args.Value?.ToString()?.Split(':');
+        if (parts?.Length == 2 && int.TryParse(parts[0], out var x) && int.TryParse(parts[1], out var y))
+        {
+            SelectedPosition = (x, y);
+            error = null;
+            await SelectedPositionChanged.InvokeAsync(SelectedPosition);
+        }
+    }
+
+    private async Task ConfigureProducer(ChangeEventArgs args)
+    {
+        if (SelectedPosition is not { } position || !int.TryParse(args.Value?.ToString(), out var charge)) return;
+        var response = await Mediator.Send(new ConfigureAtomProducerCommand(position.X, position.Y, charge));
+        error = response.Error;
+    }
+
+    private async Task UpgradeEmitter()
+    {
+        if (SelectedPosition is not { } position) return;
+        var response = await Mediator.Send(new UpgradeElectronEmitterCommand(position.X, position.Y));
+        error = response.Error;
+    }
+
+    private void OnGameStateChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => GameState.Changed -= OnGameStateChanged;
+}

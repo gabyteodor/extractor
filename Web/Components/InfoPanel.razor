@@ -1,12 +1,21 @@
 @inject GameStateService GameState
+@implements IDisposable
 
 <div class="info-panel">
     <div class="info-stat" title="Your current money balance. Earned by selling atoms and compounds.">
         <span class="info-label">Money</span>
         <span class="info-value">@GameState.Money.ToString("F0")</span>
     </div>
-    <div class="info-stat" title="Your current atom count. Atoms are produced by production components and used for tech research.">
-        <span class="info-label">Atoms</span>
-        <span class="info-value">@GameState.Atoms.ToString("F0")</span>
+    <div class="info-stat" title="The total number of individual atoms currently stored in containers.">
+        <span class="info-label">Stored atoms</span>
+        <span class="info-value">@GameState.StoredAtomCount</span>
     </div>
 </div>
+
+@code {
+    protected override void OnInitialized() => GameState.Changed += OnGameStateChanged;
+
+    private void OnGameStateChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => GameState.Changed -= OnGameStateChanged;
+}

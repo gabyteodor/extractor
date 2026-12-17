@@ -74,6 +74,23 @@ public class PlaceComponentHandlerTests
     }
 
     [Test]
+    public async Task PlaceComponentHandler_ProductionTypes_CreateRuntimeComponents()
+    {
+        var gameState = new GameStateService();
+        var handler = new PlaceComponentHandler(gameState);
+
+        await handler.Handle(new PlaceComponentCommand("EE", 0, 0), CancellationToken.None);
+        await handler.Handle(new PlaceComponentCommand("CS", 1, 0), CancellationToken.None);
+        await handler.Handle(new PlaceComponentCommand("AP", 2, 0), CancellationToken.None);
+        await handler.Handle(new PlaceComponentCommand("CON", 3, 0), CancellationToken.None);
+
+        Assert.That(gameState.Grid.GetAt(0, 0), Is.InstanceOf<ElementalSynthesis.Core.ElectronEmitter>());
+        Assert.That(gameState.Grid.GetAt(1, 0), Is.InstanceOf<ElementalSynthesis.Core.CoreStabilizer>());
+        Assert.That(gameState.Grid.GetAt(2, 0), Is.InstanceOf<ElementalSynthesis.Core.AtomProducer>());
+        Assert.That(gameState.Grid.GetAt(3, 0), Is.InstanceOf<ElementalSynthesis.Core.MatterContainer>());
+    }
+
+    [Test]
     public async Task PlaceComponentHandler_AllCatalogTypes_Placeable()
     {
         var gameState = new GameStateService();

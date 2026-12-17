@@ -4,7 +4,7 @@
 //          drag-to-move / delete of placed components.
 // Part of: Elemental Synthesis - Game Specification (Section 15: Canvas 2D rendering)
 
-import { sideMidWorld, connectorWorldPoints, strokeConnectors, drawPortDots } from "./grid-connectors.js";
+import { sideMidWorld, connectorWorldPoints, strokeConnectors, drawConnectionArrows, drawPortDots } from "./grid-connectors.js?v=3";
 
 const BASE_CELL = 64;                       // World pixels per cell at zoom 1x (Spec 16).
 const SCALES = [1, 0.5, 0.25, 0.125, 0.1];  // The 5 discrete zoom levels.
@@ -85,6 +85,7 @@ export function setConnectors(list) {
     connectors = Array.isArray(list) ? list : [];
     requestDraw();
 }
+
 
 export function setPendingPort(port) {
     pendingPort = port || null;
@@ -282,43 +283,55 @@ async function onPointerUp(e) {
                     && pendingPort.side === port.side;
 
                 if (samePort) {
-                    // Toggle role for bidirectional components (Scenario 3)
+                    // Only a genuinely bidirectional port can change roles.
+                    const capabilities = portCapabilities(port);
+                    if (!capabilities.hasInput || !capabilities.hasOutput) {
+                        showNotice("This port cannot change its input/output role");
+                        return;
+                    }
+
                     const newRole = pendingPort.role === "output" ? "input" : "output";
+                    const err = checkPortCapacity(port, newRole);
+                    if (err) {
+                        showNotice(err);
+                        return;
+                    }
+
                     pendingPort.role = newRole;
                     portRoles.set(`${port.x},${port.y},${port.side}`, newRole);
                     await dotNet.invokeMethodAsync("OnPortClicked", port.x, port.y, port.side, newRole);
                 } else if (!pendingPort) {
-                    // First click: check source capacity, determine role and set as pending
-                    const err = checkPortCapacity(port, true);
-                    if (err) {
-                        notice = err;
-                        requestDraw();
-                        setTimeout(() => { notice = null; requestDraw(); }, 2000);
+                    const role = determinePortRole(port);
+                    if (!role) {
+                        showNotice("This side has no input or output port");
                         return;
                     }
-                    const role = determinePortRole(port);
+
+                    const err = checkPortCapacity(port, role);
+                    if (err) {
+                        showNotice(err);
+                        return;
+                    }
+
                     pendingPort = { ...port, role };
                     portRoles.set(`${port.x},${port.y},${port.side}`, role);
                     await dotNet.invokeMethodAsync("OnPortClicked", port.x, port.y, port.side, role);
                 } else {
-                    // Second port: check both source and target capacity
-                    const sourceErr = checkPortCapacity(pendingPort, true);
+                    // Direction is always output -> input, regardless of click order.
+                    const source = pendingPort.role === "output" ? pendingPort : port;
+                    const target = pendingPort.role === "output" ? port : pendingPort;
+                    const sourceErr = checkPortCapacity(source, "output");
                     if (sourceErr) {
-                        notice = sourceErr;
-                        requestDraw();
-                        setTimeout(() => { notice = null; requestDraw(); }, 2000);
-                        pendingPort = null;
+                        showNotice(sourceErr);
                         return;
                     }
-                    const targetErr = checkPortCapacity(port, false);
+
+                    const targetErr = checkPortCapacity(target, "input");
                     if (targetErr) {
-                        notice = targetErr;
-                        requestDraw();
-                        setTimeout(() => { notice = null; requestDraw(); }, 2000);
-                        pendingPort = null;
+                        showNotice(targetErr);
                         return;
                     }
-                    // Target role is opposite of pending
+
                     const targetRole = pendingPort.role === "output" ? "input" : "output";
                     await dotNet.invokeMethodAsync("OnPortClicked", port.x, port.y, port.side, targetRole);
                 }
@@ -430,6 +443,8 @@ function portAt(px, py) {
 
     for (const c of components) {
         for (let side = 0; side < 4; side++) {
+            if (inputCapacity(c, side) <= 0 && outputCapacity(c, side) <= 0) continue;
+
             const w = sideMidWorld(c.x, c.y, side, BASE_CELL);
             const sx = (w.x - camera.x) * s + rect.width / 2;
             const sy = (w.y - camera.y) * s + rect.height / 2;
@@ -479,49 +494,66 @@ function outputCapacity(comp, side) {
 }
 
 /// <summary>
-/// Determines the role (output/input) for a port click.
-/// Checks saved port roles first, then component capabilities.
-/// Returns null if the port is at capacity and cannot be used.
+/// Gets the actual input/output capabilities of a physical port.
 /// </summary>
-function determinePortRole(port) {
-    const key = `${port.x},${port.y},${port.side}`;
-
-    // Use saved role if this port was used before
-    if (portRoles.has(key)) {
-        return portRoles.get(key);
-    }
-
-    // Determine from component capabilities
+function portCapabilities(port) {
     const comp = components.find(c => c.x === port.x && c.y === port.y);
-    if (!comp) return "output";
-
-    const sideIndex = port.side;
-    const hasInput = [comp.inputs?.top, comp.inputs?.right, comp.inputs?.bottom, comp.inputs?.left][sideIndex] === true;
-    const hasOutput = [comp.outputs?.top, comp.outputs?.right, comp.outputs?.bottom, comp.outputs?.left][sideIndex] === true;
-
-    if (hasOutput && !hasInput) return "output";
-    if (hasInput && !hasOutput) return "input";
-    if (hasInput && hasOutput) return "output"; // bidirectional: default to output
-
-    return "output";
+    return {
+        comp,
+        hasInput: comp ? inputCapacity(comp, port.side) > 0 : false,
+        hasOutput: comp ? outputCapacity(comp, port.side) > 0 : false
+    };
 }
 
 /// <summary>
-/// Checks whether a port can be used as a new connector endpoint.
-/// Connectors can attach to any side; only the total MaxConnectors limit applies.
-/// Returns an error message if the port is at capacity, or null if OK.
+/// Determines a valid role for a port click. Bidirectional ports default to output.
 /// </summary>
-function checkPortCapacity(port, isSource) {
-    const comp = components.find(c => c.x === port.x && c.y === port.y);
-    if (!comp) return null;
+function determinePortRole(port) {
+    const capabilities = portCapabilities(port);
+    const savedRole = portRoles.get(`${port.x},${port.y},${port.side}`);
 
-    // Total connector limit only (no per-side restrictions).
+    if (savedRole === "output" && capabilities.hasOutput) return "output";
+    if (savedRole === "input" && capabilities.hasInput) return "input";
+    if (capabilities.hasOutput) return "output";
+    if (capabilities.hasInput) return "input";
+    return null;
+}
+
+/// <summary>
+/// Checks port direction, existing port roles, and total connector capacity.
+/// The server performs the same checks plus payload and per-direction limits.
+/// </summary>
+function checkPortCapacity(port, role) {
+    const { comp, hasInput, hasOutput } = portCapabilities(port);
+    if (!comp) return "Both connector endpoints must be placed components";
+    if (role === "output" && !hasOutput) return `${comp.typeId} port is not an output`;
+    if (role === "input" && !hasInput) return `${comp.typeId} port is not an input`;
+
+    const usedAsInput = connectors.some(c =>
+        c.to.x === port.x && c.to.y === port.y && c.to.side === port.side);
+    const usedAsOutput = connectors.some(c =>
+        c.from.x === port.x && c.from.y === port.y && c.from.side === port.side);
+
+    if (role === "input" && usedAsInput) return "The selected input port already has a connector";
+    if (role === "input" && usedAsOutput) return "The selected input port is already used as an output";
+    if (role === "output" && usedAsInput) return "The selected output port is already used as an input";
+
     const total = countTotalConnectors(port.x, port.y);
     if (total >= comp.maxConnectors) {
         return `${comp.typeId} is at its maximum connector limit (${comp.maxConnectors}).`;
     }
 
     return null;
+}
+
+function showNotice(message) {
+    notice = message;
+    noticeUntil = performance.now() + 2000;
+    requestDraw();
+    setTimeout(() => {
+        notice = null;
+        requestDraw();
+    }, 2000);
 }
 
 function resize() {
@@ -563,11 +595,13 @@ function draw() {
     drawLines(Math.floor(top / BASE_CELL / step) * step, Math.ceil(bottom / BASE_CELL / step) * step,
         step, majorEvery, i => (i * BASE_CELL - camera.y) * s + h / 2, false, w);
 
-    strokeConnectors(ctx, connectors, toScreen, BASE_CELL, Math.max(2, CONNECTOR_WIDTH * s), CONNECTOR_COLOR);
+    drawComponents(w, h, s, cell);
+    const connectorWidth = Math.max(2, CONNECTOR_WIDTH * s);
+    strokeConnectors(ctx, connectors, toScreen, BASE_CELL, connectorWidth, CONNECTOR_COLOR);
+    drawConnectionArrows(ctx, connectors, toScreen, BASE_CELL, connectorWidth, s);
     if (selectedConnector) {
         strokeConnectors(ctx, [selectedConnector], toScreen, BASE_CELL, Math.max(3, CONNECTOR_WIDTH * s * 1.5), "#f59e0b");
     }
-    drawComponents(w, h, s, cell);
     drawDragGhost(s, cell, w, h);
     drawPortDots(ctx, connectors, toScreen, BASE_CELL, Math.max(2.5, 4 * s));
     drawPortHighlights(toScreen, s);
@@ -575,6 +609,9 @@ function draw() {
     drawHover(s, cell, w, h);
     drawFlash(s, cell, w, h);
     drawNotice(s, w, h);
+
+    // Animate chevrons only while at least one connection is transferring resources.
+    if (connectors.some(conn => conn.state === "working")) requestDraw();
 }
 
 function drawNotice(s, w, h) {
@@ -639,7 +676,38 @@ function drawComponents(w, h, s, cell) {
 
         const isDragSource = dragComp && dragComp.from.x === c.x && dragComp.from.y === c.y;
         drawTile(c, x, y, cell, isDragSource ? 0.35 : 1);
+        drawComponentStatus(c, x, y, cell);
     }
+}
+
+function drawComponentStatus(component, x, y, cell) {
+    const radius = Math.max(5, cell * 0.12);
+    const left = x + radius + 2;
+    const right = x + cell - radius - 2;
+    const top = y + radius + 2;
+
+    if (component.showPortWarning) {
+        drawStatusBadge(component.isFull ? left : right, top, radius, "#facc15", "!");
+    }
+    if (component.isFull) {
+        drawStatusBadge(right, top, radius, "#22c55e", "✓");
+    }
+}
+
+function drawStatusBadge(cx, cy, radius, color, symbol) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.95)";
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, radius * 0.18);
+    ctx.strokeStyle = color;
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.font = `700 ${Math.max(9, radius * 1.55)}px 'Segoe UI', sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(symbol, cx, cy + radius * 0.05);
 }
 
 function drawDragGhost(s, cell, w, h) {

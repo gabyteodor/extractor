@@ -1,5 +1,5 @@
 // File: GameStateService.cs
-// Purpose: Central game state service holding inventory, tech tree, money, and atoms.
+// Purpose: Central synchronized game state, production ticking, and starter network setup.
 // Part of: Elemental Synthesis - Game Specification
 
 using System;
@@ -10,100 +10,55 @@ using ElementalSynthesis.Core;
 namespace ElementalSynthesis.Application.Services;
 
 /// <summary>
-/// Holds the mutable game state: inventory, tech tree, money, and atom resources.
-/// This is the single source of truth for the Application layer.
+/// Holds the mutable game state and coordinates production updates.
 /// </summary>
 public class GameStateService
 {
+    private const double WorkingIndicatorSeconds = 0.6;
+    private readonly object _syncRoot = new();
+    private readonly List<Connector> _connectors = new();
+    private readonly Dictionary<Connector, double> _connectionActivity = new();
+
+    /// <summary>
+    /// Raised after production or configuration changes.
+    /// </summary>
+    public event EventHandler? Changed;
+
     /// <summary>
     /// The player's inventory.
     /// </summary>
-    public Inventory Inventory { get; } = new Inventory();
+    public Inventory Inventory { get; } = new();
 
     /// <summary>
     /// The player's tech tree.
     /// </summary>
-    public TechTree TechTree { get; } = new TechTree();
+    public TechTree TechTree { get; } = new();
 
     /// <summary>
     /// The placed components on the infinite grid.
     /// </summary>
-    public ComponentGrid Grid { get; } = new ComponentGrid();
-
-    private readonly List<Connector> _connectors = new();
+    public ComponentGrid Grid { get; } = new();
 
     /// <summary>
     /// The connectors linking component ports.
     /// </summary>
-    public IReadOnlyList<Connector> Connectors => _connectors;
-
-    /// <summary>
-    /// Adds a routed connector to the game state.
-    /// </summary>
-    /// <param name="connector">The connector to add.</param>
-    public void AddConnector(Connector connector)
+    public IReadOnlyList<Connector> Connectors
     {
-        ArgumentNullException.ThrowIfNull(connector);
-        _connectors.Add(connector);
-    }
-
-    /// <summary>
-    /// Removes a connector from the game state.
-    /// </summary>
-    /// <param name="connector">The connector to remove.</param>
-    public void RemoveConnector(Connector connector)
-    {
-        _connectors.Remove(connector);
-    }
-
-    /// <summary>
-    /// Removes a connector matching the specified endpoints and sides.
-    /// </summary>
-    /// <param name="fromX">Source component cell column.</param>
-    /// <param name="fromY">Source component cell row.</param>
-    /// <param name="fromSide">Source port side.</param>
-    /// <param name="toX">Target component cell column.</param>
-    /// <param name="toY">Target component cell row.</param>
-    /// <param name="toSide">Target port side.</param>
-    /// <returns>true when a matching connector was found and removed.</returns>
-    public bool RemoveConnectorAt(int fromX, int fromY, PortSide fromSide, int toX, int toY, PortSide toSide)
-    {
-        var connector = _connectors.FirstOrDefault(c =>
-            c.From == (fromX, fromY) && c.FromSide == fromSide &&
-            c.To == (toX, toY) && c.ToSide == toSide);
-
-        if (connector is null) return false;
-
-        _connectors.Remove(connector);
-        return true;
-    }
-
-    /// <summary>
-    /// Removes every connector with an endpoint at a cell.
-    /// </summary>
-    /// <param name="x">The cell column.</param>
-    /// <param name="y">The cell row.</param>
-    /// <returns>The number of connectors removed.</returns>
-    public int RemoveConnectorsTouching(int x, int y)
-    {
-        var touching = _connectors.Where(c => c.From == (x, y) || c.To == (x, y)).ToList();
-        foreach (var connector in touching)
+        get
         {
-            _connectors.Remove(connector);
+            lock (_syncRoot) return _connectors.ToArray();
         }
-
-        return touching.Count;
     }
 
     /// <summary>
-    /// Checks whether a cell is crossed by any connector path.
+    /// Gets the total atom count stored in all containers.
     /// </summary>
-    /// <param name="x">The cell column.</param>
-    /// <param name="y">The cell row.</param>
-    /// <returns>true when a connector passes through the cell.</returns>
-    public bool IsConnectorCell(int x, int y)
+    public int StoredAtomCount
     {
-        return _connectors.Any(c => c.Cells.Contains((x, y)));
+        get
+        {
+            lock (_syncRoot) return Grid.Components.OfType<MatterContainer>().Sum(container => container.StoredAtomCount);
+        }
     }
 
     /// <summary>
@@ -112,16 +67,257 @@ public class GameStateService
     public double Money { get; set; }
 
     /// <summary>
-    /// The player's current atom count.
+    /// The player's research atom count.
     /// </summary>
     public double Atoms { get; set; }
 
     /// <summary>
-    /// Creates a new GameStateService with default starting resources.
+    /// Creates a game state, optionally with the starter production network.
     /// </summary>
-    public GameStateService()
+    public GameStateService(bool includeStarterNetwork = false)
     {
-        Money = 0;
-        Atoms = 0;
+        if (includeStarterNetwork) InitializeStarterNetwork();
+    }
+
+    /// <summary>
+    /// Advances production and returns the number of production components processed.
+    /// </summary>
+    public int Advance(double elapsedSeconds)
+    {
+        int processed;
+        lock (_syncRoot)
+        {
+            var tick = new GameTick(Grid.Components, mediator: null, _connectors);
+            tick.Tick(elapsedSeconds);
+            UpdateConnectionActivity(elapsedSeconds, tick);
+            processed = tick.ComponentsProcessed;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return processed;
+    }
+
+    /// <summary>
+    /// Changes an atom producer's electron recipe when its connected EE allows it.
+    /// </summary>
+    public bool ConfigureAtomProducer((int X, int Y) position, int electronCount)
+    {
+        bool configured;
+        lock (_syncRoot)
+        {
+            configured = false;
+            if (Grid.GetAt(position.X, position.Y) is AtomProducer producer)
+            {
+                producer.SetMaximumElectronsPerAtom(GetChargeLimit(producer));
+                configured = producer.TryConfigureElectrons(electronCount);
+            }
+        }
+
+        if (configured) Changed?.Invoke(this, EventArgs.Empty);
+        return configured;
+    }
+
+    /// <summary>
+    /// Upgrades an emitter's rate and charge capability.
+    /// </summary>
+    public bool UpgradeElectronEmitter((int X, int Y) position)
+    {
+        bool upgraded;
+        lock (_syncRoot)
+        {
+            upgraded = Grid.GetAt(position.X, position.Y) is ElectronEmitter emitter && emitter.Upgrade();
+            if (upgraded)
+            {
+                foreach (var producer in Grid.Components.OfType<AtomProducer>())
+                    producer.SetMaximumElectronsPerAtom(GetChargeLimit(producer));
+            }
+        }
+
+        if (upgraded) Changed?.Invoke(this, EventArgs.Empty);
+        return upgraded;
+    }
+
+    /// <summary>
+    /// Gets the current charge limit for a producer.
+    /// </summary>
+    public int GetAtomProducerChargeLimit(AtomProducer producer)
+    {
+        lock (_syncRoot) return GetChargeLimit(producer);
+    }
+
+    /// <summary>
+    /// Gets the current visual state for a connection, with blocked taking precedence over working.
+    /// </summary>
+    public ConnectionVisualState GetConnectionVisualState(Connector connector)
+    {
+        ArgumentNullException.ThrowIfNull(connector);
+        lock (_syncRoot)
+        {
+            var source = Grid.GetAt(connector.From.X, connector.From.Y);
+            var target = Grid.GetAt(connector.To.X, connector.To.Y);
+            if (source is null || target is null || IsComponentBlocked(source) || IsComponentBlocked(target))
+                return ConnectionVisualState.Blocked;
+
+            return _connectionActivity.GetValueOrDefault(connector) > 0
+                ? ConnectionVisualState.Working
+                : ConnectionVisualState.Default;
+        }
+    }
+
+    /// <summary>
+    /// Checks whether a component is output-blocked, full, or in an error state.
+    /// </summary>
+    public static bool IsComponentBlocked(Component component)
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        return component.State is ComponentState.WaitingOutput or ComponentState.Error
+            || component is MatterContainer { IsFull: true };
+    }
+
+    /// <summary>
+    /// Checks whether a component with multiple input sides is missing some inputs
+    /// and has no output connected, meaning it cannot currently produce anything.
+    /// Components with zero or one input side never warn, so emitters and stabilizers
+    /// with unused outputs are not flagged.
+    /// </summary>
+    public bool HasMissingInputsAndNoOutputs(Component component)
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        lock (_syncRoot)
+        {
+            // Sides that can accept input.
+            var inputSides = Enum.GetValues<PortSide>()
+                .Where(side => PortCapacity(component.Inputs, side) > 0)
+                .ToArray();
+
+            // Only applies to components with multiple input sides.
+            if (inputSides.Length <= 1) return false;
+
+            // Not every input side is connected.
+            var allInputsConnected = inputSides.All(side =>
+                _connectors.Any(connector =>
+                    connector.To == component.Position && connector.ToSide == side));
+            if (allInputsConnected) return false;
+
+            // No output side is connected.
+            var outputSides = Enum.GetValues<PortSide>()
+                .Where(side => PortCapacity(component.Outputs, side) > 0);
+            var anyOutputConnected = outputSides.Any(side =>
+                _connectors.Any(connector =>
+                    connector.From == component.Position && connector.FromSide == side));
+            if (anyOutputConnected) return false;
+
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Installs the baseline EE + CS to AP to CON network when the grid is empty.
+    /// </summary>
+    public void InitializeStarterNetwork()
+    {
+        lock (_syncRoot)
+        {
+            if (Grid.Count > 0) return;
+
+            var emitter = new ElectronEmitter((-1, -2));
+            var stabilizer = new CoreStabilizer((-1, 2));
+            var producer = new AtomProducer((0, 0));
+            var container = new MatterContainer((1, 0));
+            Grid.TryPlace(emitter);
+            Grid.TryPlace(stabilizer);
+            Grid.TryPlace(producer);
+            Grid.TryPlace(container);
+
+            _connectors.Add(new Connector(emitter.Position, PortSide.Bottom, producer.Position, PortSide.Top,
+                new[] { (-1, -1), (0, -1) }));
+            _connectors.Add(new Connector(stabilizer.Position, PortSide.Top, producer.Position, PortSide.Bottom,
+                new[] { (-1, 1), (0, 1) }));
+            _connectors.Add(new Connector(producer.Position, PortSide.Right, container.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>()));
+        }
+    }
+
+    /// <summary>
+    /// Adds a routed connector to the game state.
+    /// </summary>
+    public void AddConnector(Connector connector)
+    {
+        ArgumentNullException.ThrowIfNull(connector);
+        lock (_syncRoot) _connectors.Add(connector);
+    }
+
+    /// <summary>
+    /// Removes a connector from the game state.
+    /// </summary>
+    public void RemoveConnector(Connector connector)
+    {
+        lock (_syncRoot) _connectors.Remove(connector);
+    }
+
+    /// <summary>
+    /// Removes a connector matching the specified endpoints and sides.
+    /// </summary>
+    public bool RemoveConnectorAt(int fromX, int fromY, PortSide fromSide, int toX, int toY, PortSide toSide)
+    {
+        lock (_syncRoot)
+        {
+            var connector = _connectors.FirstOrDefault(c =>
+                c.From == (fromX, fromY) && c.FromSide == fromSide &&
+                c.To == (toX, toY) && c.ToSide == toSide);
+            if (connector is null) return false;
+            _connectors.Remove(connector);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Removes every connector with an endpoint at a cell.
+    /// </summary>
+    public int RemoveConnectorsTouching(int x, int y)
+    {
+        lock (_syncRoot)
+        {
+            var touching = _connectors.Where(c => c.From == (x, y) || c.To == (x, y)).ToList();
+            foreach (var connector in touching) _connectors.Remove(connector);
+            return touching.Count;
+        }
+    }
+
+    /// <summary>
+    /// Checks whether a cell is crossed by any connector path.
+    /// </summary>
+    public bool IsConnectorCell(int x, int y)
+    {
+        lock (_syncRoot) return _connectors.Any(c => c.Cells.Contains((x, y)));
+    }
+
+    private void UpdateConnectionActivity(double elapsedSeconds, GameTick tick)
+    {
+        foreach (var entry in _connectionActivity.ToArray())
+        {
+            if (!_connectors.Contains(entry.Key) || entry.Value <= elapsedSeconds)
+                _connectionActivity.Remove(entry.Key);
+            else
+                _connectionActivity[entry.Key] = entry.Value - elapsedSeconds;
+        }
+
+        foreach (var transfer in tick.TransferredByConnector.Where(entry => entry.Value > 0))
+            _connectionActivity[transfer.Key] = WorkingIndicatorSeconds;
+    }
+
+    private static int PortCapacity((int Top, int Right, int Bottom, int Left) ports, PortSide side) => side switch
+    {
+        PortSide.Top => ports.Top,
+        PortSide.Right => ports.Right,
+        PortSide.Bottom => ports.Bottom,
+        PortSide.Left => ports.Left,
+        _ => 0
+    };
+
+    private int GetChargeLimit(AtomProducer producer)
+    {
+        var byPosition = Grid.Components.ToDictionary(component => component.Position);
+        return GameTick.GetMaximumElectronsPerAtom(byPosition, _connectors, producer);
     }
 }

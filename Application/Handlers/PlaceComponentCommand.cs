@@ -64,10 +64,7 @@ public class PlaceComponentHandler : IRequestHandler<PlaceComponentCommand, Plac
                 $"Cell ({request.X}, {request.Y}) is crossed by a connector"));
         }
 
-        var component = new Component(entry.TypeId, tier: 1, (request.X, request.Y), rotation: 0,
-            inputs: (entry.Inputs.Top ? 1 : 0, entry.Inputs.Right ? 1 : 0, entry.Inputs.Bottom ? 1 : 0, entry.Inputs.Left ? 1 : 0),
-            outputs: (entry.Outputs.Top ? 1 : 0, entry.Outputs.Right ? 1 : 0, entry.Outputs.Bottom ? 1 : 0, entry.Outputs.Left ? 1 : 0),
-            maxConnectors: entry.MaxConnectors);
+        var component = ComponentFactory.Create(entry, (request.X, request.Y));
 
         if (!_gameState.Grid.TryPlace(component))
         {

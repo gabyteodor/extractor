@@ -4,7 +4,7 @@
 @implements IAsyncDisposable
 
 <div class="game-grid">
-    <canvas @ref="canvas"></canvas>
+    <canvas @ref="canvas" aria-label="@GridAccessibilityLabel"></canvas>
     @if (notice is not null)
     {
         <div class="grid-notice">@notice</div>
@@ -45,6 +45,30 @@
     [Parameter]
     public EventCallback<string?> SelectedTypeIdChanged { get; set; }
 
+    /// <summary>
+    /// The placed component selected in the grid or production inspector.
+    /// </summary>
+    [Parameter]
+    public (int X, int Y)? SelectedPosition { get; set; }
+
+    /// <summary>
+    /// Raised when a grid click, move, or deletion changes the selected component.
+    /// </summary>
+    [Parameter]
+    public EventCallback<(int X, int Y)?> SelectedPositionChanged { get; set; }
+
+    private string GridAccessibilityLabel
+    {
+        get
+        {
+            var states = GameState.Connectors.Select(GameState.GetConnectionVisualState).ToArray();
+            return $"Factory grid. {states.Count(state => state == ConnectionVisualState.Working)} working connections, " +
+                $"{states.Count(state => state == ConnectionVisualState.Blocked)} blocked connections, " +
+                $"{states.Count(state => state == ConnectionVisualState.Default)} idle connections. " +
+                "Arrows point from each source component to its destination.";
+        }
+    }
+
     private string HintText => pendingPort is not null
         ? "Click a target port to connect · Esc or right-click to cancel"
         : SelectedTypeId is not null
@@ -53,21 +77,36 @@
                 ? "Drag to move · Delete to remove · Esc to deselect"
                 : "Drag to pan · wheel to zoom · click ports to connect · right-click a line to remove";
 
+    protected override void OnInitialized() => GameState.Changed += OnGameStateChanged;
+
+    private void OnGameStateChanged(object? sender, EventArgs args) => _ = InvokeAsync(PushVisualState);
+
+    private async Task PushVisualState()
+    {
+        await PushComponents();
+        await PushConnectors();
+        StateHasChanged();
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
 
-        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/game-grid.js");
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/game-grid.js?v=3");
         selfRef = DotNetObjectReference.Create(this);
         await module.InvokeVoidAsync("init", canvas, selfRef);
         await PushSelection();
+        await PushInstance();
         await PushComponents();
         await PushConnectors();
     }
 
     protected override void OnParametersSet()
     {
+        var selectionChanged = SelectedPosition != selectedInstance;
+        if (selectionChanged) selectedInstance = SelectedPosition;
         if (module is null) return;
+        if (selectionChanged) _ = PushInstance();
 
         // Selecting a toolbox component cancels a pending connector or instance selection.
         if (SelectedTypeId is not null)
@@ -82,6 +121,7 @@
             {
                 selectedInstance = null;
                 _ = PushInstance();
+                _ = SelectedPositionChanged.InvokeAsync(null);
             }
         }
 
@@ -143,6 +183,7 @@
             pendingPortRole = role;
             selectedInstance = null;
             await PushInstance();
+            await SelectedPositionChanged.InvokeAsync(null);
             await SelectedTypeIdChanged.InvokeAsync(null);
             await PushPending();
             return true;
@@ -226,6 +267,7 @@
         notice = null;
         await PushPending();
         await PushInstance();
+        await SelectedPositionChanged.InvokeAsync(null);
         await SelectedTypeIdChanged.InvokeAsync(null);
     }
 
@@ -236,9 +278,10 @@
     /// <param name="x">The selected component cell column.</param>
     /// <param name="y">The selected component cell row.</param>
     [JSInvokable]
-    public void OnInstanceSelected(bool hasValue, int x, int y)
+    public async Task OnInstanceSelected(bool hasValue, int x, int y)
     {
         selectedInstance = hasValue ? (x, y) : null;
+        await SelectedPositionChanged.InvokeAsync(selectedInstance);
         StateHasChanged();
     }
 
@@ -261,6 +304,7 @@
             await PushComponents();
             await PushConnectors();
             await PushInstance();
+            await SelectedPositionChanged.InvokeAsync(selectedInstance);
         }
         else
         {
@@ -288,6 +332,7 @@
             await PushComponents();
             await PushConnectors();
             await PushInstance();
+            await SelectedPositionChanged.InvokeAsync(null);
         }
 
         return response.Success;
@@ -352,7 +397,8 @@
             {
                 from = new { x = c.From.X, y = c.From.Y, side = (int)c.FromSide },
                 to = new { x = c.To.X, y = c.To.Y, side = (int)c.ToSide },
-                cells = c.Cells.Select(p => new { x = p.X, y = p.Y }).ToArray()
+                cells = c.Cells.Select(p => new { x = p.X, y = p.Y }).ToArray(),
+                state = GameState.GetConnectionVisualState(c).ToString().ToLowerInvariant()
             })
             .ToArray();
 
@@ -388,6 +434,9 @@
                     rotation = c.Rotation,
                     icon = entry?.Icon ?? "?",
                     maxConnectors = c.MaxConnectors,
+                    showPortWarning = GameState.HasMissingInputsAndNoOutputs(c),
+                    isFull = c is MatterContainer { IsFull: true },
+                    isBlocked = GameStateService.IsComponentBlocked(c),
                     inputs = new
                     {
                         top = c.Inputs.Top > 0,
@@ -435,6 +484,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        GameState.Changed -= OnGameStateChanged;
         if (module is not null)
         {
             try

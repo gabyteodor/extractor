@@ -51,11 +51,88 @@ export function strokeConnectors(ctx, connectors, toScreen, base, width, color) 
     ctx.lineCap = "round";
 
     for (const conn of connectors) {
+        ctx.strokeStyle = conn.state === "blocked" ? "#ef4444"
+            : conn.state === "working" ? "#22c55e"
+                : color;
         const pts = connectorWorldPoints(conn, base).map(p => toScreen(p.x, p.y));
         ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        if (pts.length === 1) {
+            const extent = width * 1.5;
+            const horizontal = conn.from.side === 1 || conn.from.side === 3;
+            ctx.moveTo(pts[0].x - (horizontal ? extent : 0), pts[0].y - (horizontal ? 0 : extent));
+            ctx.lineTo(pts[0].x + (horizontal ? extent : 0), pts[0].y + (horizontal ? 0 : extent));
+        } else {
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        }
         ctx.stroke();
+    }
+}
+
+export function drawConnectionArrows(ctx, connectors, toScreen, base, lineWidth, scale) {
+    const timeSeconds = performance.now() / 1000;
+
+    for (const conn of connectors) {
+        const points = connectorWorldPoints(conn, base).map(point => toScreen(point.x, point.y));
+        if (points.length === 1) {
+            const direction = SIDE_VECTORS[conn.from.side];
+            const extent = lineWidth * 1.5;
+            points.unshift({ x: points[0].x - direction.x * extent, y: points[0].y - direction.y * extent });
+            points[1] = { x: points[1].x + direction.x * extent, y: points[1].y + direction.y * extent };
+        }
+
+        const segments = [];
+        let totalLength = 0;
+        for (let index = 1; index < points.length; index++) {
+            const from = points[index - 1];
+            const to = points[index];
+            const dx = to.x - from.x;
+            const dy = to.y - from.y;
+            const length = Math.hypot(dx, dy);
+            if (length < 0.001) continue;
+            segments.push({ from, to, dx: dx / length, dy: dy / length, length });
+            totalLength += length;
+        }
+        if (totalLength < 0.001) continue;
+
+        const working = conn.state === "working";
+        const blocked = conn.state === "blocked";
+        const spacing = Math.min(Math.max(34, 64 * scale), totalLength);
+        const offset = working ? (timeSeconds * 45) % spacing : spacing / 2;
+        const size = Math.max(4, 6 * scale);
+
+        ctx.save();
+        ctx.strokeStyle = blocked ? "#ef4444" : working ? "#22c55e" : "#22d3ee";
+        ctx.globalAlpha = blocked ? 0.85 : working ? 1 : 0.55;
+        ctx.lineWidth = Math.max(1.5, lineWidth * 0.35);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        for (let distance = offset; distance < totalLength; distance += spacing) {
+            let remaining = distance;
+            for (const segment of segments) {
+                if (remaining > segment.length) {
+                    remaining -= segment.length;
+                    continue;
+                }
+
+                const x = segment.from.x + segment.dx * remaining;
+                const y = segment.from.y + segment.dy * remaining;
+                const backX = x - segment.dx * size;
+                const backY = y - segment.dy * size;
+                const wingX = -segment.dy * size * 0.65;
+                const wingY = segment.dx * size * 0.65;
+
+                ctx.beginPath();
+                ctx.moveTo(backX + wingX, backY + wingY);
+                ctx.lineTo(x, y);
+                ctx.lineTo(backX - wingX, backY - wingY);
+                ctx.stroke();
+                break;
+            }
+        }
+
+        ctx.restore();
     }
 }
 

@@ -19,5 +19,7 @@ public class GameStateServiceTests
         Assert.That(state.Money, Is.EqualTo(0));
         Assert.That(state.Atoms, Is.EqualTo(0));
         Assert.That(state.Inventory.CurrentSlots, Is.EqualTo(0));
+        Assert.That(state.Grid.Count, Is.EqualTo(0));
+        Assert.That(state.StoredAtomCount, Is.EqualTo(0));
     }
 }
