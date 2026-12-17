@@ -152,4 +152,21 @@ public class Atom
     {
         return HashCode.Combine(Top, Right, Bottom, Left);
     }
+
+    /// <summary>
+    /// Determines whether this atom is the same as another atom: same nucleus number
+    /// and the same electron configuration on all four areas. Orientation matters,
+    /// so electrons on different areas are not interchangeable.
+    /// </summary>
+    /// <param name="other">The other atom to compare with.</param>
+    /// <returns>true when both atoms have the same nucleus number and electron configuration.</returns>
+    public bool SameAs(Atom? other)
+    {
+        if (other is null) return false;
+        return NucleusNumber == other.NucleusNumber
+            && Top == other.Top
+            && Right == other.Right
+            && Bottom == other.Bottom
+            && Left == other.Left;
+    }
 }

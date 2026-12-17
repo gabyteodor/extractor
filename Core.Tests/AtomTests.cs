@@ -143,4 +143,49 @@ public class AtomTests
         var atom1 = new Atom(0, 0, 0, 0, 1);
         Assert.That(atom1.NucleusNumber, Is.EqualTo(1));
     }
+
+    [Test]
+    public void Atom_SameAs_SameNucleusAndElectronConfiguration_IsSame()
+    {
+        var a1 = new Atom(1, 2, 3, 4, 5);
+        var a2 = new Atom(1, 2, 3, 4, 5);
+
+        Assert.That(a1.SameAs(a2), Is.True);
+    }
+
+    [Test]
+    public void Atom_SameAs_DifferentNucleusNumber_IsNotSame()
+    {
+        var a1 = new Atom(1, 2, 3, 4, 5);
+        var a2 = new Atom(1, 2, 3, 4, 99);
+
+        Assert.That(a1.SameAs(a2), Is.False);
+    }
+
+    [Test]
+    public void Atom_SameAs_DifferentElectronConfiguration_IsNotSame()
+    {
+        var a1 = new Atom(1, 2, 3, 4, 5);
+        var a2 = new Atom(1, 2, 3, 0, 5); // Left differs
+
+        Assert.That(a1.SameAs(a2), Is.False);
+    }
+
+    [Test]
+    public void Atom_SameAs_Null_IsNotSame()
+    {
+        var atom = new Atom(1, 2, 3, 4, 5);
+
+        Assert.That(atom.SameAs(null), Is.False);
+    }
+
+    [Test]
+    public void Atom_SameAs_OrientationMatters_IsNotSame()
+    {
+        // Same electrons but rotated: Top/Left swapped
+        var a1 = new Atom(1, 2, 3, 4, 5);
+        var a2 = new Atom(4, 2, 3, 1, 5);
+
+        Assert.That(a1.SameAs(a2), Is.False);
+    }
 }

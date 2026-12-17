@@ -158,6 +158,17 @@
     font-size: 0.7rem;
 }
 
+.container-count {
+    margin-left: auto;
+    color: #4ade80;
+    font-weight: 700;
+    font-size: 0.75rem;
+    background: rgba(74, 222, 128, 0.1);
+    border: 1px solid #4ade80;
+    border-radius: 6px;
+    padding: 0 0.4rem;
+}
+
 .production-empty {
     margin: 0.5rem 0 0;
     color: #64748b;

@@ -3,6 +3,7 @@
 // Part of: Elemental Synthesis - Game Specification
 
 using ElementalSynthesis.Application.Services;
+using ElementalSynthesis.Core;
 using ElementalSynthesis.Web.Components;
 using MediatR;
 using Microsoft.AspNetCore.Components;
@@ -27,6 +28,29 @@ public class ProductionPanelTests
         Assert.That(html, Does.Contain("1 / 50 items"));
         Assert.That(html, Does.Contain("1[1,0,0,0]"));
         Assert.That(html, Does.Contain("Compound with 1 atom and 0 bonds."));
+    }
+
+    [Test]
+    public async Task ProductionPanel_ContainerWithDuplicateAtoms_RendersOnceWithCountBadge()
+    {
+        var state = new GameStateService(includeStarterNetwork: true);
+        var container = state.Grid.GetAt(1, 0) as MatterContainer;
+        Assert.That(container, Is.Not.Null);
+
+        // Add three identical single-atom compounds to the container.
+        for (int i = 0; i < 3; i++)
+        {
+            container!.TryAdd(new Compound(new Atom(1, 0, 0, 0, 17)));
+        }
+
+        var html = await RenderPanel(state);
+
+        // Count reflects all stored items (3 added).
+        Assert.That(html, Does.Contain("3 / 50 items"));
+        // Only one item row is shown, with a count badge.
+        Assert.That(html, Does.Contain("17[1,0,0,0]"));
+        Assert.That(html, Does.Contain("× 3"));
+        Assert.That(html, Does.Not.Contain("Showing the 2 newest"));
     }
 
     [Test]

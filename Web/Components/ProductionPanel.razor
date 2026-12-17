@@ -73,18 +73,18 @@
         else
         {
             <div class="container-items">
-                @foreach (var matter in container.Items.Reverse().Take(2))
+                @foreach (var (matter, count) in container.GroupedItems)
                 {
                     <div class="container-item" @key="matter">
                         <CompoundView Compound="matter" AtomSize="56" BondLength="8" />
                         <span>@Notation(matter)</span>
+                        @if (count > 1)
+                        {
+                            <span class="container-count">× @count</span>
+                        }
                     </div>
                 }
             </div>
-            @if (container.Count > 2)
-            {
-                <p class="production-empty">Showing the 2 newest of @container.Count items.</p>
-            }
         }
     }
 

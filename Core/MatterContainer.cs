@@ -55,6 +55,41 @@ public class MatterContainer : Component
     }
 
     /// <summary>
+    /// Groups identical stored matter so duplicates are shown once with a count.
+    /// Two items are identical when they are the same compound (same atoms, same electron
+    /// configuration, same orientation). For single atoms this means the same nucleus number
+    /// and electron configuration. Groups are returned oldest first.
+    /// </summary>
+    public IReadOnlyList<(Compound Representative, int Count)> GroupedItems
+    {
+        get
+        {
+            lock (_syncRoot)
+            {
+                var groups = new List<(Compound Representative, int Count)>();
+                var assigned = new bool[_items.Count];
+                for (int i = 0; i < _items.Count; i++)
+                {
+                    if (assigned[i]) continue;
+                    assigned[i] = true;
+                    var representative = _items[i];
+                    var count = 1;
+                    for (int j = i + 1; j < _items.Count; j++)
+                    {
+                        if (!assigned[j] && representative.SameAs(_items[j]))
+                        {
+                            assigned[j] = true;
+                            count++;
+                        }
+                    }
+                    groups.Add((representative, count));
+                }
+                return groups;
+            }
+        }
+    }
+
+    /// <summary>
     /// Whether no additional matter can be stored.
     /// </summary>
     public bool IsFull

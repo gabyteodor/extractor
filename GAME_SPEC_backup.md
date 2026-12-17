@@ -110,7 +110,129 @@ Visual layout of the example compound:
 ```
 
 ### 3.3 Compound Identity
-A compound is **identical** with another compound if and only if all components (atoms, their electron orientations, and their bonds) are identical.
+
+A compound is **identical** to another compound if and only if all of the following match exactly:
+- the same atoms (same nucleus numbers `A`),
+- the same electron counts on each oriented area (Top, Right, Bottom, Left),
+- the same disposition of atoms on the orthogonal grid (relative positions),
+- the same links/bonds between the same atom pairs, including bond strength (number of electrons used).
+
+"Similar" is **not** enough: two compounds that differ in any of the above — including a rotation, a mirror, or a different electron distribution — are **not** the same. Absolute offset in the grid does not matter; rotation or re-arrangement does. A compound requires **at least 2 atoms** (`n ≥ 2`); a single atom is an atom, not a compound.
+
+---
+
+### 3.4 Compound Notation & Serialization
+
+A compound can be recorded in two forms: a human-readable text notation and a machine-readable JSON form for save/load.
+
+#### 3.4.1 Formal notation
+
+```
+C = { atoms, links }
+
+atoms = (X,Y) A E   [repeated n times; 1-based index implicit]
+links = (i, j)      [repeated m times; 1-based, canonicalized to i < j]
+```
+
+Where:
+- `(X,Y)` — grid position of the atom (compound-local, normalized).
+- `A` — nucleus number (element), `1 ≤ A ≤ 99`.
+- `E` — single integer encoding all four electron areas in base 10, derived from base-5 digits:
+  - `E = eTop × 5³ + eRight × 5² + eBottom × 5¹ + eLeft × 5⁰`
+  - Each electron area `e ∈ [0, 4]`, so `E ∈ [0, 624]`.
+  - Example: electrons `(Top=1, Right=3, Bottom=0, Left=1)` → `1×125 + 3×25 + 0×5 + 1 = 201`.
+- `(i, j)` — a link between atom `i` and atom `j`, 1-based indices into the `atoms` array.
+
+Deserialization uses a static lookup table `ElectronMap[0..624]` → `[eTop, eRight, eBottom, eLeft]`, so no base conversion is needed at load time.
+
+#### 3.4.2 Coordinate system
+
+- Coordinates are **compound-local / normalized**. Translation does not change identity; the compound's bounding box is conceptually shifted so its top-leftmost atom defines the origin. World position, if needed, is stored separately outside the compound notation.
+- **Y increases upward** (math approach): `(x, y+1)` is above `(x, y)`.
+
+#### 3.4.3 Validity rules
+
+A notation `C` is valid only when all of the following hold:
+
+1. **`n ≥ 2`** — a single atom is not a compound.
+2. **`A ∈ [1, 99]`** — nucleus numbers are fictional elements 1 through 99.
+3. **Each electron area `e ∈ [0, 4]`.**
+4. **Unique positions** — no two atoms share the same `(X, Y)`.
+5. **Minimum links** — `m ≥ n-1` (every atom is connected; the graph is connected). Cycles are allowed (e.g., a square arrangement is a valid compound).
+6. **No duplicate links** — each unordered pair `{i, j}` appears at most once; canonicalize to `i < j`.
+7. **Orthogonal adjacency** — for every link `(i, j)`, atoms `i` and `j` must be orthogonally adjacent (Manhattan distance = 1). Non-adjacent pairs are invalid.
+8. **Linked side must have electrons** — a link cannot form on a side where `e = 0`.
+9. **Matched electron consumption** — for a link, both connecting sides must have the same electron count `e`, and **all** `e` electrons on each of those two sides are committed to that bond. Bond strength equals that electron count `e` (1–4).
+
+#### 3.4.4 Deriving the linked side from position
+
+Because positions are known, the linked side on each atom is derived from relative position. For a link between atom `i` at `(x1, y1)` and atom `j` at `(x2, y2)`:
+
+| Relative position | Atom `i` uses | Atom `j` uses |
+|-------------------|---------------|---------------|
+| `j` right of `i` (`x2 = x1 + 1`, same `y`) | **Right** | **Left** |
+| `j` left of `i` (`x2 = x1 - 1`, same `y`) | **Left** | **Right** |
+| `j` above `i` (`y2 = y1 + 1`, same `x`) | **Top** | **Bottom** |
+| `j` below `i` (`y2 = y1 - 1`, same `x`) | **Bottom** | **Top** |
+| Not orthogonally adjacent | ❌ invalid | ❌ invalid |
+
+#### 3.4.5 Example
+
+```
+{ ((0,0) 1 156, (1,0) 1 156), ((1,2)) }
+```
+
+- Atom 1 at `(0,0)`, nucleus `1`, electrons encoded as `156` → decode via `ElectronMap[156] = [1,1,1,1]` → `(Top=1, Right=1, Bottom=1, Left=1)`.
+- Atom 2 at `(1,0)`, nucleus `1`, electrons encoded as `156` → same electron configuration.
+- Link `(1,2)`: atom 2 is right of atom 1 → atom 1 **Right** ↔ atom 2 **Left**, consuming `1` electron from each side (bond strength = 1).
+
+The same two atoms vertically bound:
+
+```
+{ ((0,0) 1 156, (0,1) 1 156), ((1,2)) }
+```
+
+- Atom 2 is above atom 1 → atom 1 **Top** ↔ atom 2 **Bottom**.
+- This is a **different compound** from the horizontal one because orientation/disposition differs.
+
+#### 3.4.6 JSON serialization (save/load)
+
+For persistence (Section 11 / Section 16), a compound serializes to:
+
+```json
+{
+  "atoms": [
+    { "x": 0, "y": 0, "nucleus": 1, "electrons": { "top": 1, "right": 1, "bottom": 1, "left": 1 } },
+    { "x": 1, "y": 0, "nucleus": 1, "electrons": { "top": 1, "right": 1, "bottom": 1, "left": 1 } }
+  ],
+  "bonds": [
+    { "from": { "x": 0, "y": 0 }, "to": { "x": 1, "y": 0 } }
+  ]
+}
+```
+
+Rules (same as §3.4.3):
+- Every atom occupies a unique `(x, y)`.
+- Every bond connects two orthogonally adjacent atoms present in `atoms`.
+- Bond strength equals the number of electrons consumed on each connecting side (1–4); both sides must have equal `e ≥ 1`.
+- `n ≥ 2`; `A ∈ [1, 99]`; each electron area `e ∈ [0, 4]`.
+
+---
+
+### 3.5 Compound Operations: Split and Fuse
+
+#### 3.5.1 Split
+
+A compound can be split by breaking exactly one link. The split is valid only when removing that link leaves **exactly two connected groups** of atoms (the broken link must be a bridge: no alternative path remains between the two groups). Each resulting group must independently satisfy the compound definition (`n ≥ 2` linked atoms on the orthogonal grid). A lone single atom produced by a split is an **atom**, not a compound.
+
+#### 3.5.2 Fuse / Merge (Compound Fuser — CF)
+
+Two compounds can be joined into one when a link is possible between at least one pair of atoms (opposite-side pairing: Top↔Bottom, Left↔Right; each connecting side has `e ≥ 1` and the electron counts match), and the two compounds' representations do not overlap:
+
+- no two atoms occupy the same grid cell, and
+- no two links share the same atom pairing.
+
+Only **translations** are allowed during fusion; rotations or mirrors must be applied first with the Rotator / Atom Mirror components. If multiple valid fusions exist, one is chosen randomly (Section 4.6).
 
 ---
 

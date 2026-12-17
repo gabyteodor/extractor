@@ -3,6 +3,7 @@
 // Part of: Elemental Synthesis - Game Specification
 
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ElementalSynthesis.Core;
 
@@ -157,5 +158,56 @@ public class Compound
     public override string ToString()
     {
         return $"Compound(Notation={Notation}, Direction={Direction})";
+    }
+
+    /// <summary>
+    /// Determines whether this compound is the same as another compound: same atoms,
+    /// the same electron configuration, and the same orientation (relative positions
+    /// and bonds). Absolute offset in the grid does not matter; rotation or mirroring
+    /// does, so two compounds with the same atoms arranged differently are not the same.
+    /// </summary>
+    /// <param name="other">The other compound to compare with.</param>
+    /// <returns>true when both compounds are identical in atoms, configuration, and orientation.</returns>
+    public bool SameAs(Compound? other)
+    {
+        if (other is null) return false;
+        if (ReferenceEquals(this, other)) return true;
+        if (Atoms.Count != other.Atoms.Count || Bonds.Count != other.Bonds.Count) return false;
+
+        if (!AtomSignatures(Atoms).SequenceEqual(AtomSignatures(other.Atoms))) return false;
+
+        var thisMinX = Atoms.Min(a => a.X);
+        var thisMinY = Atoms.Min(a => a.Y);
+        var otherMinX = other.Atoms.Min(a => a.X);
+        var otherMinY = other.Atoms.Min(a => a.Y);
+
+        return BondSignatures(Bonds, thisMinX, thisMinY)
+            .SequenceEqual(BondSignatures(other.Bonds, otherMinX, otherMinY));
+    }
+
+    /// <summary>
+    /// Produces a sortable, offset-normalized signature for each atom in a compound:
+    /// "relX,relY|nucleus|top|right|bottom|left". Sorting makes comparison order-independent.
+    /// </summary>
+    private static IList<string> AtomSignatures(IList<PositionedAtom> atoms)
+    {
+        var minX = atoms.Min(a => a.X);
+        var minY = atoms.Min(a => a.Y);
+        return atoms
+            .Select(a => $"{a.X - minX},{a.Y - minY}|{a.Atom.NucleusNumber}|{a.Atom.Top}|{a.Atom.Right}|{a.Atom.Bottom}|{a.Atom.Left}")
+            .OrderBy(s => s)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Produces a sortable, offset-normalized signature for each bond:
+    /// "fromX,fromY|toX,toY".
+    /// </summary>
+    private static IList<string> BondSignatures(IList<CompoundBond> bonds, int minX, int minY)
+    {
+        return bonds
+            .Select(b => $"{b.From.X - minX},{b.From.Y - minY}|{b.To.X - minX},{b.To.Y - minY}")
+            .OrderBy(s => s)
+            .ToList();
     }
 }
