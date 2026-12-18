@@ -114,7 +114,7 @@
     {
         if (!firstRender) return;
 
-        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/game-grid.js?v=13");
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/game-grid.js?v=" + DateTime.Now.ToString("yyyyMMddHHmmss"));
         selfRef = DotNetObjectReference.Create(this);
         await module.InvokeVoidAsync("init", canvas, selfRef);
         await PushSelection();
@@ -606,7 +606,7 @@
     private Task PushSelectedInstances()
     {
         var instances = selectedInstances.Select(i => new { x = i.X, y = i.Y }).ToArray();
-        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelectedInstances", instances).AsTask();
+        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelectedInstances", new object[] { instances }).AsTask();
     }
 
     private Task PushSelectedConnectors()
@@ -618,7 +618,7 @@
             cells = c.Cells.Select(p => new { x = p.X, y = p.Y }).ToArray()
         }).ToArray();
 
-        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelectedConnectors", connectors).AsTask();
+        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelectedConnectors", new object[] { connectors }).AsTask();
     }
 
     private Task PushConnectors()

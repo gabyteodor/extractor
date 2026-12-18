@@ -1,3 +1,9 @@
+// game-grid.js - Canvas-based game grid rendering and interaction
+// Part of: Elemental Synthesis - Game Specification (Section 21: Selection Mode)
+
+import { sideMidWorld, cellCenterWorld, connectorWorldPoints, strokeConnectors, drawConnectionArrows, drawPortDots } from "./grid-connectors.js";
+
+const BASE_CELL = 64;                       // Physical pixels per grid cell at 1x zoom.
 const SCALES = [1, 0.5, 0.25, 0.125, 0.1];  // The 5 discrete zoom levels.
 const MIN_LINE_SPACING = 12;                // Minimum screen px between minor lines.
 const STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
@@ -19,7 +25,11 @@ let hoverComp = null;          // { x, y } component under the pointer.
 let pendingPort = null;        // { x, y, side, role } pending connector port.
 let portRoles = new Map();     // Persisted port roles: key "${x},${y},${side}" -> "output"|"input"
 
-function onPointerDown(px, py) {
+function scale() {
+    return SCALES[level] ?? 1;
+}
+
+async function onPointerDown(px, py) {
     if (moved) return;
 
     // Click on a connector to select it (deselects any component).
@@ -32,13 +42,26 @@ function onPointerDown(px, py) {
         return;
     }
 
+    const comp = componentAt(px, py);
+
     if (selected) {
+        // Placement mode: clicking on grid to place component
         selectedConnector = null;
         const cell = cellAt(px, py);
         const ok = await dotNet.invokeMethodAsync("OnCellClicked", cell.x, cell.y);
         flash = { x: cell.x, y: cell.y, ok, until: performance.now() + FLASH_MS };
         setTimeout(requestDraw, FLASH_MS + 20);
+    } else if (comp) {
+        // Click on a component: select it (keep selection if already selected so it can be dragged).
+        const alreadySelected = !!(selectedInstance && selectedInstance.x === comp.x && selectedInstance.y === comp.y);
+        downComponentWasSelected = alreadySelected;
+        if (!alreadySelected) {
+            selectedInstance = { x: comp.x, y: comp.y };
+            dotNet?.invokeMethodAsync("OnInstanceSelected", true, comp.x, comp.y);
+        }
+        selectedConnector = null;
     } else if (selectedInstance) {
+        // Click on empty space: deselect
         selectedInstance = null;
         dotNet?.invokeMethodAsync("OnInstanceSelected", false, 0, 0);
     }
@@ -62,6 +85,25 @@ function updateCursor() {
         : selected ? "crosshair"
             : hoverComp ? "move"
                 : "grab";
+}
+
+function gridBounds() {
+    const xs = [];
+    const ys = [];
+    for (const c of components) { xs.push(c.x); ys.push(c.y); }
+    for (const cn of connectors) {
+        xs.push(cn.from.x, cn.to.x);
+        ys.push(cn.from.y, cn.to.y);
+        for (const cell of cn.cells || []) { xs.push(cell.x); ys.push(cell.y); }
+    }
+    if (xs.length === 0) return null;
+    const pad = 2; // cells of padding around content
+    return {
+        minX: (Math.min(...xs) - pad) * BASE_CELL,
+        minY: (Math.min(...ys) - pad) * BASE_CELL,
+        maxX: (Math.max(...xs) + pad) * BASE_CELL,
+        maxY: (Math.max(...ys) + pad) * BASE_CELL
+    };
 }
 
 function cellAt(px, py) {
@@ -450,38 +492,22 @@ function drawSelectionRect(s, cell, w, h) {
 }
 
 function drawSelectedInstances(s, cell, w, h) {
-    // Blue ring indicator for multi-instance selection mode.
+    // Orange ring indicator for each selected component in multi-instance selection mode.
     for (const inst of selectedInstances) {
         const x = (inst.x * BASE_CELL - camera.x) * s + w / 2;
         const y = (inst.y * BASE_CELL - camera.y) * s + h / 2;
         if (x + cell < 0 || y + cell < 0 || x > w || y > h) continue;
 
+        // Translucent blue fill overlay on selected components.
         ctx.fillStyle = "rgba(59, 130, 246, 0.18)";
         ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
 
-        ctx.strokeStyle = SELECTION_COLOR;
+        // Orange ring around each selected component.
+        ctx.strokeStyle = INSTANCE_COLOR;
         ctx.lineWidth = Math.max(2, 2 * s);
         ctx.beginPath();
         ctx.roundRect(x + 1, y + 1, cell - 2, cell - 2, Math.max(2, cell * 0.12));
         ctx.stroke();
-    }
-
-    // Orange ring indicator for components within the selection area.
-    if (selectionMode && selectRect) {
-        for (const c of components) {
-            const x = (c.x * BASE_CELL - camera.x) * s + w / 2;
-            const y = (c.y * BASE_CELL - camera.y) * s + h / 2;
-            if (x + cell < 0 || y + cell < 0 || x > w || y > h) continue;
-
-            if (c.x >= selectRect.minX && c.x <= selectRect.maxX &&
-                c.y >= selectRect.minY && c.y <= selectRect.maxY) {
-                ctx.strokeStyle = INSTANCE_COLOR;
-                ctx.lineWidth = Math.max(2, 2 * s);
-                ctx.beginPath();
-                ctx.roundRect(x + 1, y + 1, cell - 2, cell - 2, Math.max(2, cell * 0.12));
-                ctx.stroke();
-            }
-        }
     }
 }
 
@@ -538,3 +564,306 @@ function drawFlash(s, cell, w, h) {
     ctx.fillStyle = flash.ok ? "rgba(34, 197, 94, 0.25)" : "rgba(239, 68, 68, 0.25)";
     ctx.fillRect(x, y, cell, cell);
 }
+
+// Module initialization
+let moved = false;
+let dragging = false;
+let dragComp = null;
+let selectRect = null;
+let selectedConnector = null;
+let selectedInstance = null;
+let selectedInstances = [];
+let notice = null;
+let noticeUntil = 0;
+let flash = null;
+let raf = 0;
+let selected = null;
+let pointerX = 0;
+let pointerY = 0;
+let startX = 0;
+let startY = 0;
+let pointerIsDown = false;
+let activePointerId = null;
+let downCell = null;
+let downComponent = null;
+let downComponentWasSelected = false;
+let selectionMode = false;
+let selectedConnectors = [];
+let components = [];
+let connectors = [];
+let listeners = null;
+
+export function init(canvasElement, dotNetRef) {
+    canvas = canvasElement;
+    ctx = canvas.getContext("2d");
+    dotNet = dotNetRef;
+
+    const onPointerDownEvent = (e) => {
+        if (e.button !== 0 || pointerIsDown) return;
+
+        pointerIsDown = true;
+        activePointerId = e.pointerId;
+        moved = false;
+        dragging = false;
+        dragComp = null;
+        const rect = canvas.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        startX = pointerX = px;
+        startY = pointerY = py;
+        downCell = cellAt(px, py);
+        downComponent = componentAt(px, py);
+        if (selectionMode) {
+            selectRect = null;
+        } else {
+            onPointerDown(px, py);
+        }
+
+        if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+    };
+
+    const onPointerMoveEvent = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+
+        if (!pointerIsDown || e.pointerId !== activePointerId) {
+            hoverPort = portAt(px, py);
+            hoverComp = componentAt(px, py);
+            hover = cellAt(px, py);
+            updateCursor();
+            requestDraw();
+            return;
+        }
+
+        const dx = px - startX;
+        const dy = py - startY;
+        moved = Math.hypot(dx, dy) > CLICK_SLOP;
+
+        if (selectionMode) {
+            if (moved && downCell) {
+                const endCell = cellAt(px, py);
+                selectRect = {
+                    minX: Math.min(downCell.x, endCell.x),
+                    minY: Math.min(downCell.y, endCell.y),
+                    maxX: Math.max(downCell.x, endCell.x),
+                    maxY: Math.max(downCell.y, endCell.y)
+                };
+            }
+        } else {
+            if (selectedInstance && moved && !dragging) {
+                dragging = true;
+                dragComp = { from: selectedInstance };
+            }
+
+            if (dragging && dragComp) {
+                dragComp.cell = cellAt(px, py);
+            } else if (moved && !selectedInstance && (pointerX !== px || pointerY !== py)) {
+                const s = scale();
+                camera.x -= (px - pointerX) / s;
+                camera.y -= (py - pointerY) / s;
+                // Clamp the camera to the available grid bounds on both axes.
+                const bounds = gridBounds();
+                if (bounds) clampCamera(camera, bounds.minX, bounds.minY, bounds.maxX, bounds.maxY);
+            }
+        }
+
+        pointerX = px;
+        pointerY = py;
+
+        if (!dragging) {
+            hoverPort = portAt(px, py);
+            hoverComp = componentAt(px, py);
+            hover = cellAt(px, py);
+            updateCursor();
+        }
+
+        requestDraw();
+    };
+
+    const onPointerUpEvent = (e) => {
+        if (!pointerIsDown || e.pointerId !== activePointerId) return;
+
+        const rect = canvas.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        moved = Math.hypot(px - startX, py - startY) > CLICK_SLOP;
+
+        if (selectionMode) {
+            if (moved && downCell) {
+                const endCell = cellAt(px, py);
+                dotNet?.invokeMethodAsync("OnAreaSelected", downCell.x, downCell.y, endCell.x, endCell.y);
+            } else if (downComponent) {
+                dotNet?.invokeMethodAsync("OnToggleInstanceSelection", downComponent.x, downComponent.y);
+            }
+            selectRect = null;
+        } else if (dragComp) {
+            const target = cellAt(px, py);
+            dotNet?.invokeMethodAsync("OnComponentDropped",
+                dragComp.from.x, dragComp.from.y, target.x, target.y);
+            dragComp = null;
+        } else if (!moved && downComponent && downComponentWasSelected) {
+            // A simple click on an already-selected component deselects it.
+            selectedInstance = null;
+            dotNet?.invokeMethodAsync("OnInstanceSelected", false, 0, 0);
+        }
+
+        pointerIsDown = false;
+        activePointerId = null;
+        downCell = null;
+        downComponent = null;
+        downComponentWasSelected = false;
+        dragging = false;
+        moved = false;
+        updateCursor();
+        requestDraw();
+    };
+
+    const onPointerCancelEvent = (e) => {
+        if (!pointerIsDown || e.pointerId !== activePointerId) return;
+        pointerIsDown = false;
+        activePointerId = null;
+        downCell = null;
+        downComponent = null;
+        downComponentWasSelected = false;
+        dragging = false;
+        dragComp = null;
+        selectRect = null;
+        moved = false;
+        updateCursor();
+        requestDraw();
+    };
+
+    const onWheelEvent = (e) => {
+        e.preventDefault();
+        const delta = Math.sign(e.deltaY);
+        if (delta !== 0) {
+            if (delta > 0 && level < 4) level++;
+            else if (delta < 0 && level > 0) level--;
+            dotNet?.invokeMethodAsync("OnZoomChanged", level);
+            requestDraw();
+        }
+    };
+
+    listeners = {
+        pointerdown: onPointerDownEvent,
+        pointermove: onPointerMoveEvent,
+        pointerup: onPointerUpEvent,
+        pointercancel: onPointerCancelEvent,
+        lostpointercapture: onPointerCancelEvent,
+        pointerleave: onPointerLeave,
+        wheel: onWheelEvent
+    };
+    canvas.addEventListener("pointerdown", listeners.pointerdown);
+    canvas.addEventListener("pointermove", listeners.pointermove);
+    canvas.addEventListener("pointerup", listeners.pointerup);
+    canvas.addEventListener("pointercancel", listeners.pointercancel);
+    canvas.addEventListener("lostpointercapture", listeners.lostpointercapture);
+    canvas.addEventListener("pointerleave", listeners.pointerleave);
+    canvas.addEventListener("wheel", listeners.wheel, { passive: false });
+
+    resize();
+}
+
+export function dispose() {
+    if (!canvas || !listeners) return;
+    for (const [event, listener] of Object.entries(listeners)) {
+        canvas.removeEventListener(event, listener);
+    }
+    listeners = null;
+    pointerIsDown = false;
+    activePointerId = null;
+}
+
+// Functions called from C# via InvokeVoidAsync
+export function setSelectionMode(on) {
+    selectionMode = on;
+    selectRect = null;
+    requestDraw();
+}
+
+export function setSelectedInstances(instances) {
+    selectedInstances = Array.isArray(instances) ? instances : (instances ? [instances] : []);
+    requestDraw();
+}
+
+export function setSelectedConnectors(connectors) {
+    selectedConnectors = Array.isArray(connectors) ? connectors : (connectors ? [connectors] : []);
+    requestDraw();
+}
+
+export function setSelectedConnector(connector) {
+    selectedConnector = connector;
+    requestDraw();
+}
+
+export function setComponents(componentsData) {
+    components = componentsData || [];
+    requestDraw();
+}
+
+export function setConnectors(connectorsData) {
+    connectors = connectorsData || [];
+    requestDraw();
+}
+
+export function setPendingPort(port) {
+    pendingPort = port;
+    requestDraw();
+}
+
+export function setSelectedInstance(instance) {
+    selectedInstance = instance;
+    requestDraw();
+}
+
+export function setSelection(typeId) {
+    selected = typeId;
+    requestDraw();
+}
+
+export function setSelectRect(rect) {
+    selectRect = rect;
+    requestDraw();
+}
+
+export function stepZoom(delta) {
+    if (delta > 0 && level < 4) level++;
+    else if (delta < 0 && level > 0) level--;
+    dotNet?.invokeMethodAsync("OnZoomChanged", level);
+    requestDraw();
+}
+
+export function resetView() {
+    level = 0;
+    camera = { x: 0, y: 0 };
+    dotNet?.invokeMethodAsync("OnZoomChanged", level);
+    requestDraw();
+}
+
+// Helpers exposed for tests / reuse.
+// Map a scale factor to its SCALES index without assuming power-of-two steps.
+export function zoomLevelForScale(scaleValue) {
+    const idx = SCALES.indexOf(scaleValue);
+    if (idx >= 0) return idx;
+    // Fall back to the nearest scale instead of silently using index 0.
+    let best = 0;
+    let bestDiff = Infinity;
+    for (let i = 0; i < SCALES.length; i++) {
+        const diff = Math.abs(SCALES[i] - scaleValue);
+        if (diff < bestDiff) {
+            bestDiff = diff;
+            best = i;
+        }
+    }
+    return best;
+}
+export const getZoomLevel = zoomLevelForScale;
+
+// Clamp a camera to a grid's bounds on both axes (min and max).
+export function clampCamera(cam, gridMinX, gridMinY, gridMaxX, gridMaxY) {
+    cam.x = Math.min(Math.max(cam.x, gridMinX), gridMaxX);
+    cam.y = Math.min(Math.max(cam.y, gridMinY), gridMaxY);
+    return cam;
+}
+export const clampCameraToBounds = clampCamera;

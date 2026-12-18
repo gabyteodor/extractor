@@ -14,13 +14,14 @@ export function cellCenterWorld(cx, cy, base) {
     return { x: (cx + 0.5) * base, y: (cy + 0.5) * base };
 }
 
-function sideBetween(fromCell, toCell) {
+export function sideBetween(fromCell, toCell) {
     const dx = toCell.x - fromCell.x;
     const dy = toCell.y - fromCell.y;
-    if (dy === -1) return 0;
-    if (dx === 1) return 1;
-    if (dy === 1) return 2;
-    return 3;
+    if (dx === 0 && dy === -1) return 0;
+    if (dx === 1 && dy === 0) return 1;
+    if (dx === 0 && dy === 1) return 2;
+    if (dx === -1 && dy === 0) return 3;
+    throw new Error(`sideBetween: cells are not adjacent (from=(${fromCell.x},${fromCell.y}), to=(${toCell.x},${toCell.y}))`);
 }
 
 // World-space polyline: source port midpoint, then per empty cell the entry
@@ -41,7 +42,32 @@ export function connectorWorldPoints(conn, base) {
 
     pts.push(sideMidWorld(conn.to.x, conn.to.y, conn.to.side, base));
 
-    return pts.filter((p, i) => i === 0 || p.x !== pts[i - 1].x || p.y !== pts[i - 1].y);
+    return collinearDrop(pts);
+}
+
+// Drop points that are collinear with their neighbours (the middle point of a
+// 3-point collinear run) as well as exact consecutive duplicates. A single pass
+// with a sliding window of three keeps the path but removes zigzag-free
+// intermediate points that add no corner.
+export function collinearDrop(points) {
+    const out = [];
+    for (const p of points) {
+        // Remove an exact duplicate of the last kept point.
+        const last = out[out.length - 1];
+        if (last && last.x === p.x && last.y === p.y) continue;
+
+        // If the last kept point is collinear with the previous kept point and
+        // the new point, drop it (it is not a real corner).
+        if (out.length >= 2) {
+            const a = out[out.length - 2];
+            const b = out[out.length - 1];
+            const cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+            if (cross === 0) out.pop();
+        }
+
+        out.push(p);
+    }
+    return out;
 }
 
 export function strokeConnectors(ctx, connectors, toScreen, base, width, color) {

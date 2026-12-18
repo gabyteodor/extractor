@@ -106,7 +106,7 @@
 
 #### 21.4 Visual Indicators
 - A translucent blue rectangle outline follows the pointer while dragging.
-- Each selected component shows a blue ring and translucent blue fill.
+- Each selected component shows an **orange ring** and a translucent blue fill overlay.
 - Each selected connection draws in blue.
 - The grid hint shows the count: `N component(s) and M connection(s) selected`.
 - All selection indicators scale with the zoom level.
