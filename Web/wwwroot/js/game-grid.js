@@ -1,12 +1,3 @@
-// File: game-grid.js
-// Purpose: Canvas 2D renderer for the infinite square grid with 5 zoom levels,
-//          adaptive grid lines, panning, placement, connectors, and selection /
-//          drag-to-move / delete of placed components.
-// Part of: Elemental Synthesis - Game Specification (Section 15: Canvas 2D rendering)
-
-import { sideMidWorld, connectorWorldPoints, strokeConnectors, drawConnectionArrows, drawPortDots } from "./grid-connectors.js?v=3";
-
-const BASE_CELL = 64;                       // World pixels per cell at zoom 1x (Spec 16).
 const SCALES = [1, 0.5, 0.25, 0.125, 0.1];  // The 5 discrete zoom levels.
 const MIN_LINE_SPACING = 12;                // Minimum screen px between minor lines.
 const STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
@@ -17,6 +8,7 @@ const PORT_OUTPUT_COLOR = "#22c55e";        // Output port color (green).
 const PORT_INPUT_COLOR = "#ef4444";         // Input port color (red).
 const CONNECTOR_WIDTH = 6;                  // Connector width in px at zoom 1x.
 const INSTANCE_COLOR = "#f59e0b";           // Selected component ring color (amber).
+const SELECTION_COLOR = "#3b82f6";          // Area-selection ring / rect color (blue).
 
 let canvas, ctx, dotNet;
 let level = 0;
@@ -26,336 +18,8 @@ let hoverPort = null;          // { x, y, side } port under the pointer.
 let hoverComp = null;          // { x, y } component under the pointer.
 let pendingPort = null;        // { x, y, side, role } pending connector port.
 let portRoles = new Map();     // Persisted port roles: key "${x},${y},${side}" -> "output"|"input"
-let selectedInstance = null;   // { x, y } selected placed component.
-let selectedConnector = null;  // { from, to, cells } selected connector line.
-let dragComp = null;           // { from, cell } component being dragged.
-let mode = "pan";              // pan | port | component for the active pointer.
-let dragging = false;
-let moved = false;
-let last = { x: 0, y: 0 };
-let down = { x: 0, y: 0 };
-let components = [];           // { typeId, x, y, rotation, icon } from server state.
-let connectors = [];           // { from, to, cells } from server state.
-let selected = null;           // Selected toolbox component type id, or null.
-let flash = null;              // { x, y, ok, until } action feedback.
-let notice = null;             // Temporary message shown at top of canvas.
-let noticeUntil = 0;
-let raf = 0;
-let observer;
 
-const scale = () => SCALES[level];
-
-export function init(target, dotNetRef) {
-    canvas = target;
-    ctx = canvas.getContext("2d");
-    dotNet = dotNetRef;
-    level = 0;
-    camera = { x: 0, y: 0 };
-    hover = null;
-    hoverPort = null;
-    hoverComp = null;
-    pendingPort = null;
-    selectedInstance = null;
-    dragComp = null;
-    mode = "pan";
-    components = [];
-    connectors = [];
-    selected = null;
-    flash = null;
-
-    observer = new ResizeObserver(resize);
-    observer.observe(canvas);
-    canvas.addEventListener("pointerdown", onPointerDown);
-    canvas.addEventListener("pointermove", onPointerMove);
-    canvas.addEventListener("pointerup", onPointerUp);
-    canvas.addEventListener("pointercancel", onPointerUp);
-    canvas.addEventListener("pointerleave", onPointerLeave);
-    canvas.addEventListener("wheel", onWheel, { passive: false });
-    canvas.addEventListener("contextmenu", onContextMenu);
-    window.addEventListener("keydown", onKeyDown);
-    resize();
-}
-
-export function setComponents(list) {
-    components = Array.isArray(list) ? list : [];
-    requestDraw();
-}
-
-export function setConnectors(list) {
-    connectors = Array.isArray(list) ? list : [];
-    requestDraw();
-}
-
-
-export function setPendingPort(port) {
-    pendingPort = port || null;
-    if (pendingPort) {
-        portRoles.set(`${pendingPort.x},${pendingPort.y},${pendingPort.side}`, pendingPort.role);
-    }
-    requestDraw();
-}
-
-export function setSelectedInstance(instance) {
-    selectedInstance = instance || null;
-    requestDraw();
-}
-
-export function setSelection(typeId) {
-    selected = typeId || null;
-    updateCursor();
-    requestDraw();
-}
-
-export function stepZoom(direction) {
-    const rect = canvas.getBoundingClientRect();
-    zoomAt(direction, rect.width / 2, rect.height / 2);
-}
-
-export function resetView() {
-    camera = { x: 0, y: 0 };
-    setLevel(0);
-    requestDraw();
-}
-
-export function dispose() {
-    observer?.disconnect();
-    canvas.removeEventListener("pointerdown", onPointerDown);
-    canvas.removeEventListener("pointermove", onPointerMove);
-    canvas.removeEventListener("pointerup", onPointerUp);
-    canvas.removeEventListener("pointercancel", onPointerUp);
-    canvas.removeEventListener("pointerleave", onPointerLeave);
-    canvas.removeEventListener("wheel", onWheel);
-    canvas.removeEventListener("contextmenu", onContextMenu);
-    window.removeEventListener("keydown", onKeyDown);
-    if (raf) cancelAnimationFrame(raf);
-    raf = 0;
-}
-
-function setLevel(next) {
-    const clamped = Math.max(0, Math.min(SCALES.length - 1, next));
-    if (clamped === level) return false;
-    level = clamped;
-    dotNet?.invokeMethodAsync("OnZoomChanged", level);
-    return true;
-}
-
-function zoomAt(direction, px, py) {
-    const next = Math.max(0, Math.min(SCALES.length - 1, level + direction));
-    if (next === level) return;
-
-    // Keep the world point under the anchor fixed while the scale changes.
-    const rect = canvas.getBoundingClientRect();
-    const oldScale = scale();
-    const worldX = camera.x + (px - rect.width / 2) / oldScale;
-    const worldY = camera.y + (py - rect.height / 2) / oldScale;
-    level = next;
-    const newScale = scale();
-    camera.x = worldX - (px - rect.width / 2) / newScale;
-    camera.y = worldY - (py - rect.height / 2) / newScale;
-
-    dotNet?.invokeMethodAsync("OnZoomChanged", level);
-    requestDraw();
-}
-
-function onWheel(e) {
-    e.preventDefault();
-    const rect = canvas.getBoundingClientRect();
-    zoomAt(e.deltaY > 0 ? 1 : -1, e.clientX - rect.left, e.clientY - rect.top);
-}
-
-function onContextMenu(e) {
-    e.preventDefault();
-}
-
-function onKeyDown(e) {
-    if (e.key === "Escape" && (selected || pendingPort || selectedInstance || selectedConnector)) {
-        dotNet?.invokeMethodAsync("OnCancelSelection");
-    }
-
-    if (e.key === "Delete" || e.key === "Backspace") {
-        if (selectedConnector) {
-            e.preventDefault();
-            dotNet?.invokeMethodAsync("OnDeleteSelectedConnector",
-                selectedConnector.from.x, selectedConnector.from.y, selectedConnector.from.side,
-                selectedConnector.to.x, selectedConnector.to.y, selectedConnector.to.side);
-            selectedConnector = null;
-            requestDraw();
-            return;
-        }
-        if (selectedInstance) {
-            e.preventDefault();
-            dotNet?.invokeMethodAsync("OnDeleteSelected");
-        }
-    }
-}
-
-function onPointerDown(e) {
-    if (e.button !== 0 && e.button !== 2) return;
-
-    const rect = canvas.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
-
-    mode = "pan";
-    if (e.button === 0) {
-        const port = portAt(px, py);
-        const comp = port ? null : componentAt(px, py);
-        if (port) mode = "port";
-        else if (comp && !selected && !pendingPort) mode = "component";
-    }
-
-    dragging = true;
-    moved = false;
-    down = { x: e.clientX, y: e.clientY };
-    last = { x: e.clientX, y: e.clientY };
-    if (mode === "component") dragComp = { from: componentAt(px, py), cell: componentAt(px, py) };
-    updateCursor();
-    try {
-        canvas.setPointerCapture(e.pointerId);
-    } catch {
-        // Synthetic or already-released pointer; panning still works without capture.
-    }
-}
-
-function onPointerMove(e) {
-    const rect = canvas.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
-    if (dragging) {
-        if (Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) > CLICK_SLOP) moved = true;
-        if (moved) {
-            if (mode === "pan") {
-                camera.x -= (e.clientX - last.x) / scale();
-                camera.y -= (e.clientY - last.y) / scale();
-            } else if (mode === "component") {
-                dragComp.cell = cellAt(px, py);
-            }
-            hover = null;
-            hoverPort = null;
-            hoverComp = null;
-        }
-        last = { x: e.clientX, y: e.clientY };
-    } else {        hoverPort = portAt(px, py);
-        hoverComp = hoverPort ? null : componentAt(px, py);
-        hover = hoverPort || hoverComp ? null : cellAt(px, py);
-    }
-    updateCursor();
-    requestDraw();
-}
-
-async function onPointerUp(e) {
-    const wasMode = mode;
-    const wasDragging = dragging;
-    const drag = dragComp;
-    dragging = false;
-    dragComp = null;
-    mode = "pan";
-    updateCursor();
-    if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
-
-    const rect = canvas.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
-
-    if (e.button === 2) {
-        if (!moved) {
-            const conn = connectorAt(px, py);
-            if (conn) {
-                await dotNet.invokeMethodAsync("OnConnectorRightClicked",
-                    conn.from.x, conn.from.y, conn.from.side, conn.to.x, conn.to.y, conn.to.side);
-            } else {
-                dotNet?.invokeMethodAsync("OnCancelSelection");
-            }
-        }
-        requestDraw();
-        return;
-    }
-
-    if (!wasDragging) return;
-
-    if (wasMode === "port") {
-        if (!moved) {
-            const port = portAt(px, py);
-            if (port) {
-                const samePort = pendingPort
-                    && pendingPort.x === port.x
-                    && pendingPort.y === port.y
-                    && pendingPort.side === port.side;
-
-                if (samePort) {
-                    // Only a genuinely bidirectional port can change roles.
-                    const capabilities = portCapabilities(port);
-                    if (!capabilities.hasInput || !capabilities.hasOutput) {
-                        showNotice("This port cannot change its input/output role");
-                        return;
-                    }
-
-                    const newRole = pendingPort.role === "output" ? "input" : "output";
-                    const err = checkPortCapacity(port, newRole);
-                    if (err) {
-                        showNotice(err);
-                        return;
-                    }
-
-                    pendingPort.role = newRole;
-                    portRoles.set(`${port.x},${port.y},${port.side}`, newRole);
-                    await dotNet.invokeMethodAsync("OnPortClicked", port.x, port.y, port.side, newRole);
-                } else if (!pendingPort) {
-                    const role = determinePortRole(port);
-                    if (!role) {
-                        showNotice("This side has no input or output port");
-                        return;
-                    }
-
-                    const err = checkPortCapacity(port, role);
-                    if (err) {
-                        showNotice(err);
-                        return;
-                    }
-
-                    pendingPort = { ...port, role };
-                    portRoles.set(`${port.x},${port.y},${port.side}`, role);
-                    await dotNet.invokeMethodAsync("OnPortClicked", port.x, port.y, port.side, role);
-                } else {
-                    // Direction is always output -> input, regardless of click order.
-                    const source = pendingPort.role === "output" ? pendingPort : port;
-                    const target = pendingPort.role === "output" ? port : pendingPort;
-                    const sourceErr = checkPortCapacity(source, "output");
-                    if (sourceErr) {
-                        showNotice(sourceErr);
-                        return;
-                    }
-
-                    const targetErr = checkPortCapacity(target, "input");
-                    if (targetErr) {
-                        showNotice(targetErr);
-                        return;
-                    }
-
-                    const targetRole = pendingPort.role === "output" ? "input" : "output";
-                    await dotNet.invokeMethodAsync("OnPortClicked", port.x, port.y, port.side, targetRole);
-                }
-            }
-        }
-        requestDraw();
-        return;
-    }
-
-    if (wasMode === "component") {
-        if (!moved) {
-            selectedConnector = null;
-            selectedInstance = { x: drag.from.x, y: drag.from.y };
-            dotNet?.invokeMethodAsync("OnInstanceSelected", true, drag.from.x, drag.from.y);
-        } else {
-            const to = cellAt(px, py);
-            const ok = await dotNet.invokeMethodAsync("OnComponentDropped", drag.from.x, drag.from.y, to.x, to.y);
-            flash = { x: to.x, y: to.y, ok, until: performance.now() + FLASH_MS };
-            setTimeout(requestDraw, FLASH_MS + 20);
-        }
-        requestDraw();
-        return;
-    }
-
+function onPointerDown(px, py) {
     if (moved) return;
 
     // Click on a connector to select it (deselects any component).
@@ -600,12 +264,15 @@ function draw() {
     strokeConnectors(ctx, connectors, toScreen, BASE_CELL, connectorWidth, CONNECTOR_COLOR);
     drawConnectionArrows(ctx, connectors, toScreen, BASE_CELL, connectorWidth, s);
     if (selectedConnector) {
-        strokeConnectors(ctx, [selectedConnector], toScreen, BASE_CELL, Math.max(3, CONNECTOR_WIDTH * s * 1.5), "#f59e0b");
+        strokeConnectors(ctx, [selectedConnector], toScreen, BASE_CELL, Math.max(3, CONNECTOR_WIDTH * s * 1.5), SELECTION_COLOR);
     }
+    drawSelectedConnectors(toScreen, BASE_CELL, Math.max(3, CONNECTOR_WIDTH * s * 1.5), SELECTION_COLOR);
     drawDragGhost(s, cell, w, h);
     drawPortDots(ctx, connectors, toScreen, BASE_CELL, Math.max(2.5, 4 * s));
     drawPortHighlights(toScreen, s);
     drawInstanceRing(s, cell, w, h);
+    if (selectionMode) drawSelectionRect(s, cell, w, h);
+    drawSelectedInstances(s, cell, w, h);
     drawHover(s, cell, w, h);
     drawFlash(s, cell, w, h);
     drawNotice(s, w, h);
@@ -754,6 +421,90 @@ function drawInstanceRing(s, cell, w, h) {
     ctx.beginPath();
     ctx.roundRect(x + 1, y + 1, cell - 2, cell - 2, Math.max(2, cell * 0.12));
     ctx.stroke();
+}
+
+function drawSelectionRect(s, cell, w, h) {
+    if (!selectionMode || !selectRect) return;
+
+    const { minX, minY, maxX, maxY } = selectRect;
+    const x = (minX * BASE_CELL - camera.x) * s + w / 2;
+    const y = (minY * BASE_CELL - camera.y) * s + h / 2;
+    const width = (maxX - minX + 1) * cell;
+    const height = (maxY - minY + 1) * cell;
+
+    ctx.fillStyle = "rgba(59, 130, 246, 0.14)";
+    ctx.fillRect(x, y, width, height);
+
+    ctx.strokeStyle = "#3b82f6";
+    ctx.lineWidth = Math.max(2, 2 * s);
+    ctx.beginPath();
+    ctx.roundRect(x + 0.5, y + 0.5, Math.max(0, width - 1), Math.max(0, height - 1), Math.max(2, cell * 0.12));
+    ctx.stroke();
+
+    // Outer contrasting stroke on the selection rectangle.
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+    ctx.lineWidth = Math.max(1, 1 * s);
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, height, Math.max(2, cell * 0.12));
+    ctx.stroke();
+}
+
+function drawSelectedInstances(s, cell, w, h) {
+    // Blue ring indicator for multi-instance selection mode.
+    for (const inst of selectedInstances) {
+        const x = (inst.x * BASE_CELL - camera.x) * s + w / 2;
+        const y = (inst.y * BASE_CELL - camera.y) * s + h / 2;
+        if (x + cell < 0 || y + cell < 0 || x > w || y > h) continue;
+
+        ctx.fillStyle = "rgba(59, 130, 246, 0.18)";
+        ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+
+        ctx.strokeStyle = SELECTION_COLOR;
+        ctx.lineWidth = Math.max(2, 2 * s);
+        ctx.beginPath();
+        ctx.roundRect(x + 1, y + 1, cell - 2, cell - 2, Math.max(2, cell * 0.12));
+        ctx.stroke();
+    }
+
+    // Orange ring indicator for components within the selection area.
+    if (selectionMode && selectRect) {
+        for (const c of components) {
+            const x = (c.x * BASE_CELL - camera.x) * s + w / 2;
+            const y = (c.y * BASE_CELL - camera.y) * s + h / 2;
+            if (x + cell < 0 || y + cell < 0 || x > w || y > h) continue;
+
+            if (c.x >= selectRect.minX && c.x <= selectRect.maxX &&
+                c.y >= selectRect.minY && c.y <= selectRect.maxY) {
+                ctx.strokeStyle = INSTANCE_COLOR;
+                ctx.lineWidth = Math.max(2, 2 * s);
+                ctx.beginPath();
+                ctx.roundRect(x + 1, y + 1, cell - 2, cell - 2, Math.max(2, cell * 0.12));
+                ctx.stroke();
+            }
+        }
+    }
+}
+
+function drawSelectedConnectors(toScreen, base, width, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    for (const conn of selectedConnectors) {
+        const pts = connectorWorldPoints(conn, base).map(p => toScreen(p.x, p.y));
+        ctx.beginPath();
+        if (pts.length === 1) {
+            const extent = width * 1.5;
+            const horizontal = conn.from.side === 1 || conn.from.side === 3;
+            ctx.moveTo(pts[0].x - (horizontal ? extent : 0), pts[0].y - (horizontal ? 0 : extent));
+            ctx.lineTo(pts[0].x + (horizontal ? extent : 0), pts[0].y + (horizontal ? 0 : extent));
+        } else {
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        }
+        ctx.stroke();
+    }
 }
 
 function drawHover(s, cell, w, h) {

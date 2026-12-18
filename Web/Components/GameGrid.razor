@@ -16,6 +16,9 @@
         <button class="grid-zoom-btn" @onclick="ZoomOut" disabled="@(zoomLevel == ZoomLabels.Length - 1)"
                 title="Zoom out" aria-label="Zoom out">&minus;</button>
         <button class="grid-zoom-btn" @onclick="ResetView" title="Reset view" aria-label="Reset view">&#8962;</button>
+        <button class="grid-zoom-btn @(selectionMode ? "selected" : string.Empty)"
+                @onclick="ToggleSelectionMode"
+                title="Selection mode" aria-label="Toggle rectangle selection mode">&#9633;</button>
     </div>
     <div class="grid-hint">@HintText</div>
 </div>
@@ -31,6 +34,9 @@
     private string? pendingPortRole; // "output" or "input"
     private (int X, int Y)? selectedInstance;
     private (int FromX, int FromY, int FromSide, int ToX, int ToY, int ToSide)? selectedConnector;
+    private bool selectionMode;
+    private readonly List<(int X, int Y)> selectedInstances = new();
+    private readonly List<Connector> selectedConnectors = new();
     private string? notice;
 
     /// <summary>
@@ -57,6 +63,18 @@
     [Parameter]
     public EventCallback<(int X, int Y)?> SelectedPositionChanged { get; set; }
 
+    /// <summary>
+    /// Whether rectangle area selection mode is active.
+    /// </summary>
+    [Parameter]
+    public bool SelectionMode { get; set; }
+
+    /// <summary>
+    /// Raised when selection mode is toggled on or off.
+    /// </summary>
+    [Parameter]
+    public EventCallback<bool> SelectionModeChanged { get; set; }
+
     private string GridAccessibilityLabel
     {
         get
@@ -69,13 +87,17 @@
         }
     }
 
-    private string HintText => pendingPort is not null
-        ? "Click a target port to connect · Esc or right-click to cancel"
-        : SelectedTypeId is not null
-            ? $"Click a cell to place {ComponentCatalog.Find(SelectedTypeId)?.Name} · Esc or right-click to cancel"
-            : selectedInstance is not null
-                ? "Drag to move · Delete to remove · Esc to deselect"
-                : "Drag to pan · wheel to zoom · click ports to connect · right-click a line to remove";
+    private string HintText => selectionMode && selectedInstances.Count > 0
+        ? $"{selectedInstances.Count} component(s) and {selectedConnectors.Count} connection(s) selected · Drag to re-select · Esc to clear"
+        : selectionMode
+            ? "Selection mode · Drag to select an area · Click a component to toggle · Esc to exit"
+            : pendingPort is not null
+                ? "Click a target port to connect · Esc or right-click to cancel"
+                : SelectedTypeId is not null
+                    ? $"Click a cell to place {ComponentCatalog.Find(SelectedTypeId)?.Name} · Esc or right-click to cancel"
+                    : selectedInstance is not null
+                        ? "Drag to move · Delete to remove · Esc to deselect"
+                        : "Drag to pan · wheel to zoom · click ports to connect · right-click a line to remove";
 
     protected override void OnInitialized() => GameState.Changed += OnGameStateChanged;
 
@@ -85,24 +107,45 @@
     {
         await PushComponents();
         await PushConnectors();
-        StateHasChanged();
+        SafeStateHasChanged();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
 
-        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/game-grid.js?v=3");
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/game-grid.js?v=13");
         selfRef = DotNetObjectReference.Create(this);
         await module.InvokeVoidAsync("init", canvas, selfRef);
         await PushSelection();
+        await PushSelectionMode(selectionMode);
         await PushInstance();
+        await PushSelectedInstances();
+        await PushSelectedConnectors();
         await PushComponents();
         await PushConnectors();
     }
 
     protected override void OnParametersSet()
     {
+        // Sync externally-driven selection mode and push it to the canvas.
+        if (SelectionMode != selectionMode)
+        {
+            selectionMode = SelectionMode;
+            if (module is not null) _ = PushSelectionMode(selectionMode);
+            if (selectionMode)
+            {
+                // Leaving placement mode while selecting areas.
+                _ = SelectedTypeIdChanged.InvokeAsync(null);
+                if (selectedInstance is not null)
+                {
+                    selectedInstance = null;
+                    _ = PushInstance();
+                    _ = SelectedPositionChanged.InvokeAsync(null);
+                }
+            }
+        }
+
         var selectionChanged = SelectedPosition != selectedInstance;
         if (selectionChanged) selectedInstance = SelectedPosition;
         if (module is null) return;
@@ -126,6 +169,8 @@
         }
 
         _ = PushSelection();
+        _ = PushSelectedInstances();
+        _ = PushSelectedConnectors();
     }
 
     /// <summary>
@@ -136,7 +181,7 @@
     public void OnZoomChanged(int level)
     {
         zoomLevel = level;
-        StateHasChanged();
+        SafeStateHasChanged();
     }
 
     /// <summary>
@@ -148,6 +193,7 @@
     [JSInvokable]
     public async Task<bool> OnCellClicked(int x, int y)
     {
+        if (selectionMode) return false;
         if (SelectedTypeId is null) return false;
 
         var response = await Mediator.Send(new PlaceComponentCommand(SelectedTypeId, x, y));
@@ -265,10 +311,172 @@
         selectedInstance = null;
         selectedConnector = null;
         notice = null;
+        selectedInstances.Clear();
+        selectedConnectors.Clear();
+        selectionMode = false;
         await PushPending();
         await PushInstance();
+        await PushSelectedConnector();
+        await PushSelectedInstances();
+        await PushSelectedConnectors();
+        await PushSelectionMode(false);
         await SelectedPositionChanged.InvokeAsync(null);
+        await SelectionModeChanged.InvokeAsync(false);
         await SelectedTypeIdChanged.InvokeAsync(null);
+    }
+
+    /// <summary>
+    /// Called from the canvas module to toggle selection mode on or off.
+    /// </summary>
+    /// <param name="on">Whether selection mode should be active.</param>
+    [JSInvokable]
+    public async Task OnSelectionModeToggled(bool on)
+    {
+        selectionMode = on;
+        await SelectionModeChanged.InvokeAsync(selectionMode);
+        await PushSelectionMode(selectionMode);
+        if (selectionMode)
+        {
+            // Leaving placement mode while selecting areas.
+            SelectedTypeId = null;
+            await SelectedTypeIdChanged.InvokeAsync(null);
+            if (selectedInstance is not null)
+            {
+                selectedInstance = null;
+                await PushInstance();
+                await SelectedPositionChanged.InvokeAsync(null);
+            }
+            if (selectedConnector is not null)
+            {
+                selectedConnector = null;
+                await PushSelectedConnector();
+            }
+        }
+        else
+        {
+            await OnClearSelection();
+        }
+
+        SafeStateHasChanged();
+    }
+
+    /// <summary>
+    /// Called from the canvas module after a rectangle drag finalizes an area selection.
+    /// All components inside the rectangle, and the connections between them, become selected.
+    /// </summary>
+    /// <param name="x1">First corner cell column.</param>
+    /// <param name="y1">First corner cell row.</param>
+    /// <param name="x2">Opposite corner cell column.</param>
+    /// <param name="y2">Opposite corner cell row.</param>
+    [JSInvokable]
+    public async Task OnAreaSelected(int x1, int y1, int x2, int y2)
+    {
+        var minX = Math.Min(x1, x2);
+        var maxX = Math.Max(x1, x2);
+        var minY = Math.Min(y1, y2);
+        var maxY = Math.Max(y1, y2);
+
+        selectedInstances.Clear();
+        foreach (var component in GameState.Grid.Components)
+        {
+            var (cx, cy) = component.Position;
+            if (cx >= minX && cx <= maxX && cy >= minY && cy <= maxY)
+            {
+                selectedInstances.Add((cx, cy));
+            }
+        }
+
+        var selectedSet = new HashSet<(int X, int Y)>(selectedInstances);
+        selectedConnectors.Clear();
+        foreach (var connector in GameState.Connectors)
+        {
+            if (selectedSet.Contains(connector.From) && selectedSet.Contains(connector.To))
+            {
+                selectedConnectors.Add(connector);
+            }
+        }
+
+        selectedInstance = null;
+        selectedConnector = null;
+        await PushInstance();
+        await PushSelectedConnector();
+        await PushSelectedInstances();
+        await PushSelectedConnectors();
+        await SelectedPositionChanged.InvokeAsync(null);
+        SafeStateHasChanged();
+    }
+
+    /// <summary>
+    /// Called from the canvas module to toggle a single component in the area selection.
+    /// </summary>
+    /// <param name="x">The component cell column.</param>
+    /// <param name="y">The component cell row.</param>
+    [JSInvokable]
+    public async Task OnToggleInstanceSelection(int x, int y)
+    {
+        var position = (X: x, Y: y);
+        if (!selectedInstances.Remove(position))
+        {
+            selectedInstances.Add(position);
+        }
+
+        var selectedSet = new HashSet<(int X, int Y)>(selectedInstances);
+        selectedConnectors.Clear();
+        foreach (var connector in GameState.Connectors)
+        {
+            if (selectedSet.Contains(connector.From) && selectedSet.Contains(connector.To))
+            {
+                selectedConnectors.Add(connector);
+            }
+        }
+
+        await PushSelectedInstances();
+        await PushSelectedConnectors();
+        SafeStateHasChanged();
+    }
+
+    /// <summary>
+    /// Clears the current area selection and exits selection mode.
+    /// </summary>
+    [JSInvokable]
+    public async Task OnClearSelection()
+    {
+        selectedInstances.Clear();
+        selectedConnectors.Clear();
+        selectionMode = false;
+        await PushSelectionMode(false);
+        await PushSelectedInstances();
+        await PushSelectedConnectors();
+        await SelectionModeChanged.InvokeAsync(false);
+        await SelectedPositionChanged.InvokeAsync(null);
+        SafeStateHasChanged();
+    }
+
+    /// <summary>
+    /// Deletes every component in the current area selection (and their connections)
+    /// from the grid, then refreshes the canvas and clears the selection.
+    /// </summary>
+    [JSInvokable]
+    public async Task DeleteAllSelected()
+    {
+        if (selectedInstances.Count == 0) return;
+
+        var positions = selectedInstances.ToArray();
+        selectedInstances.Clear();
+        selectedConnectors.Clear();
+
+        foreach (var (x, y) in positions)
+        {
+            GameState.Grid.RemoveAt(x, y);
+            GameState.RemoveConnectorsTouching(x, y);
+        }
+
+        await PushComponents();
+        await PushConnectors();
+        await PushSelectedInstances();
+        await PushSelectedConnectors();
+        await SelectedPositionChanged.InvokeAsync(null);
+        SafeStateHasChanged();
     }
 
     /// <summary>
@@ -282,7 +490,7 @@
     {
         selectedInstance = hasValue ? (x, y) : null;
         await SelectedPositionChanged.InvokeAsync(selectedInstance);
-        StateHasChanged();
+        SafeStateHasChanged();
     }
 
     /// <summary>
@@ -390,6 +598,29 @@
         return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelectedInstance", instance).AsTask();
     }
 
+    private Task PushSelectionMode(bool on)
+    {
+        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelectionMode", on).AsTask();
+    }
+
+    private Task PushSelectedInstances()
+    {
+        var instances = selectedInstances.Select(i => new { x = i.X, y = i.Y }).ToArray();
+        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelectedInstances", instances).AsTask();
+    }
+
+    private Task PushSelectedConnectors()
+    {
+        var connectors = selectedConnectors.Select(c => new
+        {
+            from = new { x = c.From.X, y = c.From.Y, side = (int)c.FromSide },
+            to = new { x = c.To.X, y = c.To.Y, side = (int)c.ToSide },
+            cells = c.Cells.Select(p => new { x = p.X, y = p.Y }).ToArray()
+        }).ToArray();
+
+        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelectedConnectors", connectors).AsTask();
+    }
+
     private Task PushConnectors()
     {
         var connectors = GameState.Connectors
@@ -470,6 +701,27 @@
     {
         return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelection", SelectedTypeId).AsTask();
     }
+
+    /// <summary>
+    /// Calls StateHasChanged but ignores the exception when no Blazor render context exists
+    /// (e.g. unit tests instantiating the component directly without a renderer).
+    /// </summary>
+    private void SafeStateHasChanged()
+    {
+        try
+        {
+            StateHasChanged();
+        }
+        catch (InvalidOperationException)
+        {
+            // No render context available; the component is not rendered.
+        }
+    }
+
+    /// <summary>
+    /// Toggles rectangle area selection mode on or off.
+    /// </summary>
+    private async Task ToggleSelectionMode() => await OnSelectionModeToggled(!selectionMode);
 
     private Task ZoomIn() => Invoke("stepZoom", -1);
 

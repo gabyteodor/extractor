@@ -1,19 +1,19 @@
 Elemental Synthesis - Implementation Progress Update
-===================================================
+==================================================
 
-DATE: Tue Dec 15 2026
+DATE: Fri Dec 18 2026
 
-STATUS: All 16 milestones complete. 173/173 tests passing across all 4 test projects.
+STATUS: All 16 milestones complete. 347/347 tests passing across all 4 test projects.
 
 BUILD STATUS:
 - Core (ElementalSynthesis.Core): 0 errors ✅
 - Infrastructure (ElementalSynthesis.Infrastructure): 0 errors ✅
 - Application (ElementalSynthesis.Application): 0 errors ✅
 - Web (ElementalSynthesis.Web): 0 errors ✅
-- Core.Tests: 145 passing ✅
+- Core.Tests: 245 passing ✅
 - Infrastructure.Tests: 6 passing ✅
-- Application.Tests: 16 passing ✅
-- Web.Tests: 6 passing ✅
+- Application.Tests: 62 passing ✅
+- Web.Tests: 34 passing ✅
 
 IMPLEMENTED COMPONENTS:
 - Core: 26 domain classes (Atom, Component, all production/fusion/filter components, GameTick, Enhancer, MoneyCalculator, Inventory, TechTree, SaveLoadManager, ExplorationSystem, PatternMatch)
@@ -27,6 +27,15 @@ EXPLORATION SYSTEM:
 - DiscoveryType enum (DataSample, Artifact, ResourceDeposit, AncientTech, RareComponent)
 - GetDiscovery(), GetRandomDiscovery(), GetLocationWeight() methods
 
+SELECTION MODE (NEW):
+- Rectangle area selection via drag on empty canvas in selection mode
+- Selects all components inside the rectangle plus connections between them
+- Individual component toggle via click in selection mode
+- Visual indicators: blue ring/fill on components, blue highlighted connections, translucent drag rectangle
+- Delete removes all selected components and their connections; Escape clears/exits
+- All indicators scale with zoom level
+- Toggle via □ button in grid controls or `S` key
+
 MILESTONE STATUS:
 - M1-M16: Complete ✅
 
@@ -34,6 +43,6 @@ REMAINING WORK:
 - None - all 16 milestones complete
 
 CURRENT TEST SUMMARY:
-- 173 tests passing across all 4 test projects
+- 347 tests passing across all 4 test projects
 - 0 build errors
 - All 4 source projects build successfully

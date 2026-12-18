@@ -15,10 +15,10 @@ All 4 source projects build with 0 errors:
 - Web (ElementalSynthesis.Web) - Blazor Server UI ✅
 
 All 4 test projects build with 0 errors:
-- Core.Tests - 145 unit tests ✅
+- Core.Tests - 245 unit tests ✅
 - Infrastructure.Tests - 6 unit tests ✅
-- Application.Tests - 16 unit tests ✅
-- Web.Tests - 6 unit tests ✅
+- Application.Tests - 62 unit tests ✅
+- Web.Tests - 34 unit tests ✅
 
 Build warnings: Pre-existing nullable reference warnings only (~40)
 
@@ -26,11 +26,11 @@ Build warnings: Pre-existing nullable reference warnings only (~40)
 TEST RESULTS
 ================================================================================
 All tests passing:
-- Core.Tests:    145/145 passed ✅
+- Core.Tests:    245/245 passed ✅
 - Infrastructure.Tests: 6/6 passed ✅
-- Application.Tests: 16/16 passed ✅
-- Web.Tests:     6/6 passed ✅
-Total: 173 tests, 0 failures
+- Application.Tests: 62/62 passed ✅
+- Web.Tests:     34/34 passed ✅
+Total: 347 tests, 0 failures
 
 ================================================================================
 CORE DOMAIN IMPLEMENTATION (26 C# files)
@@ -84,6 +84,16 @@ WEB LAYER (Blazor Server per spec Sections 11/12)
 - Pages/Index.razor - Game page (placement, resources, grid, MediatR)
 - Pages/Tech.razor - Tech tree page (purchase via MediatR)
 - wwwroot/app.css - Application styles
+
+================================================================================
+SELECTION MODE (Rectangle Area Selection)
+================================================================================
+- Web/Components/GameGrid.razor - SelectionMode parameter, area/toggle selection,
+  DeleteAllSelected, JSInvokable handlers, SafeStateHasChanged
+- Web/wwwroot/js/game-grid.js - selectionMode state, rectangle drag, toggle click,
+  drawSelectionRect, drawSelectedInstances, drawSelectedConnectors, S-key toggle,
+  Delete key removal
+- Web/wwwroot/app.css - Selected toggle button styling
 
 ================================================================================
 INFRASTRUCTURE LAYER (MediatR pipeline behaviors)

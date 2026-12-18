@@ -85,3 +85,37 @@
 - **Dependency Inversion Principle (DIP):** Depend on abstractions, not concretions. Use interface injection and constructor injection rather than static references or direct class instantiation. The `Web → Application → Infrastructure → Core` dependency flow in the spec already follows DIP.
 
 ---
+
+### 21. Selection Mode (Rectangle Area Selection)
+
+**Purpose:** Allow the player to select multiple components and their connections within a rectangular area of the grid, with a visual indicator showing what is selected.
+
+#### 21.1 Activation
+- Click the **□ Selection mode** button in the grid controls, or press **`S`** to toggle selection mode on/off.
+- A selected toggle button (blue) indicates selection mode is active.
+
+#### 21.2 Selecting an Area
+- **Drag on empty canvas** to draw a translucent blue rectangle; release to select every component whose cell lies inside the rectangle.
+- **Click a component** to toggle it individually in/out of the selection.
+- Rectangle corners are snapped to whole grid cells and work in any order (top-left→bottom-right or bottom-right→top-left).
+
+#### 21.3 What Gets Selected
+- All **components** inside the rectangle become selected.
+- All **connections** whose **both endpoints** are selected components become selected.
+- Connections with only one endpoint selected are not selected.
+
+#### 21.4 Visual Indicators
+- A translucent blue rectangle outline follows the pointer while dragging.
+- Each selected component shows a blue ring and translucent blue fill.
+- Each selected connection draws in blue.
+- The grid hint shows the count: `N component(s) and M connection(s) selected`.
+- All selection indicators scale with the zoom level.
+
+#### 21.5 Actions on Selection
+- **Delete / Backspace** removes every selected component and all connections touching them, then clears the selection.
+- **Escape** clears the selection and exits selection mode.
+- Entering selection mode cancels any active component placement and deselects any single component or connector.
+- Selecting a toolbox component while in selection mode exits selection mode.
+
+#### 21.6 Scaling
+- Selection rectangles, rings, and strokes scale with the canvas zoom level so they remain proportional to grid cells at all 5 zoom levels.
