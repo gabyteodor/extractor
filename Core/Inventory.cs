@@ -119,24 +119,30 @@ public class Inventory
     }
 
     /// <summary>
-    /// Adds a component to the inventory.
+    /// Adds a component to the first empty inventory slot.
     /// </summary>
-    /// <param "component">The component to add.</param>
+    /// <param name="component">The component to add.</param>
     /// <returns>true if the component was added successfully; false if inventory is full.</returns>
-    public bool AddComponent(Component component)
-    {
-        if (IsFull)
-        {
-            return false;
-        }
+    public bool AddComponent(Component component) => AddComponent(component, out _);
 
-        // Find the first empty slot
-        for (int i = 0; i < _maxSlots; i++)
+    /// <summary>
+    /// Adds a component to the first empty inventory slot and returns its index.
+    /// </summary>
+    /// <param name="component">The component to add.</param>
+    /// <param name="slotIndex">The occupied slot index, or -1 when inventory is full.</param>
+    /// <returns>true if the component was added successfully; false if inventory is full.</returns>
+    public bool AddComponent(Component component, out int slotIndex)
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        slotIndex = -1;
+
+        for (int i = 0; i < Slots.Length; i++)
         {
             if (Slots[i].State == InventorySlotState.Empty)
             {
                 Slots[i] = new InventorySlot(component);
                 CurrentSlots++;
+                slotIndex = i;
                 return true;
             }
         }
@@ -151,17 +157,37 @@ public class Inventory
     /// <returns>true if the component was removed successfully; false if not found.</returns>
     public bool RemoveComponent(string componentTypeId)
     {
-        for (int i = 0; i < _maxSlots; i++)
+        for (int i = 0; i < Slots.Length; i++)
         {
             if (Slots[i].State == InventorySlotState.Occupied && Slots[i].Component?.TypeId == componentTypeId)
             {
-                Slots[i] = new InventorySlot();
-                CurrentSlots--;
-                return true;
+                return TryRemoveAt(i, out _);
             }
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Removes and returns the component at a specific inventory slot.
+    /// </summary>
+    /// <param name="slotIndex">The slot index (0-based).</param>
+    /// <param name="component">The removed component, or null when the slot is empty or invalid.</param>
+    /// <returns>true when an occupied slot was emptied.</returns>
+    public bool TryRemoveAt(int slotIndex, out Component? component)
+    {
+        component = null;
+        if (slotIndex < 0 || slotIndex >= Slots.Length ||
+            Slots[slotIndex].State != InventorySlotState.Occupied ||
+            Slots[slotIndex].Component is null)
+        {
+            return false;
+        }
+
+        component = Slots[slotIndex].Component;
+        Slots[slotIndex] = new InventorySlot();
+        CurrentSlots--;
+        return true;
     }
 
     /// <summary>
@@ -200,14 +226,11 @@ public class Inventory
         // Resize the slots array
         var newSlots = new InventorySlot[_maxSlots];
 
-        // Copy existing slots
-        for (int i = 0; i < CurrentSlots && i < Slots.Length; i++)
-        {
-            newSlots[i] = Slots[i];
-        }
+        // Copy every existing slot so occupied slots after an empty one are preserved.
+        Array.Copy(Slots, newSlots, Slots.Length);
 
-        // Initialize new empty slots
-        for (int i = CurrentSlots; i < _maxSlots; i++)
+        // Initialize only the newly added slots.
+        for (int i = Slots.Length; i < _maxSlots; i++)
         {
             newSlots[i] = new InventorySlot();
         }

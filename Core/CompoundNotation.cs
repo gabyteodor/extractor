@@ -201,12 +201,12 @@ public class Compound
 
     /// <summary>
     /// Produces a sortable, offset-normalized signature for each bond:
-    /// "fromX,fromY|toX,toY".
+    /// "fromX,fromY|toX,toY|strength".
     /// </summary>
     private static IList<string> BondSignatures(IList<CompoundBond> bonds, int minX, int minY)
     {
         return bonds
-            .Select(b => $"{b.From.X - minX},{b.From.Y - minY}|{b.To.X - minX},{b.To.Y - minY}")
+            .Select(b => $"{b.From.X - minX},{b.From.Y - minY}|{b.To.X - minX},{b.To.Y - minY}|{b.Strength}")
             .OrderBy(s => s)
             .ToList();
     }

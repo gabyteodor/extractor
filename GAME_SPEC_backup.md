@@ -464,12 +464,13 @@ Inventory slots can hold **containers**. A container holds atoms of the **same t
 ### 9.1 Atom Money Value
 Each atom has a sell value calculated as:
 
-**`Money(X(A,B,C,D)) = X × (A + B + C + D) × (number of 4s in A,B,C,D)`**
+**`Money(X(A,B,C,D)) = X × (A + B + C + D) × max(1, number of 4s in A,B,C,D)`**
 
 Where:
 - `X` = element number (1–99)
 - `A, B, C, D` = electron counts in Top, Right, Bottom, Left areas
 - `number of 4s` = count of electron areas that contain exactly 4 electrons (capped at 4 per area)
+- The multiplier has a minimum of 1, so atoms with electrons but no saturated areas still have value.
 
 ### 9.2 Compound Money Value
 For a compound with two atoms bound together:

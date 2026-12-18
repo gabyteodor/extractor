@@ -28,16 +28,17 @@ public class SellItemHandlerTests
     }
 
     [Test]
-    public async Task SellAtomHandler_NoFours_ReturnsZero()
+    public async Task SellAtomHandler_NoFours_UsesMinimumMultiplier()
     {
         var gameState = new GameStateService { Money = 100 };
         var handler = new SellAtomHandler(gameState);
 
-        // Atom: nucleus 10, electrons 1+2+3+0=6, fours=0 → Money = 0
+        // Atom: nucleus 10, electrons 1+2+3+0=6, minimum multiplier=1 → Money = 60.
         var response = await handler.Handle(new SellAtomCommand(10, 1, 2, 3, 0), CancellationToken.None);
 
         Assert.That(response.Success, Is.True);
-        Assert.That(response.MoneyEarned, Is.EqualTo(0));
+        Assert.That(response.MoneyEarned, Is.EqualTo(60));
+        Assert.That(response.RemainingMoney, Is.EqualTo(160));
     }
 
     [Test]

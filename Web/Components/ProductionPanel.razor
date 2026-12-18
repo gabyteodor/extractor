@@ -34,7 +34,20 @@
             <div><span>Nucleus supply</span><strong>@stabilizer.ProductionRate.ToString("0") nuclei/s per output</strong></div>
             <div><span>Buffered</span><strong>@stabilizer.BufferedNuclei nuclei · no electrons</strong></div>
             <div><span>State</span><strong>@stabilizer.State</strong></div>
+            <div><span>Enhancer level</span><strong>@GameState.NucleusEnhancerLevel</strong></div>
         </div>
+        <div>
+            <label for="cs-nucleus">Nucleus number</label>
+            <select id="cs-nucleus" class="production-selector" value="@stabilizer.ElementType" @onchange="ConfigureStabilizer">
+                @for (var n = 1; n <= GameState.NucleusEnhancerLevel; n++)
+                {
+                    <option value="@n">@n</option>
+                }
+            </select>
+        </div>
+        <button class="production-action" @onclick="UpgradeNucleusEnhancer">
+            @NucleusEnhancerUpgradeLabel
+        </button>
     }
     else if (SelectedComponent is AtomProducer producer)
     {
@@ -86,6 +99,14 @@
                 }
             </div>
         }
+        @if (container.IsFull)
+        {
+            <button class="production-action container-store-action"
+                    title="@StoreContainerTitle"
+                    @onclick="StoreContainer">
+                Move to inventory
+            </button>
+        }
     }
 
     @if (error is not null)
@@ -118,6 +139,14 @@
         : null;
 
     private string SelectedKey => SelectedComponent is { } component ? Key(component) : string.Empty;
+
+    private string NucleusEnhancerUpgradeLabel =>
+        $"Upgrade Nucleus Enhancer to level {GameState.NucleusEnhancerLevel + 1} — {50 * GameState.NucleusEnhancerLevel:F0} money";
+
+    private string StoreContainerTitle =>
+        GameState.TechTree.GetNode(TechTree.EfficientHandlingId)?.IsPurchased == true
+            ? "Move this full container to inventory and leave a connected empty replacement"
+            : "Move this full container and all of its contents to inventory";
 
     protected override void OnInitialized()
     {
@@ -167,6 +196,35 @@
         if (SelectedPosition is not { } position) return;
         var response = await Mediator.Send(new UpgradeElectronEmitterCommand(position.X, position.Y));
         error = response.Error;
+    }
+
+    private async Task ConfigureStabilizer(ChangeEventArgs args)
+    {
+        if (SelectedPosition is not { } position || !int.TryParse(args.Value?.ToString(), out var nucleusNumber)) return;
+        var response = await Mediator.Send(new ConfigureCoreStabilizerCommand(position.X, position.Y, nucleusNumber));
+        error = response.Error;
+    }
+
+    private async Task UpgradeNucleusEnhancer()
+    {
+        var response = await Mediator.Send(new UpgradeNucleusEnhancerCommand());
+        error = response.Error;
+        if (response.Success)
+        {
+            error = null;
+        }
+    }
+
+    private async Task StoreContainer()
+    {
+        if (SelectedPosition is not { } position) return;
+        var response = await Mediator.Send(new StoreContainerCommand(position.X, position.Y));
+        error = response.Error;
+        if (!response.Success) return;
+        if (GameState.TechTree.GetNode(TechTree.EfficientHandlingId)?.IsPurchased == true) return;
+
+        SelectedPosition = null;
+        await SelectedPositionChanged.InvokeAsync(null);
     }
 
     private void OnGameStateChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);

@@ -17,14 +17,14 @@
     <div class="tech-nodes">
         @foreach (var node in GameState.TechTree.GetPurchasedNodes())
         {
-            <div class="tech-node purchased" title="@node.Description">@node.Name</div>
+            <div class="tech-node purchased" title="@node.Description">@node.Name@LevelBadge(node)</div>
         }
         @foreach (var node in GameState.TechTree.GetUnlockedNodes().Where(n => !n.IsPurchased))
         {
-            <div class="tech-node unlocked" @onclick="async () => await PurchaseNode(node.Id)"
-                 title="@node.Description">
-                @node.Name - @node.CostMoney.ToString("F0") money
-            </div>
+            <button type="button" class="tech-node unlocked" @onclick="async () => await PurchaseNode(node.Id)"
+                    title="@node.Description">
+                @node.Name@LevelBadge(node) - @Cost(node)
+            </button>
         }
     </div>
 
@@ -39,6 +39,25 @@
 @code {
     private string purchaseResult = "";
     private bool purchaseSuccess = false;
+
+    private static string Cost(TechNode node)
+    {
+        if (node.CostMoney == 0 && node.CostAtoms == 0) return "Free";
+
+        var nextLevel = node.IsRepeatable && node.IsPurchased ? node.CurrentLevel + 1 : 1;
+        var money = node.CostMoney * nextLevel;
+        var atoms = node.CostAtoms * nextLevel;
+
+        var moneyText = $"{money:F0} money";
+        return node.CostAtoms > 0 ? $"{moneyText} + {atoms:F0} atoms" : moneyText;
+    }
+
+    private static string LevelBadge(TechNode node)
+    {
+        return node.IsRepeatable && node.IsPurchased
+            ? $" [Level {node.CurrentLevel}]"
+            : string.Empty;
+    }
 
     private async Task PurchaseNode(string nodeId)
     {

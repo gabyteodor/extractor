@@ -12,7 +12,7 @@ namespace ElementalSynthesis.Application.Services;
 /// <summary>
 /// Holds the mutable game state and coordinates production updates.
 /// </summary>
-public class GameStateService
+public partial class GameStateService
 {
     private const double WorkingIndicatorSeconds = 0.6;
     private readonly object _syncRoot = new();
@@ -51,13 +51,18 @@ public class GameStateService
     }
 
     /// <summary>
-    /// Gets the total atom count stored in all containers.
+    /// Gets the total atom count stored in containers on the grid and in inventory.
     /// </summary>
     public int StoredAtomCount
     {
         get
         {
-            lock (_syncRoot) return Grid.Components.OfType<MatterContainer>().Sum(container => container.StoredAtomCount);
+            lock (_syncRoot)
+            {
+                return Grid.Components.OfType<MatterContainer>()
+                    .Concat(Inventory.Slots.Select(slot => slot.Component).OfType<MatterContainer>())
+                    .Sum(container => container.StoredAtomCount);
+            }
         }
     }
 

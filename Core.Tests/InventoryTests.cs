@@ -81,6 +81,40 @@ public class InventoryTests
     }
 
     [Test]
+    public void Inventory_TryRemoveAt_RemovesOnlyRequestedSlot()
+    {
+        var inventory = new Inventory();
+        var first = new MatterContainer((0, 0), capacity: 1);
+        var second = new MatterContainer((1, 0), capacity: 1);
+        inventory.AddComponent(first);
+        inventory.AddComponent(second);
+
+        var removed = inventory.TryRemoveAt(0, out var component);
+
+        Assert.That(removed, Is.True);
+        Assert.That(component, Is.SameAs(first));
+        Assert.That(inventory.GetComponent(0), Is.Null);
+        Assert.That(inventory.GetComponent(1), Is.SameAs(second));
+        Assert.That(inventory.CurrentSlots, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Inventory_AddComponentAfterRemoval_UsesFirstEmptySlot()
+    {
+        var inventory = new Inventory(2);
+        inventory.AddComponent(new ElectronEmitter((0, 0)));
+        inventory.AddComponent(new CoreStabilizer((1, 0)));
+        inventory.TryRemoveAt(0, out _);
+        var container = new MatterContainer((2, 0), capacity: 1);
+
+        var added = inventory.AddComponent(container, out var slotIndex);
+
+        Assert.That(added, Is.True);
+        Assert.That(slotIndex, Is.EqualTo(0));
+        Assert.That(inventory.GetComponent(0), Is.SameAs(container));
+    }
+
+    [Test]
     public void Inventory_UpgradeSlots_IncreasesMaxSlots()
     {
         var inventory = new Inventory();
@@ -90,6 +124,23 @@ public class InventoryTests
         Assert.That(result, Is.True);
         // _maxSlots is private, but we can verify via CanUpgradeSlots
         Assert.That(inventory.CanUpgradeSlots(out _), Is.True);
+    }
+
+    [Test]
+    public void Inventory_UpgradeSlots_PreservesOccupiedSlotsAfterEmptySlots()
+    {
+        var inventory = new Inventory();
+        inventory.AddComponent(new ElectronEmitter((0, 0)));
+        var container = new MatterContainer((1, 0), capacity: 1);
+        inventory.AddComponent(container);
+        inventory.TryRemoveAt(0, out _);
+
+        var upgraded = inventory.UpgradeSlots(1);
+
+        Assert.That(upgraded, Is.True);
+        Assert.That(inventory.GetComponent(1), Is.SameAs(container));
+        Assert.That(inventory.CurrentSlots, Is.EqualTo(1));
+        Assert.That(inventory.Slots, Has.Length.EqualTo(11));
     }
 
     [Test]

@@ -30,6 +30,22 @@ public class ResearchTechHandlerTests
     }
 
     [Test]
+    public async Task ResearchTechHandler_EfficientHandling_PurchasesWithZeroResources()
+    {
+        var gameState = new GameStateService();
+        var handler = new ResearchTechHandler(gameState);
+
+        var response = await handler.Handle(
+            new ResearchTechCommand(ElementalSynthesis.Core.TechTree.EfficientHandlingId),
+            CancellationToken.None);
+
+        Assert.That(response.Success, Is.True);
+        Assert.That(response.RemainingMoney, Is.EqualTo(0));
+        Assert.That(response.RemainingAtoms, Is.EqualTo(0));
+        Assert.That(gameState.TechTree.GetNode(ElementalSynthesis.Core.TechTree.EfficientHandlingId)!.IsPurchased, Is.True);
+    }
+
+    [Test]
     public async Task ResearchTechHandler_InsufficientMoney_ReturnsFailure()
     {
         var gameState = new GameStateService

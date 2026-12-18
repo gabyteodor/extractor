@@ -75,7 +75,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - **Deliverable**: Inventory system, component storage/retrieval
 
 **4.2 Money & Economy (Spec: Section 9)**
-- Atom money: X × (A+B+C+D) × (number of 4s)
+- Atom money: X × (A+B+C+D) × max(1, number of 4s)
 - Compound money: [Money(X1)+Money(X2)] × bond_multiplier
 - Bond multipliers: 1(weak)-4(powerful)
 - **Deliverable**: Money calculation, selling mechanic

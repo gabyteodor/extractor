@@ -55,6 +55,16 @@ public class TechNode
     public bool IsPurchased { get; set; }
 
     /// <summary>
+    /// Whether the node can be purchased repeatedly to increase its level.
+    /// </summary>
+    public bool IsRepeatable { get; set; }
+
+    /// <summary>
+    /// Current upgrade level for repeatable nodes (0 means base/unpurchased).
+    /// </summary>
+    public int CurrentLevel { get; set; }
+
+    /// <summary>
     /// Creates a new TechNode.
     /// </summary>
     /// <param "id">The unique identifier.</param>
@@ -73,6 +83,8 @@ public class TechNode
         Prerequisites = prerequisites ?? new List<string>();
         IsUnlocked = false;
         IsPurchased = false;
+        IsRepeatable = false;
+        CurrentLevel = 0;
     }
 }
 
@@ -83,6 +95,11 @@ public class TechNode
 /// </summary>
 public class TechTree
 {
+    /// <summary>
+    /// Identifier for the container replacement upgrade.
+    /// </summary>
+    public const string EfficientHandlingId = "efficient_handling";
+
     /// <summary>
     /// All tech nodes in the tree.
     /// </summary>
@@ -173,6 +190,32 @@ public class TechTree
             costMoney: 250,
             prerequisites: new List<string> { "ap_unlock" });
 
+        // Inventory handling is currently free and available without prerequisites.
+        _nodes[EfficientHandlingId] = new TechNode(
+            EfficientHandlingId,
+            "Efficient Handling",
+            "Moving a filled container into inventory replaces it with an empty container, preserving capacity, rotation, and connections.",
+            costAtoms: 0,
+            costMoney: 0,
+            prerequisites: null)
+        {
+            IsUnlocked = true
+        };
+
+        // Nucleus Enhancer: repeatable upgrade that raises the maximum nucleus number
+        // a Core Stabilizer can produce. Costs 50 money per new level.
+        _nodes["nucleus_enhancer"] = new TechNode(
+            "nucleus_enhancer",
+            "Nucleus Enhancer",
+            "Increases the maximum nucleus number a Core Stabilizer can produce. Starts at level 1 (nucleus #1). Each upgrade costs 50 × level money.",
+            costAtoms: 0,
+            costMoney: 50,
+            prerequisites: null)
+        {
+            IsUnlocked = true,
+            IsRepeatable = true
+        };
+
         // Tier 4: Inventory upgrades
         _nodes["inventory11"] = new TechNode(
             "inventory11",
@@ -224,7 +267,8 @@ public class TechTree
     }
 
     /// <summary>
-    /// Attempts to purchase a tech node.
+    /// Attempts to purchase a tech node. Repeatable nodes can be purchased multiple times
+    /// to increase their level, with the cost scaling by the new level.
     /// </summary>
     /// <param "id">The node ID to purchase.</param>
     /// <returns>true if the purchase was successful; false if requirements not met.</returns>
@@ -233,7 +277,47 @@ public class TechTree
         var node = GetNode(id);
         if (node == null) return false;
 
-        // Check if already purchased
+        // Repeatable nodes can be purchased again to increase their level.
+        if (node.IsRepeatable && node.IsPurchased)
+        {
+            var newLevel = node.CurrentLevel + 1;
+            var costMoney = node.CostMoney * newLevel;
+            var costAtoms = node.CostAtoms * newLevel;
+
+            // Check prerequisites
+            foreach (var prereqId in node.Prerequisites)
+            {
+                var prereqNode = GetNode(prereqId);
+                if (prereqNode == null || !prereqNode.IsPurchased)
+                {
+                    return false; // Prerequisite not met
+                }
+            }
+
+            // Check atom cost
+            if (Atoms < costAtoms)
+            {
+                return false; // Not enough atoms
+            }
+
+            // Check money cost
+            if (Money < costMoney)
+            {
+                return false; // Not enough money
+            }
+
+            // Upgrade the level
+            Atoms -= costAtoms;
+            Money -= costMoney;
+            node.CurrentLevel = newLevel;
+
+            // Unlock all dependent nodes
+            UnlockDependents(node.Id);
+
+            return true;
+        }
+
+        // Check if already purchased (non-repeatable)
         if (node.IsPurchased) return false;
 
         // Check prerequisites
@@ -263,6 +347,7 @@ public class TechTree
         Money -= node.CostMoney;
         node.IsPurchased = true;
         node.IsUnlocked = true;
+        node.CurrentLevel = 1;
 
         // Unlock all dependent nodes (nodes that have this node as a prerequisite)
         UnlockDependents(node.Id);

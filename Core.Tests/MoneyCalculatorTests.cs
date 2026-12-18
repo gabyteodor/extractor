@@ -12,13 +12,21 @@ namespace ElementalSynthesis.Core.Tests;
 public class MoneyCalculatorTests
 {
     [Test]
-    public void CalculateMoney_Atom_WithNoFours_ReturnsZero()
+    public void CalculateMoney_Atom_WithNoFours_UsesMinimumMultiplier()
     {
-        // X × sum × fours; fours = 0 so money = 0
+        // X × sum × max(1, fours) = 10 × 6 × 1 = 60.
         var atom = new Atom(1, 2, 3, 0, 10);
         var money = AtomMoneyCalculator.CalculateMoney(atom);
 
-        Assert.That(money, Is.EqualTo(0));
+        Assert.That(money, Is.EqualTo(60));
+    }
+
+    [Test]
+    public void CalculateMoney_Atom_WithOneElectron_ReturnsNucleusValue()
+    {
+        var atom = new Atom(1, 0, 0, 0, 1);
+
+        Assert.That(AtomMoneyCalculator.CalculateMoney(atom), Is.EqualTo(1));
     }
 
     [Test]
@@ -65,6 +73,38 @@ public class MoneyCalculatorTests
         // Powerful bond (4): (20 + 40) × 4 = 240
         var powerful = AtomMoneyCalculator.CalculateCompoundMoney(atomA, atomB, (int)BondMultiplier.Powerful);
         Assert.That(powerful, Is.EqualTo(240));
+    }
+
+    [Test]
+    public void CalculateMoney_SingleAtomCompound_UsesAtomValue()
+    {
+        var matter = new Compound(new Atom(4, 0, 0, 0, 5));
+
+        Assert.That(AtomMoneyCalculator.CalculateMoney(matter), Is.EqualTo(20));
+    }
+
+    [Test]
+    public void CalculateMoney_Compound_AppliesEveryBondStrength()
+    {
+        var matter = new Compound("*");
+        matter.Atoms.Add(new PositionedAtom(new Atom(4, 0, 0, 0, 5), 0, 0));
+        matter.Atoms.Add(new PositionedAtom(new Atom(4, 0, 0, 0, 10), 1, 0));
+        matter.Atoms.Add(new PositionedAtom(new Atom(4, 0, 0, 0, 2), 2, 0));
+        matter.Bonds.Add(new CompoundBond((0, 0), (1, 0), 2));
+        matter.Bonds.Add(new CompoundBond((1, 0), (2, 0), 3));
+
+        // (20 + 40 + 8) × 2 × 3 = 408.
+        Assert.That(AtomMoneyCalculator.CalculateMoney(matter), Is.EqualTo(408));
+    }
+
+    [Test]
+    public void CalculateMoney_Container_SumsAllStoredMatter()
+    {
+        var container = new MatterContainer((0, 0), capacity: 2);
+        container.TryAdd(new Compound(new Atom(4, 0, 0, 0, 5)));
+        container.TryAdd(new Compound(new Atom(4, 0, 0, 0, 10)));
+
+        Assert.That(AtomMoneyCalculator.CalculateMoney(container), Is.EqualTo(60));
     }
 
     [Test]

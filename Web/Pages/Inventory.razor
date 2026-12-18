@@ -1,0 +1,159 @@
+@page "/inventory"
+@inject IMediator Mediator
+@inject GameStateService GameState
+@implements IDisposable
+
+<PageTitle>Inventory - Elemental Synthesis</PageTitle>
+
+<div class="inventory-page">
+    <div class="page-header">
+        <h1><span class="page-icon">📦</span>Inventory</h1>
+        <p>Store full containers, sell their contents, or restore them to your factory.</p>
+    </div>
+
+    <div class="inventory-resources">
+        <span>Money: <strong>@GameState.Money.ToString("F0")</strong></span>
+        <span>Slots: <strong>@GameState.Inventory.CurrentSlots / @GameState.Inventory.Slots.Length</strong></span>
+        <NavLink href="game" class="inventory-game-link">Open game</NavLink>
+    </div>
+
+    @if (operationResult is not null)
+    {
+        <div class="result @(operationSucceeded ? "success" : "error")"
+             role="@(operationSucceeded ? "status" : "alert")">
+            @operationResult
+        </div>
+    }
+
+    <div class="inventory-grid">
+        @for (var slotIndex = 0; slotIndex < GameState.Inventory.Slots.Length; slotIndex++)
+        {
+            var index = slotIndex;
+            var component = GameState.Inventory.GetComponent(index);
+            <article class="inventory-slot @(component is null ? "empty" : "occupied")">
+                <div class="inventory-slot-heading">
+                    <span>Slot @(index + 1)</span>
+                    @if (component is MatterContainer { IsFull: true })
+                    {
+                        <span class="inventory-full-badge">Full</span>
+                    }
+                </div>
+
+                @if (component is MatterContainer container)
+                {
+                    <div class="inventory-container-title">
+                        <span class="inventory-container-icon">📦</span>
+                        <div>
+                            <h2>Container</h2>
+                            <p>@container.Count / @container.Capacity items · @container.StoredAtomCount atoms</p>
+                        </div>
+                    </div>
+
+                    <div class="inventory-container-items">
+                        @foreach (var (matter, count) in container.GroupedItems)
+                        {
+                            <div class="inventory-matter" @key="matter">
+                                <CompoundView Compound="matter" AtomSize="56" BondLength="8" />
+                                <span class="inventory-matter-name">@Notation(matter)</span>
+                                <span class="inventory-matter-count">× @count</span>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="inventory-value">
+                        Contents value
+                        <strong>@AtomMoneyCalculator.CalculateMoney(container).ToString("F0") money</strong>
+                    </div>
+                    <div class="inventory-actions">
+                        <button class="inventory-restore" disabled="@busy"
+                                title="Restore to the first empty grid cell"
+                                @onclick="async () => await RestoreContainer(index)">
+                            Restore to grid
+                        </button>
+                        <button class="inventory-sell" disabled="@busy"
+                                title="Permanently sell the container and all of its contents"
+                                @onclick="async () => await SellContainer(index)">
+                            Sell for @AtomMoneyCalculator.CalculateMoney(container).ToString("F0")
+                        </button>
+                    </div>
+                }
+                else if (component is not null)
+                {
+                    var entry = ComponentCatalog.Find(component.TypeId);
+                    <div class="inventory-container-title">
+                        <span class="inventory-container-icon">@(entry?.Icon ?? "?")</span>
+                        <div>
+                            <h2>@(entry?.Name ?? component.TypeId)</h2>
+                            <p>Stored component</p>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="inventory-empty-slot">
+                        <span>+</span>
+                        <p>Empty slot</p>
+                    </div>
+                }
+            </article>
+        }
+    </div>
+</div>
+
+@code {
+    private string? operationResult;
+    private bool operationSucceeded;
+    private bool busy;
+
+    protected override void OnInitialized() => GameState.Changed += OnGameStateChanged;
+
+    private async Task RestoreContainer(int slotIndex)
+    {
+        await RunOperation(async () =>
+        {
+            var response = await Mediator.Send(new RestoreContainerCommand(slotIndex));
+            operationSucceeded = response.Success;
+            operationResult = response.Success
+                ? $"Container restored to grid cell ({response.X}, {response.Y}) with all contents intact."
+                : response.Error;
+        });
+    }
+
+    private async Task SellContainer(int slotIndex)
+    {
+        await RunOperation(async () =>
+        {
+            var response = await Mediator.Send(new SellContainerCommand(slotIndex));
+            operationSucceeded = response.Success;
+            operationResult = response.Success
+                ? $"Sold container contents for {response.MoneyEarned:F0} money. Balance: {response.RemainingMoney:F0}."
+                : response.Error;
+        });
+    }
+
+    private async Task RunOperation(Func<Task> operation)
+    {
+        if (busy) return;
+        busy = true;
+        operationResult = null;
+        try
+        {
+            await operation();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string Notation(Compound compound)
+    {
+        if (compound.Atoms.Count != 1) return $"{compound.Atoms.Count}-atom compound";
+        var atom = compound.Atoms[0].Atom;
+        return $"{atom.NucleusNumber}[{atom.Top},{atom.Right},{atom.Bottom},{atom.Left}]";
+    }
+
+    private void OnGameStateChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => GameState.Changed -= OnGameStateChanged;
+}

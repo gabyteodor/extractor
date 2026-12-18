@@ -1,0 +1,233 @@
+.inventory-page {
+    max-width: 1280px;
+    margin: 0 auto;
+}
+
+.inventory-resources {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid #1e293b;
+    border-radius: 12px;
+    background: #111827;
+    color: #cbd5e1;
+    box-shadow: 0 4px 20px -6px rgba(0, 0, 0, 0.4);
+}
+
+.inventory-resources strong {
+    color: #f8fafc;
+}
+
+.inventory-game-link {
+    margin-left: auto;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    color: #93c5fd;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.inventory-game-link:hover {
+    border-color: #60a5fa;
+    background: rgba(59, 130, 246, 0.1);
+}
+
+.inventory-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 1rem;
+    align-items: start;
+}
+
+.inventory-slot {
+    min-width: 0;
+    min-height: 180px;
+    padding: 1rem;
+    overflow: hidden;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #172131 0%, #0f172a 100%);
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.5);
+}
+
+.inventory-slot.occupied {
+    border-color: #475569;
+}
+
+.inventory-slot.empty {
+    border-style: dashed;
+    background: rgba(15, 23, 42, 0.55);
+    box-shadow: none;
+}
+
+.inventory-slot-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.875rem;
+    color: #64748b;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.inventory-full-badge {
+    padding: 0.15rem 0.45rem;
+    border: 1px solid #22c55e;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, 0.1);
+    color: #4ade80;
+}
+
+.inventory-container-title {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.inventory-container-icon {
+    font-size: 2rem;
+    line-height: 1;
+}
+
+.inventory-container-title h2 {
+    margin: 0 0 0.2rem;
+    color: #f8fafc;
+    font-size: 1rem;
+}
+
+.inventory-container-title p {
+    margin: 0;
+    color: #94a3b8;
+    font-size: 0.75rem;
+}
+
+.inventory-container-items {
+    max-height: 280px;
+    margin-top: 0.875rem;
+    overflow-y: auto;
+    border-top: 1px solid #1e293b;
+    scrollbar-width: thin;
+}
+
+.inventory-matter {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 62px;
+    border-bottom: 1px solid #1e293b;
+}
+
+.inventory-matter-name {
+    min-width: 0;
+    color: #cbd5e1;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 0.7rem;
+}
+
+.inventory-matter-count {
+    margin-left: auto;
+    padding: 0.1rem 0.4rem;
+    border: 1px solid #4ade80;
+    border-radius: 6px;
+    background: rgba(74, 222, 128, 0.1);
+    color: #4ade80;
+    font-size: 0.75rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.inventory-value {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.875rem;
+    color: #94a3b8;
+    font-size: 0.75rem;
+}
+
+.inventory-value strong {
+    color: #fbbf24;
+    text-align: right;
+}
+
+.inventory-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-top: 0.875rem;
+}
+
+.inventory-actions button {
+    min-width: 0;
+    padding: 0.55rem 0.5rem;
+    border-radius: 8px;
+    color: white;
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.inventory-actions button:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+.inventory-restore {
+    border: 1px solid #4f46e5;
+    background: #4338ca;
+}
+
+.inventory-restore:hover:not(:disabled) {
+    background: #4f46e5;
+}
+
+.inventory-sell {
+    border: 1px solid #d97706;
+    background: #b45309;
+}
+
+.inventory-sell:hover:not(:disabled) {
+    background: #d97706;
+}
+
+.inventory-empty-slot {
+    display: flex;
+    min-height: 105px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #475569;
+}
+
+.inventory-empty-slot span {
+    font-size: 2rem;
+    font-weight: 300;
+}
+
+.inventory-empty-slot p {
+    margin: 0.25rem 0 0;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+@media (max-width: 600px) {
+    .inventory-resources {
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
+
+    .inventory-game-link {
+        width: 100%;
+        margin-left: 0;
+        text-align: center;
+    }
+
+    .inventory-grid {
+        grid-template-columns: 1fr;
+    }
+}

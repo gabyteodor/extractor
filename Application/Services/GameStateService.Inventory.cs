@@ -1,0 +1,250 @@
+// File: GameStateService.Inventory.cs
+// Purpose: Synchronized container storage, restoration, and selling operations.
+// Part of: Elemental Synthesis - Game Specification
+
+using ElementalSynthesis.Core;
+
+namespace ElementalSynthesis.Application.Services;
+
+public partial class GameStateService
+{
+    /// <summary>
+    /// Moves a full container from the grid into the first empty inventory slot.
+    /// The container instance and all of its stored matter are preserved. Efficient
+    /// Handling leaves a connected empty replacement; otherwise connectors are removed.
+    /// </summary>
+    public bool TryStoreContainer((int X, int Y) position, out int slotIndex, out string? error)
+    {
+        slotIndex = -1;
+        error = null;
+
+        lock (_syncRoot)
+        {
+            if (Grid.GetAt(position.X, position.Y) is not MatterContainer container)
+            {
+                error = $"No container at ({position.X}, {position.Y})";
+                return false;
+            }
+
+            if (!container.IsFull)
+            {
+                error = "Only a full container can be moved to inventory";
+                return false;
+            }
+
+            if (Inventory.Slots.All(slot => slot.State == InventorySlotState.Occupied))
+            {
+                error = "Inventory is full";
+                return false;
+            }
+
+            var replacement = TechTree.GetNode(TechTree.EfficientHandlingId)?.IsPurchased == true
+                ? new MatterContainer(position, container.Rotation, container.Capacity)
+                : null;
+
+            if (!Grid.RemoveAt(position.X, position.Y))
+            {
+                error = $"No container at ({position.X}, {position.Y})";
+                return false;
+            }
+
+            if (!Inventory.AddComponent(container, out slotIndex))
+            {
+                Grid.TryPlace(container);
+                error = "Inventory is full";
+                return false;
+            }
+
+            if (replacement is not null)
+            {
+                if (!Grid.TryPlace(replacement))
+                {
+                    Inventory.TryRemoveAt(slotIndex, out _);
+                    Grid.TryPlace(container);
+                    slotIndex = -1;
+                    error = "The grid cell changed before an empty replacement could be placed";
+                    return false;
+                }
+            }
+            else
+            {
+                RemoveConnectorsTouching(position.X, position.Y);
+            }
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
+    /// Restores an inventory container to the first unoccupied cell in successive
+    /// square rings around the origin. Cells crossed by connectors are not buildable.
+    /// </summary>
+    public bool TryRestoreContainer(int slotIndex, out (int X, int Y) position, out string? error)
+    {
+        position = default;
+        error = null;
+
+        lock (_syncRoot)
+        {
+            if (Inventory.GetComponent(slotIndex) is not MatterContainer container)
+            {
+                error = $"No container in inventory slot {slotIndex + 1}";
+                return false;
+            }
+
+            var originalPosition = container.Position;
+            position = FindFirstEmptyCell();
+            container.Position = position;
+
+            if (!Grid.TryPlace(container))
+            {
+                container.Position = originalPosition;
+                error = "No empty grid cell is available";
+                return false;
+            }
+
+            if (!Inventory.TryRemoveAt(slotIndex, out var removed) || !ReferenceEquals(removed, container))
+            {
+                Grid.RemoveAt(position.X, position.Y);
+                container.Position = originalPosition;
+                error = "The inventory slot changed before the container could be restored";
+                return false;
+            }
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
+    /// Sells every atom and compound in an inventory container, consuming the
+    /// container and its contents without adding a separate component resale value.
+    /// </summary>
+    public bool TrySellContainer(int slotIndex, out double moneyEarned, out string? error)
+    {
+        moneyEarned = 0;
+        error = null;
+
+        lock (_syncRoot)
+        {
+            if (Inventory.GetComponent(slotIndex) is not MatterContainer container)
+            {
+                error = $"No container in inventory slot {slotIndex + 1}";
+                return false;
+            }
+
+            moneyEarned = AtomMoneyCalculator.CalculateMoney(container);
+            if (!Inventory.TryRemoveAt(slotIndex, out _))
+            {
+                moneyEarned = 0;
+                error = "The inventory slot changed before the container could be sold";
+                return false;
+            }
+
+            Money += moneyEarned;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
+    /// Gets the current Nucleus Enhancer level (starts at 1). This is the maximum
+    /// nucleus number a Core Stabilizer can be configured to produce.
+    /// </summary>
+    public int NucleusEnhancerLevel
+    {
+        get
+        {
+            lock (_syncRoot)
+            {
+                var node = TechTree.GetNode("nucleus_enhancer");
+                return node is null ? 1 : node.CurrentLevel + 1;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Upgrades the Nucleus Enhancer level by one. Costs 50 × current level money.
+    /// </summary>
+    public bool TryUpgradeNucleusEnhancer(out string? error)
+    {
+        error = null;
+
+        lock (_syncRoot)
+        {
+            var node = TechTree.GetNode("nucleus_enhancer");
+            if (node is null)
+            {
+                error = "Nucleus Enhancer tech node not found.";
+                return false;
+            }
+
+            var currentLevel = NucleusEnhancerLevel;
+            var costMoney = 50 * currentLevel;
+
+            if (Money < costMoney)
+            {
+                error = $"Not enough money. Need {costMoney:F0} to upgrade to level {currentLevel + 1}.";
+                return false;
+            }
+
+            // Directly upgrade: deduct money and increment the enhancer level.
+            Money -= costMoney;
+            node.CurrentLevel++;
+            node.IsPurchased = true;
+            node.IsUnlocked = true;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
+    /// Configures a Core Stabilizer to produce a specific nucleus number.
+    /// The nucleus number must be between 1 and the current Nucleus Enhancer level.
+    /// </summary>
+    public bool TryConfigureCoreStabilizer((int X, int Y) position, int nucleusNumber, out string? error)
+    {
+        error = null;
+
+        lock (_syncRoot)
+        {
+            if (Grid.GetAt(position.X, position.Y) is not CoreStabilizer stabilizer)
+            {
+                error = $"No Core Stabilizer at ({position.X}, {position.Y})";
+                return false;
+            }
+
+            var maxLevel = NucleusEnhancerLevel;
+            if (nucleusNumber < 1 || nucleusNumber > maxLevel)
+            {
+                error = $"Nucleus number {nucleusNumber} is not available. Maximum is {maxLevel} (Nucleus Enhancer level {maxLevel}).";
+                return false;
+            }
+
+            stabilizer.ElementType = nucleusNumber;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    private (int X, int Y) FindFirstEmptyCell()
+    {
+        for (var radius = 0; ; radius++)
+        {
+            for (var y = -radius; y <= radius; y++)
+            {
+                for (var x = -radius; x <= radius; x++)
+                {
+                    if (Math.Max(Math.Abs(x), Math.Abs(y)) != radius) continue;
+                    if (Grid.IsOccupied(x, y)) continue;
+                    if (_connectors.Any(connector => connector.Cells.Contains((x, y)))) continue;
+                    return (x, y);
+                }
+            }
+        }
+    }
+}

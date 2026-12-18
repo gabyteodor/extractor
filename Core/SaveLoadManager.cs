@@ -1,305 +1,221 @@
 // File: SaveLoadManager.cs
-// Purpose: Handles save/load functionality for inventory, container, and money state.
-// Spec: Section 14 - Save/Load (Milestone M14)
+// Purpose: Handles JSON persistence for inventory, container contents, and resources.
 // Part of: Elemental Synthesis - Game Specification
 
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
-using ElementalSynthesis.Core;
 
 namespace ElementalSynthesis.Core;
 
 /// <summary>
-/// Manages game state saving and loading.
-/// Persists inventory, container contents, and money state to JSON.
+/// Saves and loads inventory components, including every atom and bond stored
+/// in matter containers, together with money and research atoms.
 /// </summary>
 public static class SaveLoadManager
 {
-    /// <summary>
-    /// The default save file name.
-    /// </summary>
     private const string DefaultSaveFile = "game-state.json";
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true
+    };
 
     /// <summary>
-    /// Saves the current game state to a JSON file.
+    /// Saves the current inventory and resource state to a JSON file.
     /// </summary>
-    /// <param "inventory">The player inventory.</param>
-    /// <param "money">The player's current money.</param>
-    /// <param "atoms">The player's current atom count.</param>
-    /// <param "filePath">The path to save to. Uses default if null/empty.</param>
-    /// <returns>true if the save was successful; false otherwise.</returns>
-    public static bool SaveInventory(Inventory inventory, double money, double atoms, string filePath = null)
+    public static bool SaveInventory(Inventory inventory, double money, double atoms, string? filePath = null)
     {
+        ArgumentNullException.ThrowIfNull(inventory);
         var path = string.IsNullOrEmpty(filePath) ? DefaultSaveFile : filePath;
-
         var saveData = new SaveData
         {
-            // Inventory state
-            InventorySlots = new List<SlotSaveData>(),
-
-            // Money and atoms
+            InventorySlots = inventory.Slots.Select(CreateSlotData).ToList(),
             Money = money,
             Atoms = atoms,
-
-            // Timestamp
             SavedAt = DateTime.Now
         };
 
-        // Save each inventory slot
-        for (int i = 0; i < inventory.CurrentSlots; i++)
-        {
-            var slot = inventory.Slots[i];
-            var slotData = new SlotSaveData();
-
-            if (slot.Component != null)
-            {
-                slotData.TypeId = slot.Component.TypeId;
-                slotData.Tier = slot.Component.Tier;
-                slotData.Rotation = slot.Component.Rotation;
-                slotData.State = "Occupied";
-
-                // Check if component is an Atom by TypeId and save electron data
-                if (slot.Component.TypeId == "Atom" || slot.Component.TypeId.StartsWith("Atom"))
-                {
-                    // This is handled via the component's TypeId pattern
-                    // Atom components have NucleusNumber and electron areas
-                    // We'll set defaults and let the loading handle it
-                    slotData.Top = 0;
-                    slotData.Right = 0;
-                    slotData.Bottom = 0;
-                    slotData.Left = 0;
-                    slotData.NucleusNumber = 1;
-                }
-                else
-                {
-                    // For non-atom components, use defaults
-                    slotData.Top = 0;
-                    slotData.Right = 0;
-                    slotData.Bottom = 0;
-                    slotData.Left = 0;
-                    slotData.NucleusNumber = 1;
-                }
-
-                // Save position if available
-                // Note: InventorySlot doesn't store position separately;
-                // position would be tracked by the game world, not inventory
-            }
-            else
-            {
-                slotData.TypeId = "";
-                slotData.Tier = 0;
-                slotData.Rotation = 0;
-                slotData.State = "Empty";
-                slotData.Top = 0;
-                slotData.Right = 0;
-                slotData.Bottom = 0;
-                slotData.Left = 0;
-                slotData.NucleusNumber = 1;
-            }
-
-            saveData.InventorySlots.Add(slotData);
-        }
-
         try
         {
-            var jsonOptions = new JsonSerializerOptions { WriteIndented = true };
-            var json = JsonSerializer.Serialize(saveData, jsonOptions);
-            File.WriteAllText(path, json);
+            File.WriteAllText(path, JsonSerializer.Serialize(saveData, JsonOptions));
             return true;
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            Console.WriteLine($"Save error: {ex.Message}");
+            Console.WriteLine($"Save error: {exception.Message}");
             return false;
         }
     }
 
     /// <summary>
-    /// Loads game state from a JSON file.
+    /// Loads inventory components, stored matter, money, and atoms from JSON.
     /// </summary>
-    /// <param "inventory">The inventory to populate.</param>
-    /// <param "money">Output: loaded money value.</param>
-    /// <param "atoms">Output: loaded atom count.</param>
-    /// <param "filePath">The path to load from. Uses default if null/empty.</param>
-    /// <returns>true if the load was successful; false otherwise.</returns>
-    public static bool LoadInventory(Inventory inventory, out double money, out double atoms, string filePath = null)
+    public static bool LoadInventory(Inventory inventory, out double money, out double atoms, string? filePath = null)
     {
+        ArgumentNullException.ThrowIfNull(inventory);
         var path = string.IsNullOrEmpty(filePath) ? DefaultSaveFile : filePath;
-
         money = 0;
         atoms = 0;
-
-        if (!File.Exists(path))
-        {
-            return false;
-        }
+        if (!File.Exists(path)) return false;
 
         try
         {
-            var json = File.ReadAllText(path);
-            var saveData = JsonSerializer.Deserialize<SaveData>(json);
+            var saveData = JsonSerializer.Deserialize<SaveData>(File.ReadAllText(path), JsonOptions);
+            if (saveData is null) return false;
 
-            if (saveData == null)
-            {
-                return false;
-            }
-
-            // Clear and reinitialize inventory
+            for (var index = 0; index < inventory.Slots.Length; index++)
+                inventory.Slots[index] = new InventorySlot();
             inventory.CurrentSlots = 0;
-            for (int i = 0; i < inventory.Slots.Length; i++)
-            {
-                inventory.Slots[i] = new InventorySlot();
-            }
 
-            // Load inventory slots
             foreach (var slotData in saveData.InventorySlots)
             {
-                Component component = null;
-
-                // Create component based on type ID
-                switch (slotData.TypeId)
-                {
-                    case "EE":
-                        component = new ElectronEmitter((0, 0), slotData.Rotation);
-                        break;
-                    case "CS":
-                        component = new CoreStabilizer((0, 0), slotData.Rotation);
-                        break;
-                    case "AP":
-                        component = new AtomProducer((0, 0), slotData.Rotation);
-                        break;
-                    case "AA":
-                        component = new AtomAccelerator((0, 0), slotData.Rotation);
-                        break;
-                    case "FZ":
-                        component = new AtomicFuser((0, 0), slotData.Rotation);
-                        break;
-                    default:
-                        // Default to EE if unknown type
-                        component = new ElectronEmitter((0, 0), 0);
-                        break;
-                }
-
-                // Set component properties from saved data
-                if (component != null)
-                {
-                    component.TypeId = slotData.TypeId;
-                    component.Tier = slotData.Tier;
-                    component.Rotation = slotData.Rotation;
-
-                    // Set electron data only for atoms (check by TypeId)
-                    if (slotData.TypeId == "Atom" || slotData.TypeId.StartsWith("Atom"))
-                    {
-                        // This slot contains an atom - set electron data
-                        // The component will be cast to Atom when needed
-                        // We store the electron data in the slot data for round-trip
-                    }
-                }
-
-                // Add to first available slot
-                for (int i = 0; i < inventory.Slots.Length; i++)
-                {
-                    if (inventory.Slots[i].State == InventorySlotState.Empty)
-                    {
-                        inventory.Slots[i] = new InventorySlot(component);
-                        inventory.CurrentSlots++;
-                        break;
-                    }
-                }
+                var component = CreateComponent(slotData);
+                if (component is not null) inventory.AddComponent(component);
             }
 
             money = saveData.Money;
             atoms = saveData.Atoms;
-
             return true;
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            Console.WriteLine($"Load error: {ex.Message}");
+            Console.WriteLine($"Load error: {exception.Message}");
             money = 0;
             atoms = 0;
             return false;
         }
     }
 
-    /// <summary>
-    /// Save data structure for JSON serialization.
-    /// </summary>
-    [Serializable]
-    private class SaveData
+    private static SlotSaveData CreateSlotData(InventorySlot slot)
     {
-        /// <summary>
-        /// The inventory slots data.
-        /// </summary>
-        public List<SlotSaveData> InventorySlots { get; set; }
+        var data = new SlotSaveData { State = slot.State.ToString() };
+        if (slot.Component is null)
+        {
+            data.State = InventorySlotState.Empty.ToString();
+            return data;
+        }
 
-        /// <summary>
-        /// Total money value.
-        /// </summary>
+        data.TypeId = slot.Component.TypeId;
+        data.Tier = slot.Component.Tier;
+        data.Rotation = slot.Component.Rotation;
+        data.State = InventorySlotState.Occupied.ToString();
+
+        if (slot.Component is MatterContainer container)
+        {
+            data.Capacity = container.Capacity;
+            data.Items = container.Items.Select(CreateMatterData).ToList();
+        }
+
+        return data;
+    }
+
+    private static Component? CreateComponent(SlotSaveData data)
+    {
+        if (string.IsNullOrWhiteSpace(data.TypeId) || data.State == InventorySlotState.Empty.ToString())
+            return null;
+
+        if (data.TypeId == "CON")
+        {
+            var container = new MatterContainer((0, 0), data.Rotation, data.Capacity > 0 ? data.Capacity : 50);
+            foreach (var item in data.Items) container.TryAdd(CreateMatter(item));
+            return container;
+        }
+
+        var entry = ComponentCatalog.Find(data.TypeId);
+        if (entry is null) return null;
+        var component = ComponentFactory.Create(entry, (0, 0), data.Rotation);
+        component.Tier = data.Tier;
+        return component;
+    }
+
+    private static MatterSaveData CreateMatterData(Compound matter) => new()
+    {
+        Notation = matter.Notation,
+        Atoms = matter.Atoms.Select(positioned => new AtomSaveData
+        {
+            X = positioned.X,
+            Y = positioned.Y,
+            NucleusNumber = positioned.Atom.NucleusNumber,
+            Top = positioned.Atom.Top,
+            Right = positioned.Atom.Right,
+            Bottom = positioned.Atom.Bottom,
+            Left = positioned.Atom.Left
+        }).ToList(),
+        Bonds = matter.Bonds.Select(bond => new BondSaveData
+        {
+            FromX = bond.From.X,
+            FromY = bond.From.Y,
+            ToX = bond.To.X,
+            ToY = bond.To.Y,
+            Strength = bond.Strength
+        }).ToList()
+    };
+
+    private static Compound CreateMatter(MatterSaveData data)
+    {
+        var matter = new Compound(data.Notation);
+        foreach (var saved in data.Atoms)
+        {
+            matter.Atoms.Add(new PositionedAtom(
+                new Atom(saved.Top, saved.Right, saved.Bottom, saved.Left, saved.NucleusNumber),
+                saved.X, saved.Y));
+        }
+
+        foreach (var bond in data.Bonds)
+        {
+            matter.Bonds.Add(new CompoundBond(
+                (bond.FromX, bond.FromY), (bond.ToX, bond.ToY), bond.Strength));
+        }
+
+        return matter;
+    }
+
+    private sealed class SaveData
+    {
+        public List<SlotSaveData> InventorySlots { get; set; } = new();
         public double Money { get; set; }
-
-        /// <summary>
-        /// Total atom count.
-        /// </summary>
         public double Atoms { get; set; }
-
-        /// <summary>
-        /// When the game was saved.
-        /// </summary>
         public DateTime SavedAt { get; set; }
     }
 
-    /// <summary>
-    /// Save data for a single inventory slot.
-    /// </summary>
-    [Serializable]
-    private class SlotSaveData
+    private sealed class SlotSaveData
     {
-        /// <summary>
-        /// The component type ID.
-        /// </summary>
-        public string TypeId { get; set; }
-
-        /// <summary>
-        /// The component tier.
-        /// </summary>
+        public string TypeId { get; set; } = string.Empty;
         public int Tier { get; set; }
-
-        /// <summary>
-        /// The rotation in degrees.
-        /// </summary>
         public int Rotation { get; set; }
+        public string State { get; set; } = InventorySlotState.Empty.ToString();
+        public int Capacity { get; set; }
+        public List<MatterSaveData> Items { get; set; } = new();
+    }
 
-        /// <summary>
-        /// The slot state (Occupied/Empty).
-        /// </summary>
-        public string State { get; set; }
+    private sealed class MatterSaveData
+    {
+        public string Notation { get; set; } = "*";
+        public List<AtomSaveData> Atoms { get; set; } = new();
+        public List<BondSaveData> Bonds { get; set; } = new();
+    }
 
-        /// <summary>
-        /// Electron count on top side (for atoms).
-        /// </summary>
-        public int Top { get; set; }
-
-        /// <summary>
-        /// Electron count on right side (for atoms).
-        /// </summary>
-        public int Right { get; set; }
-
-        /// <summary>
-        /// Electron count on bottom side (for atoms).
-        /// </summary>
-        public int Bottom { get; set; }
-
-        /// <summary>
-        /// Electron count on left side (for atoms).
-        /// </summary>
-        public int Left { get; set; }
-
-        /// <summary>
-        /// Nucleus number (for atoms).
-        /// </summary>
+    private sealed class AtomSaveData
+    {
+        public int X { get; set; }
+        public int Y { get; set; }
         public int NucleusNumber { get; set; }
+        public int Top { get; set; }
+        public int Right { get; set; }
+        public int Bottom { get; set; }
+        public int Left { get; set; }
+    }
+
+    private sealed class BondSaveData
+    {
+        public int FromX { get; set; }
+        public int FromY { get; set; }
+        public int ToX { get; set; }
+        public int ToY { get; set; }
+        public int Strength { get; set; }
     }
 }

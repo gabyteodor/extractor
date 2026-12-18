@@ -22,6 +22,28 @@ public class TechTreeTests
     }
 
     [Test]
+    public void TechTree_EfficientHandling_IsVisibleFreeAndPurchasableWithoutResources()
+    {
+        var tree = new TechTree();
+        var node = tree.GetNode(TechTree.EfficientHandlingId);
+
+        Assert.That(node, Is.Not.Null);
+        Assert.That(node!.Name, Is.EqualTo("Efficient Handling"));
+        Assert.That(node.CostMoney, Is.EqualTo(0));
+        Assert.That(node.CostAtoms, Is.EqualTo(0));
+        Assert.That(node.Prerequisites, Is.Empty);
+        Assert.That(node.IsUnlocked, Is.True);
+        Assert.That(node.IsPurchased, Is.False);
+
+        var purchased = tree.PurchaseNode(TechTree.EfficientHandlingId);
+
+        Assert.That(purchased, Is.True);
+        Assert.That(node.IsPurchased, Is.True);
+        Assert.That(tree.Money, Is.EqualTo(0));
+        Assert.That(tree.Atoms, Is.EqualTo(0));
+    }
+
+    [Test]
     public void TechTree_PurchaseNode_SufficientResources_Succeeds()
     {
         var tree = new TechTree
@@ -129,6 +151,59 @@ public class TechTreeTests
         var unlocked = tree.GetUnlockedNodes();
         Assert.That(unlocked.Count, Is.GreaterThanOrEqualTo(1));
         Assert.That(unlocked.Any(n => n.Id == "ee_unlock"), Is.True);
+    }
+
+    [Test]
+    public void TechTree_NucleusEnhancer_IsRepeatableAndStartsUnlocked()
+    {
+        var tree = new TechTree();
+        var node = tree.GetNode("nucleus_enhancer");
+
+        Assert.That(node, Is.Not.Null);
+        Assert.That(node!.IsRepeatable, Is.True);
+        Assert.That(node.IsUnlocked, Is.True);
+        Assert.That(node.IsPurchased, Is.False);
+        Assert.That(node.CurrentLevel, Is.EqualTo(0));
+        Assert.That(node.CostMoney, Is.EqualTo(50));
+    }
+
+    [Test]
+    public void TechTree_NucleusEnhancer_FirstUpgrade_CostsFifty()
+    {
+        var tree = new TechTree { Money = 100 };
+
+        var result = tree.PurchaseNode("nucleus_enhancer");
+
+        Assert.That(result, Is.True);
+        var node = tree.GetNode("nucleus_enhancer");
+        Assert.That(node!.IsPurchased, Is.True);
+        Assert.That(node.CurrentLevel, Is.EqualTo(1));
+        Assert.That(tree.Money, Is.EqualTo(50));
+    }
+
+    [Test]
+    public void TechTree_NucleusEnhancer_SecondUpgrade_CostsOneHundred()
+    {
+        var tree = new TechTree { Money = 200 };
+
+        tree.PurchaseNode("nucleus_enhancer"); // level 1 → 2, cost 50
+        var result = tree.PurchaseNode("nucleus_enhancer"); // level 2 → 3, cost 100
+
+        Assert.That(result, Is.True);
+        var node = tree.GetNode("nucleus_enhancer");
+        Assert.That(node!.CurrentLevel, Is.EqualTo(2));
+        Assert.That(tree.Money, Is.EqualTo(50)); // 200 - 50 - 100 = 50
+    }
+
+    [Test]
+    public void TechTree_NucleusEnhancer_InsufficientMoney_Fails()
+    {
+        var tree = new TechTree { Money = 10 };
+
+        var result = tree.PurchaseNode("nucleus_enhancer");
+
+        Assert.That(result, Is.False);
+        Assert.That(tree.GetNode("nucleus_enhancer")!.IsPurchased, Is.False);
     }
 
     [Test]

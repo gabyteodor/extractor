@@ -96,6 +96,21 @@ public class CompoundSameAsTests
     }
 
     [Test]
+    public void Compound_SameAs_DifferentBondStrength_IsNotSame()
+    {
+        var first = new Compound("*-*");
+        first.Atoms.Add(new PositionedAtom(new Atom(1, 2, 0, 0, 7), 0, 0));
+        first.Atoms.Add(new PositionedAtom(new Atom(0, 0, 3, 2, 12), 1, 0));
+        first.Bonds.Add(new CompoundBond((0, 0), (1, 0), 1));
+        var second = new Compound("*-*");
+        second.Atoms.Add(new PositionedAtom(new Atom(1, 2, 0, 0, 7), 0, 0));
+        second.Atoms.Add(new PositionedAtom(new Atom(0, 0, 3, 2, 12), 1, 0));
+        second.Bonds.Add(new CompoundBond((0, 0), (1, 0), 2));
+
+        Assert.That(first.SameAs(second), Is.False);
+    }
+
+    [Test]
     public void Compound_SameAs_Null_IsNotSame()
     {
         var compound = new Compound(new Atom(1, 0, 0, 0, 7));
