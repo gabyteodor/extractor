@@ -228,7 +228,9 @@
             pendingPort = port;
             pendingPortRole = role;
             selectedInstance = null;
+            selectedConnector = null;
             await PushInstance();
+            await PushSelectedConnector();
             await SelectedPositionChanged.InvokeAsync(null);
             await SelectedTypeIdChanged.InvokeAsync(null);
             await PushPending();
@@ -255,6 +257,10 @@
             from = port;
             to = pendingPort.Value;
         }
+
+        // Connecting clears any connector selection.
+        selectedConnector = null;
+        await PushSelectedConnector();
 
         var response = await Mediator.Send(new ConnectComponentsCommand(
             from.X, from.Y, from.Side, to.X, to.Y, to.Side));
@@ -293,8 +299,10 @@
 
         if (response.Success)
         {
+            selectedConnector = null;
             notice = null;
             await PushConnectors();
+            await PushSelectedConnector();
         }
 
         return response.Success;
@@ -464,6 +472,7 @@
         var positions = selectedInstances.ToArray();
         selectedInstances.Clear();
         selectedConnectors.Clear();
+        selectedConnector = null;
 
         foreach (var (x, y) in positions)
         {
@@ -475,6 +484,7 @@
         await PushConnectors();
         await PushSelectedInstances();
         await PushSelectedConnectors();
+        await PushSelectedConnector();
         await SelectedPositionChanged.InvokeAsync(null);
         SafeStateHasChanged();
     }
@@ -490,6 +500,28 @@
     {
         selectedInstance = hasValue ? (x, y) : null;
         await SelectedPositionChanged.InvokeAsync(selectedInstance);
+        SafeStateHasChanged();
+    }
+
+    /// <summary>
+    /// Called from the canvas module when a connector line is clicked or deselected.
+    /// </summary>
+    [JSInvokable]
+    public async Task OnConnectorSelected(bool hasValue, int fromX, int fromY, int fromSide, int toX, int toY, int toSide)
+    {
+        if (hasValue)
+        {
+            selectedConnector = (fromX, fromY, fromSide, toX, toY, toSide);
+            selectedInstance = null;
+            await PushInstance();
+            await SelectedPositionChanged.InvokeAsync(null);
+        }
+        else
+        {
+            selectedConnector = null;
+        }
+
+        await PushSelectedConnector();
         SafeStateHasChanged();
     }
 
@@ -567,6 +599,7 @@
             selectedConnector = null;
             notice = null;
             await PushConnectors();
+            await PushSelectedConnector();
         }
 
         return response;

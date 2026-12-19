@@ -59,7 +59,7 @@ public class GameTick
             throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
         var byPosition = _components.ToDictionary(component => component.Position);
         ComponentsProcessed = _components.Count(component =>
-            component is ElectronEmitter or CoreStabilizer or AtomProducer);
+            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent);
         AtomsProduced = 0;
         _transferredByConnector.Clear();
 
@@ -77,12 +77,6 @@ public class GameTick
 
     private int TickStep(IReadOnlyDictionary<(int X, int Y), Component> byPosition, double elapsedSeconds)
     {
-        foreach (var emitter in _components.OfType<ElectronEmitter>())
-        {
-            var outputs = _connectors.Where(c => c.From == emitter.Position).Select(c => c.FromSide);
-            emitter.Produce(elapsedSeconds, outputs);
-        }
-
         foreach (var stabilizer in _components.OfType<CoreStabilizer>())
         {
             var outputs = _connectors.Where(c => c.From == stabilizer.Position).Select(c => c.FromSide);
@@ -96,6 +90,105 @@ public class GameTick
             AtomsProduced += producer.Produce(elapsedSeconds);
         }
 
+        // Enqueue atoms from connected producers into electron filters and advance their timers.
+        foreach (var filter in _components.OfType<ElectronFilterComponent>())
+        {
+            foreach (var connector in _connectors.Where(c => c.To == filter.Position))
+            {
+                if (!byPosition.TryGetValue(connector.From, out var source) || source is not AtomProducer producer)
+                    continue;
+
+                // Backpressure: only accept a new atom when the filter is idle.
+                if (filter.PendingCount == 0)
+                {
+                    var matter = producer.TakeOutput();
+                    if (matter is not null)
+                    {
+                        filter.EnqueueInput(matter);
+                        RecordTransfer(connector);
+                        transferred++;
+                    }
+                }
+            }
+            filter.Update(elapsedSeconds);
+        }
+
+        // Route processed filter atoms to their connected success/fail targets.
+        foreach (var filter in _components.OfType<ElectronFilterComponent>())
+        {
+            var outputs = _connectors.Where(c => c.From == filter.Position).ToList();
+            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var successTarget) &&
+                successTarget is MatterContainer successContainer)
+            {
+                while (!successContainer.IsFull && filter.TryTakeSuccess(out var matter) && matter is not null)
+                {
+                    if (!successContainer.TryAdd(matter)) break;
+                    RecordTransfer(outputs[0]);
+                    transferred++;
+                }
+            }
+
+            if (outputs.Count > 1 && byPosition.TryGetValue(outputs[1].To, out var failTarget) &&
+                failTarget is MatterContainer failContainer)
+            {
+                while (!failContainer.IsFull && filter.TryTakeFail(out var matter) && matter is not null)
+                {
+                    if (!failContainer.TryAdd(matter)) break;
+                    RecordTransfer(outputs[1]);
+                    transferred++;
+                }
+            }
+        }
+
+        // Nucleus Filter: enqueue, process, route.
+        foreach (var filter in _components.OfType<NucleusFilterComponent>())
+        {
+            foreach (var connector in _connectors.Where(c => c.To == filter.Position))
+            {
+                if (!byPosition.TryGetValue(connector.From, out var source) || source is not AtomProducer producer)
+                    continue;
+
+                // Backpressure: only accept a new atom when the filter is idle.
+                if (filter.PendingCount == 0)
+                {
+                    var matter = producer.TakeOutput();
+                    if (matter is not null)
+                    {
+                        filter.EnqueueInput(matter);
+                        RecordTransfer(connector);
+                        transferred++;
+                    }
+                }
+            }
+            filter.Update(elapsedSeconds);
+        }
+
+        foreach (var filter in _components.OfType<NucleusFilterComponent>())
+        {
+            var outputs = _connectors.Where(c => c.From == filter.Position).ToList();
+            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var successTarget) &&
+                successTarget is MatterContainer successContainer)
+            {
+                while (!successContainer.IsFull && filter.TryTakeSuccess(out var matter) && matter is not null)
+                {
+                    if (!successContainer.TryAdd(matter)) break;
+                    RecordTransfer(outputs[0]);
+                    transferred++;
+                }
+            }
+
+            if (outputs.Count > 1 && byPosition.TryGetValue(outputs[1].To, out var failTarget) &&
+                failTarget is MatterContainer failContainer)
+            {
+                while (!failContainer.IsFull && filter.TryTakeFail(out var matter) && matter is not null)
+                {
+                    if (!failContainer.TryAdd(matter)) break;
+                    RecordTransfer(outputs[1]);
+                    transferred++;
+                }
+            }
+        }
+
         return transferred + Transfer(byPosition);
     }
 
@@ -105,11 +198,11 @@ public class GameTick
     public static int GetMaximumElectronsPerAtom(IReadOnlyDictionary<(int X, int Y), Component> byPosition,
         IEnumerable<Connector> connectors, AtomProducer producer)
     {
-        var maximum = 1;
+        var maximum = 0;
         foreach (var connector in connectors.Where(c => c.To == producer.Position))
         {
             if (byPosition.TryGetValue(connector.From, out var source) && source is ElectronEmitter emitter)
-                maximum = Math.Max(maximum, emitter.MaximumAtomCharge);
+                maximum = Math.Max(maximum, (int)Math.Round(emitter.ProductionRate));
         }
 
         return maximum;
@@ -123,16 +216,7 @@ public class GameTick
             if (!byPosition.TryGetValue(connector.From, out var source) ||
                 !byPosition.TryGetValue(connector.To, out var target)) continue;
 
-            if (source is ElectronEmitter emitter && target is AtomProducer electronTarget)
-            {
-                while (electronTarget.CanAcceptElectron && emitter.TryTakeElectron(connector.FromSide))
-                {
-                    electronTarget.TryAddElectron();
-                    RecordTransfer(connector);
-                    transferred++;
-                }
-            }
-            else if (source is CoreStabilizer stabilizer && target is AtomProducer nucleusTarget)
+            if (source is CoreStabilizer stabilizer && target is AtomProducer nucleusTarget)
             {
                 while (nucleusTarget.CanAcceptNucleus && stabilizer.TryTakeNucleus(connector.FromSide, out var nucleus))
                 {

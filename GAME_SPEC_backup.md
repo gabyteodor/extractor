@@ -265,12 +265,12 @@ component {
 | **AA** (Atom Accelerator) | Slams 2 same-type atoms together to create heavier atoms | 2 atoms of same type X | 1 atom with nucleus X–2X (electrons preserved) | Tech tree |
 
 **AP Probability Distribution:**
-- 15%: attach 0 electrons
-- 45%: attach 1 electron
-- 35%: attach 2 electrons
-- 4%: attach 3 electrons
-- 1%: attach 4 electrons on one random side
-- After initial attachment, a **10% chance** to attach again to another free side; if it succeeds, the roll repeats (theoretically all 4 sides can be filled).
+- 50%: attach 1 electron to a randomly chosen side
+- 35%: attach 2 electrons to a randomly chosen side
+- 10%: attach 3 electrons to a randomly chosen side
+- 5%: attach 4 electrons to a randomly chosen side
+- After initial attachment, a **25% chance** to attach again to another free side; if it succeeds, the count is rerolled (1-4) for that side (theoretically all 4 sides can be filled).
+- The total electrons per atom cannot exceed the connected EE's ProductionRate (cap). An AP requires one connected EE and one connected CS; otherwise it cannot produce.
 
 **AA (Atom Accelerator) Logic:**
 - Takes **2 atoms of the same type X** as input (both must have the same element number X, electrons may differ)

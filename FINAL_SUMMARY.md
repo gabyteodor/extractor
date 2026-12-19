@@ -55,6 +55,8 @@ All 4 test projects build with **0 errors** and **all tests pass**:
 ### Filter Components (7 types)
 - **ElectronFilter.cs**: EF - per-side conditions (exact/min/max/range)
 - **NucleusFilter.cs**: NF - nucleus number match
+- **ElectronFilterComponent.cs**: Placeable EF with per-side conditions (any/exact/less/more, 0-4), 10s timed processing, tech reduction, GameTick routing
+- **NucleusFilterComponent.cs**: Placeable NF with nucleus condition (any/exact/less/more, 1-99), 10s timed processing, tech reduction, GameTick routing
 - **CompoundNumberFilter.cs**: CNF - detect nucleus in compound notation
 - **CompoundLengthFilter.cs**: CLF - max atom count threshold
 - **CompoundCyclicFilter.cs**: CCF - cycle/loop detection
@@ -167,6 +169,16 @@ Each component type has a maximum connector limit and per-side input/output capa
 - **Press Delete / Backspace** with a connector selected to remove it.
 - **Press Escape** to clear any selection (connector, component, or pending port).
 - Connectors can also be removed by right-clicking on them.
+
+## Atom Producer (AP) Electron Distribution
+
+- 50%: attach 1 electron to a randomly chosen side.
+- 35%: attach 2 electrons to a randomly chosen side.
+- 10%: attach 3 electrons to a randomly chosen side.
+- 5%: attach 4 electrons to a randomly chosen side.
+- After the initial attachment, a 25% chance to attach again to another free side; if successful, the count is rerolled (1-4) for that side. Repeat until the chance fails or no free sides remain.
+- The total electrons per atom cannot exceed the connected Electron Emitter's ProductionRate (cap). An AP requires one connected EE and one connected CS; otherwise it cannot produce.
+- The ElectronBuffer has been removed; electron attachment is random and capped by EE, not consumed from a buffer.
 
 ## Test Coverage
 - **Core.Tests** (145): Atom, Component, ProbabilityCalculator, all production/fusion components, all 7 filters, MoneyCalculator, Inventory, TechTree, SaveLoad, PatternMatch, ExplorationSystem, GameTick, GameStateService

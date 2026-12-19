@@ -17,7 +17,7 @@ public class AtomProducerTests
 
         Assert.That(producer.TypeId, Is.EqualTo("AP"));
         Assert.That(producer.Tier, Is.EqualTo(3));
-        Assert.That(producer.ElectronsPerAtom, Is.EqualTo(1));
+        Assert.That(producer.MaximumElectronsPerAtom, Is.EqualTo(0));
     }
 
     [Test]
@@ -33,45 +33,44 @@ public class AtomProducerTests
     public void AtomProducer_Produce_ReservesInputsUntilCycleCompletes()
     {
         var producer = new AtomProducer((0, 0));
+        producer.SetMaximumElectronsPerAtom(1);
         producer.TryAddNucleus(1);
-        producer.TryAddElectron();
 
         Assert.That(producer.Produce(0.5), Is.EqualTo(0));
         Assert.That(producer.NucleusBuffer, Is.EqualTo(0));
-        Assert.That(producer.ElectronBuffer, Is.EqualTo(0));
         Assert.That(producer.CycleProgress, Is.EqualTo(0.5).Within(0.001));
         Assert.That(producer.Produce(0.5), Is.EqualTo(1));
 
         var matter = producer.TakeOutput();
         Assert.That(matter, Is.Not.Null);
         Assert.That(matter!.Atoms, Has.Count.EqualTo(1));
-        AssertAtom(matter.Atoms[0].Atom, 1, 1, 0, 0, 0);
+        Assert.That(TotalElectrons(matter.Atoms[0].Atom), Is.EqualTo(1));
     }
 
     [Test]
-    public void AtomProducer_ConfigureAboveEmitterLimit_ReturnsFalse()
+    public void AtomProducer_SetMaximumElectronsPerAtom_Clamps()
     {
         var producer = new AtomProducer((0, 0));
 
-        Assert.That(producer.TryConfigureElectrons(2), Is.False);
-        producer.SetMaximumElectronsPerAtom(4);
-        Assert.That(producer.TryConfigureElectrons(4), Is.True);
-        Assert.That(producer.ElectronsPerAtom, Is.EqualTo(4));
+        producer.SetMaximumElectronsPerAtom(0);
+        Assert.That(producer.MaximumElectronsPerAtom, Is.EqualTo(0));
+        producer.SetMaximumElectronsPerAtom(20);
+        Assert.That(producer.MaximumElectronsPerAtom, Is.EqualTo(16));
     }
 
     [Test]
-    public void AtomProducer_FiveElectrons_FillsFirstSideThenNext()
+    public void AtomProducer_RandomDistribution_TotalDoesNotExceedCap()
     {
         var producer = new AtomProducer((0, 0));
-        producer.SetMaximumElectronsPerAtom(8);
-        producer.TryConfigureElectrons(5);
+        producer.SetMaximumElectronsPerAtom(5);
         producer.TryAddNucleus(7);
-        for (var index = 0; index < 5; index++) producer.TryAddElectron();
 
         producer.Produce(1);
         var atom = producer.TakeOutput()!.Atoms[0].Atom;
 
-        AssertAtom(atom, 7, 4, 1, 0, 0);
+        Assert.That(atom.NucleusNumber, Is.EqualTo(7));
+        Assert.That(TotalElectrons(atom), Is.GreaterThanOrEqualTo(1));
+        Assert.That(TotalElectrons(atom), Is.LessThanOrEqualTo(5));
     }
 
     [Test]
@@ -81,6 +80,8 @@ public class AtomProducerTests
 
         AssertAtom(atom, 1, 0, 4, 1, 0);
     }
+
+    private static int TotalElectrons(Atom atom) => atom.Top + atom.Right + atom.Bottom + atom.Left;
 
     private static void AssertAtom(Atom atom, int nucleus, int top, int right, int bottom, int left)
     {

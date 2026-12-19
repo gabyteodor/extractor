@@ -26,6 +26,8 @@ public static class ComponentFactory
             "EE" => new ElectronEmitter(position, rotation),
             "CS" => new CoreStabilizer(position, rotation),
             "AP" => new AtomProducer(position, rotation),
+            "EF" => new ElectronFilterComponent(position, rotation),
+            "NF" => new NucleusFilterComponent(position, rotation),
             "CON" => new MatterContainer(position, rotation),
             _ => new Component(entry.TypeId, 1, position, rotation,
                 (entry.Inputs.Top ? 1 : 0, entry.Inputs.Right ? 1 : 0,

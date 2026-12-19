@@ -180,3 +180,80 @@
     color: #fca5a5;
     font-size: 0.68rem;
 }
+
+.ef-side-grid {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-rows: auto 1fr auto;
+    gap: 0.5rem;
+    align-items: center;
+    justify-items: center;
+    margin-top: 0.75rem;
+}
+
+.ef-side {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: nowrap;
+    justify-content: center;
+}
+
+.ef-side-label {
+    color: #94a3b8;
+    font-size: 0.65rem;
+    font-weight: 700;
+    min-width: 3rem;
+    text-align: center;
+}
+
+.ef-top {
+    grid-column: 1 / span 3;
+    grid-row: 1;
+}
+
+.ef-left {
+    grid-column: 1;
+    grid-row: 2;
+}
+
+.ef-center {
+    grid-column: 2;
+    grid-row: 2;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 2px solid #4f46e5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #1e293b;
+}
+
+.ef-right {
+    grid-column: 3;
+    grid-row: 2;
+}
+
+.ef-bottom {
+    grid-column: 1 / span 3;
+    grid-row: 3;
+}
+
+.ef-side .production-selector {
+    width: auto;
+    min-width: 4.5rem;
+}
+
+.ef-side .production-selector.ef-value {
+    min-width: 2.5rem;
+    width: 2.5rem;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+    text-align: center;
+}
+
+.ef-side .production-selector.ef-condition {
+    min-width: 2.25rem;
+    width: auto;
+}

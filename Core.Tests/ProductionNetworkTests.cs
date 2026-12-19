@@ -18,7 +18,7 @@ public class ProductionNetworkTests
         network.Tick.Tick(2);
 
         Assert.That(network.Container.Count, Is.EqualTo(1));
-        AssertAtom(network.Container.Items[0].Atoms[0].Atom, 1, 1, 0, 0, 0);
+        Assert.That(TotalElectrons(network.Container.Items[0].Atoms[0].Atom), Is.EqualTo(1));
         Assert.That(network.Tick.AtomsProduced, Is.EqualTo(1));
     }
 
@@ -30,7 +30,7 @@ public class ProductionNetworkTests
         for (var index = 0; index < 20; index++) network.Tick.Tick(0.1);
 
         Assert.That(network.Container.Count, Is.EqualTo(1));
-        AssertAtom(network.Container.Items[0].Atoms[0].Atom, 1, 1, 0, 0, 0);
+        Assert.That(TotalElectrons(network.Container.Items[0].Atoms[0].Atom), Is.EqualTo(1));
     }
 
     [Test]
@@ -40,8 +40,8 @@ public class ProductionNetworkTests
 
         network.Tick.Tick(2);
 
-        Assert.That(network.Tick.TransferredByConnector, Has.Count.EqualTo(3));
-        Assert.That(network.Tick.TransferredByConnector.Values, Is.EquivalentTo(new[] { 2, 2, 1 }));
+        Assert.That(network.Tick.TransferredByConnector, Has.Count.EqualTo(2));
+        Assert.That(network.Tick.TransferredByConnector.Values, Is.EquivalentTo(new[] { 2, 1 }));
     }
 
     [Test]
@@ -50,31 +50,27 @@ public class ProductionNetworkTests
         var network = CreateNetwork();
         network.Emitter.Upgrade();
         network.Producer.SetMaximumElectronsPerAtom(network.Emitter.MaximumAtomCharge);
-        network.Producer.TryConfigureElectrons(2);
 
         network.Tick.Tick(2);
 
         Assert.That(network.Container.Count, Is.EqualTo(1));
-        AssertAtom(network.Container.Items[0].Atoms[0].Atom, 1, 2, 0, 0, 0);
+        Assert.That(TotalElectrons(network.Container.Items[0].Atoms[0].Atom), Is.GreaterThanOrEqualTo(1));
+        Assert.That(TotalElectrons(network.Container.Items[0].Atoms[0].Atom), Is.LessThanOrEqualTo(2));
     }
 
     [Test]
-    public void GameTick_ElectronShortage_SlowsProductionWithoutChangingRecipe()
+    public void GameTick_UpgradedEmitter_CapsTotalElectrons()
     {
         var network = CreateNetwork();
         network.Emitter.Upgrade();
         network.Emitter.Upgrade();
         network.Producer.SetMaximumElectronsPerAtom(network.Emitter.MaximumAtomCharge);
-        network.Producer.TryConfigureElectrons(4);
         network.Emitter.ProductionRate = 2;
 
         network.Tick.Tick(2);
-        Assert.That(network.Container.Count, Is.EqualTo(0));
-        Assert.That(network.Producer.OutputBuffer, Is.EqualTo(0));
 
-        network.Tick.Tick(1);
         Assert.That(network.Container.Count, Is.EqualTo(1));
-        AssertAtom(network.Container.Items[0].Atoms[0].Atom, 1, 4, 0, 0, 0);
+        Assert.That(TotalElectrons(network.Container.Items[0].Atoms[0].Atom), Is.LessThanOrEqualTo(2));
     }
 
     [Test]
@@ -110,9 +106,8 @@ public class ProductionNetworkTests
         tick.Tick(2);
 
         Assert.That(producer.NucleusBuffer, Is.EqualTo(2));
-        Assert.That(producer.ElectronBuffer, Is.EqualTo(0));
         Assert.That(producer.OutputBuffer, Is.EqualTo(0));
-        Assert.That(producer.WaitingReason, Is.EqualTo("Need electrons"));
+        Assert.That(producer.WaitingReason, Is.EqualTo("Need EE"));
         Assert.That(container.Count, Is.EqualTo(0));
     }
 
@@ -142,12 +137,11 @@ public class ProductionNetworkTests
         tick.Tick(1);
 
         Assert.That(producer.OutputBuffer, Is.EqualTo(0));
-        Assert.That(emitter.BufferedElectrons, Is.EqualTo(0));
         Assert.That(stabilizer.BufferedNuclei, Is.EqualTo(0));
     }
 
     [Test]
-    public void ElectronEmitter_Upgrade_DoublesRateAndChargeLimit()
+    public void ElectronEmitter_Upgrade_IncreasesRateAndChargeLimitByOne()
     {
         var emitter = new ElectronEmitter((0, 0));
 
@@ -199,11 +193,7 @@ public class ProductionNetworkTests
         return new Network(emitter, stabilizer, producer, container, new GameTick(components, mediator: null, connectors));
     }
 
-    private static void AssertAtom(Atom atom, int nucleus, int top, int right, int bottom, int left)
-    {
-        Assert.That(atom.NucleusNumber, Is.EqualTo(nucleus));
-        Assert.That((atom.Top, atom.Right, atom.Bottom, atom.Left), Is.EqualTo((top, right, bottom, left)));
-    }
+    private static int TotalElectrons(Atom atom) => atom.Top + atom.Right + atom.Bottom + atom.Left;
 
     private sealed record Network(ElectronEmitter Emitter, CoreStabilizer Stabilizer,
         AtomProducer Producer, MatterContainer Container, GameTick Tick);

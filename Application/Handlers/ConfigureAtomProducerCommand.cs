@@ -1,5 +1,5 @@
 // File: ConfigureAtomProducerCommand.cs
-// Purpose: Changes an AP electron recipe through the application command pipeline.
+// Purpose: Legacy command retained for compatibility; AP electron distribution is now automatic.
 // Part of: Elemental Synthesis - Game Specification
 
 using MediatR;
@@ -8,7 +8,7 @@ using ElementalSynthesis.Application.Services;
 namespace ElementalSynthesis.Application.Handlers;
 
 /// <summary>
-/// Configures the electron count used by an atom producer.
+/// Legacy command for configuring an atom producer's electron recipe.
 /// </summary>
 public record ConfigureAtomProducerCommand(int X, int Y, int ElectronCount) : IRequest<ConfigureAtomProducerResponse>;
 
@@ -18,7 +18,7 @@ public record ConfigureAtomProducerCommand(int X, int Y, int ElectronCount) : IR
 public record ConfigureAtomProducerResponse(bool Success, string? Error = null);
 
 /// <summary>
-/// Handles atom producer recipe configuration.
+/// Handles the legacy configuration command.
 /// </summary>
 public class ConfigureAtomProducerHandler : IRequestHandler<ConfigureAtomProducerCommand, ConfigureAtomProducerResponse>
 {
@@ -30,12 +30,11 @@ public class ConfigureAtomProducerHandler : IRequestHandler<ConfigureAtomProduce
     public ConfigureAtomProducerHandler(GameStateService gameState) => _gameState = gameState;
 
     /// <summary>
-    /// Applies the requested electron count.
+    /// Configuration is no longer supported because AP distribution is automatic.
     /// </summary>
     public Task<ConfigureAtomProducerResponse> Handle(ConfigureAtomProducerCommand request, CancellationToken cancellationToken)
     {
-        var success = _gameState.ConfigureAtomProducer((request.X, request.Y), request.ElectronCount);
-        return Task.FromResult(new ConfigureAtomProducerResponse(success,
-            success ? null : "The connected Electron Emitter does not support that atom charge."));
+        return Task.FromResult(new ConfigureAtomProducerResponse(false,
+            "Atom producer electron distribution is now automatic."));
     }
 }

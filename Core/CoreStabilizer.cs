@@ -15,8 +15,8 @@ public class CoreStabilizer : Component
 {
     private const int OutputCapacity = 32;
     private double _productionRate = 1.0;
-    private readonly Dictionary<PortSide, Queue<int>> _buffers = Enum.GetValues<PortSide>()
-        .ToDictionary(side => side, _ => new Queue<int>());
+    private readonly Dictionary<PortSide, int> _buffers = Enum.GetValues<PortSide>()
+        .ToDictionary(side => side, _ => 0);
     private readonly Dictionary<PortSide, double> _progress = Enum.GetValues<PortSide>()
         .ToDictionary(side => side, _ => 0.0);
 
@@ -39,7 +39,7 @@ public class CoreStabilizer : Component
     /// <summary>
     /// Gets the total number of nuclei waiting in output buffers.
     /// </summary>
-    public int BufferedNuclei => _buffers.Values.Sum(buffer => buffer.Count);
+    public int BufferedNuclei => _buffers.Values.Sum();
 
     /// <summary>
     /// Creates a core stabilizer.
@@ -64,7 +64,7 @@ public class CoreStabilizer : Component
 
         foreach (var side in outputs)
         {
-            if (_buffers[side].Count >= OutputCapacity)
+            if (_buffers[side] >= OutputCapacity)
             {
                 blocked = true;
                 continue;
@@ -72,11 +72,11 @@ public class CoreStabilizer : Component
 
             var total = _progress[side] + ProductionRate * elapsedSeconds;
             var whole = (int)Math.Floor(total + 1e-9);
-            var accepted = Math.Min(whole, OutputCapacity - _buffers[side].Count);
-            for (var index = 0; index < accepted; index++) _buffers[side].Enqueue(ElementType);
+            var accepted = Math.Min(whole, OutputCapacity - _buffers[side]);
+            _buffers[side] += accepted;
             produced += accepted;
             _progress[side] = accepted < whole ? total - Math.Floor(total) : total - accepted;
-            blocked |= _buffers[side].Count >= OutputCapacity;
+            blocked |= _buffers[side] >= OutputCapacity;
         }
 
         State = outputs.Length == 0 ? ComponentState.Idle
@@ -90,13 +90,14 @@ public class CoreStabilizer : Component
     /// </summary>
     public bool TryTakeNucleus(PortSide side, out int nucleusNumber)
     {
-        if (_buffers[side].Count == 0)
+        if (_buffers[side] == 0)
         {
             nucleusNumber = 0;
             return false;
         }
 
-        nucleusNumber = _buffers[side].Dequeue();
+        _buffers[side]--;
+        nucleusNumber = ElementType;
         return true;
     }
 

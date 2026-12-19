@@ -103,36 +103,138 @@ public partial class GameStateService
     }
 
     /// <summary>
-    /// Changes an atom producer's electron recipe when its connected EE allows it.
-    /// </summary>
-    public bool ConfigureAtomProducer((int X, int Y) position, int electronCount)
-    {
-        bool configured;
-        lock (_syncRoot)
-        {
-            configured = false;
-            if (Grid.GetAt(position.X, position.Y) is AtomProducer producer)
-            {
-                producer.SetMaximumElectronsPerAtom(GetChargeLimit(producer));
-                configured = producer.TryConfigureElectrons(electronCount);
-            }
-        }
-
-        if (configured) Changed?.Invoke(this, EventArgs.Empty);
-        return configured;
-    }
-
-    /// <summary>
     /// Upgrades an emitter's rate and charge capability.
     /// </summary>
+    /// <summary>
+    /// Configures an Electron Filter's per-side conditions.
+    /// </summary>
+    public bool TryConfigureElectronFilter(
+        (int X, int Y) position,
+        string topMode, int topValue,
+        string rightMode, int rightValue,
+        string bottomMode, int bottomValue,
+        string leftMode, int leftValue,
+        out string? error)
+    {
+        error = null;
+        lock (_syncRoot)
+        {
+            if (Grid.GetAt(position.X, position.Y) is not ElectronFilterComponent filter)
+            {
+                error = $"No Electron Filter at ({position.X}, {position.Y})";
+                return false;
+            }
+
+            filter.TopMode = NormalizeMode(topMode);
+            filter.TopValue = ClampValue(topValue);
+            filter.RightMode = NormalizeMode(rightMode);
+            filter.RightValue = ClampValue(rightValue);
+            filter.BottomMode = NormalizeMode(bottomMode);
+            filter.BottomValue = ClampValue(bottomValue);
+            filter.LeftMode = NormalizeMode(leftMode);
+            filter.LeftValue = ClampValue(leftValue);
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    private static string NormalizeMode(string mode) =>
+        mode?.ToLowerInvariant() switch
+        {
+            "exact" or "less" or "more" => mode.ToLowerInvariant(),
+            _ => "any"
+        };
+
+    private static int ClampValue(int value) => Math.Clamp(value, 0, 4);
+
+    /// <summary>
+    /// Configures a Nucleus Filter's condition.
+    /// </summary>
+    public bool TryConfigureNucleusFilter((int X, int Y) position, string mode, int value, out string? error)
+    {
+        error = null;
+        lock (_syncRoot)
+        {
+            if (Grid.GetAt(position.X, position.Y) is not NucleusFilterComponent filter)
+            {
+                error = $"No Nucleus Filter at ({position.X}, {position.Y})";
+                return false;
+            }
+
+            filter.Mode = NormalizeNucleusMode(mode);
+            filter.Value = Math.Clamp(value, 1, 99);
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    private static string NormalizeNucleusMode(string mode) =>
+        mode?.ToLowerInvariant() switch
+        {
+            "exact" or "less" or "more" => mode.ToLowerInvariant(),
+            _ => "any"
+        };
+
+    /// <summary>
+    /// Upgrades the global Nucleus Filter processing-time reduction.
+    /// </summary>
+    public bool TryUpgradeNucleusFilterTime(out string? error)
+    {
+        error = null;
+        lock (_syncRoot)
+        {
+            var node = TechTree.GetNode("nf_time_reduction");
+            if (node is null)
+            {
+                error = "Nucleus Filter time reduction tech node not found.";
+                return false;
+            }
+
+            var currentLevel = node.CurrentLevel;
+            if (currentLevel >= 99)
+            {
+                error = "Nucleus Filter time reduction is already at maximum level (99).";
+                return false;
+            }
+
+            var costMoney = 50 * (currentLevel + 1);
+
+            if (Money < costMoney)
+            {
+                error = $"Not enough money. Need {costMoney:F0} to upgrade to level {currentLevel + 1}.";
+                return false;
+            }
+
+            Money -= costMoney;
+            node.CurrentLevel++;
+            node.IsPurchased = true;
+            node.IsUnlocked = true;
+
+            foreach (var filter in Grid.Components.OfType<NucleusFilterComponent>())
+                filter.TimeReductionLevel = node.CurrentLevel;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
     public bool UpgradeElectronEmitter((int X, int Y) position)
     {
+        const int upgradeCost = 10;
         bool upgraded;
         lock (_syncRoot)
         {
+            if (Money < upgradeCost)
+            {
+                return false;
+            }
+
             upgraded = Grid.GetAt(position.X, position.Y) is ElectronEmitter emitter && emitter.Upgrade();
             if (upgraded)
             {
+                Money -= upgradeCost;
                 foreach (var producer in Grid.Components.OfType<AtomProducer>())
                     producer.SetMaximumElectronsPerAtom(GetChargeLimit(producer));
             }
@@ -140,6 +242,49 @@ public partial class GameStateService
 
         if (upgraded) Changed?.Invoke(this, EventArgs.Empty);
         return upgraded;
+    }
+
+    /// <summary>
+    /// Upgrades the global Electron Filter processing-time reduction.
+    /// </summary>
+    public bool TryUpgradeElectronFilterTime(out string? error)
+    {
+        error = null;
+        lock (_syncRoot)
+        {
+            var node = TechTree.GetNode("ef_time_reduction");
+            if (node is null)
+            {
+                error = "Electron Filter time reduction tech node not found.";
+                return false;
+            }
+
+            var currentLevel = node.CurrentLevel;
+            if (currentLevel >= 99)
+            {
+                error = "Electron Filter time reduction is already at maximum level (99).";
+                return false;
+            }
+
+            var costMoney = 50 * (currentLevel + 1);
+
+            if (Money < costMoney)
+            {
+                error = $"Not enough money. Need {costMoney:F0} to upgrade to level {currentLevel + 1}.";
+                return false;
+            }
+
+            Money -= costMoney;
+            node.CurrentLevel++;
+            node.IsPurchased = true;
+            node.IsUnlocked = true;
+
+            foreach (var filter in Grid.Components.OfType<ElectronFilterComponent>())
+                filter.TimeReductionLevel = node.CurrentLevel;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
     }
 
     /// <summary>

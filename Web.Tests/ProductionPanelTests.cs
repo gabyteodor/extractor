@@ -26,7 +26,7 @@ public class ProductionPanelTests
         var html = await RenderPanel(state);
 
         Assert.That(html, Does.Contain("1 / 50 items"));
-        Assert.That(html, Does.Contain("1[1,0,0,0]"));
+        Assert.That(html, Does.Match(@"1\[\d,\d,\d,\d\]"));
         Assert.That(html, Does.Contain("Compound with 1 atom and 0 bonds."));
     }
 
@@ -87,7 +87,7 @@ public class ProductionPanelTests
 
         var html = await RenderPanel(state, (0, 0));
 
-        Assert.That(html, Does.Contain("Electrons / atom"));
+        Assert.That(html, Does.Contain("Max electrons"));
         Assert.That(html, Does.Contain("value=\"0:0\""));
         Assert.That(html, Does.Contain("Atom Producer (0, 0)"));
         Assert.That(html, Does.Not.Contain("/ 50 items"));

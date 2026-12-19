@@ -40,8 +40,9 @@ public class ProductionVisualStateTests
         var state = new GameStateService(includeStarterNetwork: true);
 
         state.Advance(2);
-        Assert.That(state.Connectors.Select(state.GetConnectionVisualState),
-            Is.All.EqualTo(ConnectionVisualState.Working));
+        var states = state.Connectors.Select(state.GetConnectionVisualState).ToArray();
+        Assert.That(states[1], Is.EqualTo(ConnectionVisualState.Working));
+        Assert.That(states[2], Is.EqualTo(ConnectionVisualState.Working));
 
         state.Advance(0.7);
         Assert.That(state.Connectors.Select(state.GetConnectionVisualState),
@@ -52,15 +53,18 @@ public class ProductionVisualStateTests
     public void ConnectionVisualState_FullContainer_IsBlockedEvenAfterTransfer()
     {
         var state = new GameStateService();
+        var emitter = new ElectronEmitter((-1, 0));
         var producer = new AtomProducer((0, 0));
         var container = new MatterContainer((1, 0), capacity: 1);
+        state.Grid.TryPlace(emitter);
         state.Grid.TryPlace(producer);
         state.Grid.TryPlace(container);
+        state.AddConnector(new Connector(emitter.Position, PortSide.Right, producer.Position, PortSide.Left,
+            Array.Empty<(int X, int Y)>()));
         var connector = new Connector(producer.Position, PortSide.Right, container.Position, PortSide.Left,
             Array.Empty<(int X, int Y)>());
         state.AddConnector(connector);
         producer.TryAddNucleus(1);
-        producer.TryAddElectron();
 
         state.Advance(1);
 

@@ -1,0 +1,73 @@
+How to read:
+Component	ID	Description (obvious)
+UPG = upgrade from the visual component
+TT = upgrade from techtree
+UI = what it should look, what can be changed by the user
+
+Production (GAME_SPEC_backup.md §4.2)
+Component	ID	Description
+Electron Emitter	EE	Produces electrons per second (4 electron outputs; no inputs)
+UPG=>16 levels, starts at lvl 1. Cost 10 per level. However this is not a general upgrade, each instance needs its own upgrade.
+TT=>no techtree
+UI=>current e/s
+
+Core Stabilizer	CS	Produces element X per second (2 element-X outputs; no inputs)
+UPG=>99 levels, starts at lvl 1. Cost (10*lvl)^2 per level. This is a general upgrade
+TT=>none
+UI=>current X. For change: A dropdown to select current X
+
+Atom Producer	AP	Combines EE and CS inputs into atoms (1–4 EE + 1 CS → 1 produced atom)
+UPG=>none
+TT=>change the odds
+UI=>current X and current e/s
+
+Atom Accelerator	AA	Slams 2 same-type atoms together to create a heavier atom (nucleus X→2X, electrons preserved)
+This is a timed operation. each slam takes 10s
+UPG=>none
+TT=>reduce time (1-99) levels each level is -0.01s
+UI=>input atoms
+
+Component	ID	Description
+Electron Filter	EF	Routes to success if per-side electron conditions are met
+This is a timed operation. each filter takes 10s
+UPG=>none
+TT=>reduce time (1-99) levels each level is -0.01s
+UI=>configured condition(s). For each side the following conditions can be selected: any (default), exact, less than, more than. For exact, less than, more than a number 0-4 should be specified. You can configure conditions for all sides. They are treated with AND.
+
+
+Nucleus Filter	NF	Routes to success if the nucleus number matches (electrons ignored)
+This is a timed operation. each filter takes 10s
+UPG=>none
+TT=>reduce time (1-99) levels each level is -0.01s
+UI=>configured condition(s). Can select: any (default), exact, less than, more than. For exact, less than, more than a number 1-99 should be specified. 
+
+
+The following have not been yet specified
+Compound Filters (IMPLEMENTATION_PLAN.md §3.2)
+
+Component	ID	Description
+Compound Number Filter	CNF	Detects if a compound contains an atom with a specific nucleus number
+Compound Length Filter	CLF	Determines the max atom count in a compound (threshold check)
+Compound Cyclic Filter	CCF	Detects cycles/loops in a compound’s link structure
+Compound Bound Filter	CBF	Checks electron bound count (1–4)
+Compound Shape Filter	CSF	Checks a compound’s grid footprint against a target shape
+
+Enhancer (GAME_SPEC_backup.md §4.4)
+
+Component	ID	Description
+Electron Enhancer	EH	Adds 1 electron to the Top area (1 input → 1 output)
+
+Transformation (GAME_SPEC_backup.md §4.5–4.7)
+
+Component	ID	Description
+Atomic Fuser	FZ	Fuses 2 atoms into 1 compound (random valid fusion direction)
+Compound Fuser	CF	Fuses 2 compounds using a 6-step fusion algorithm with overlap detection
+Rotator	ROT	Rotates electron areas: Top←Right, Right←Bottom, Bottom←Left, Left←Top
+Atom Mirror	MIR	Swaps Top and Bottom electrons
+Reverser	REV	Fully reverses all electron areas
+
+Win Condition / Other (mentioned in GAME_SPEC_backup.md)
+
+Component	ID	Description
+Pattern Match	PM	Win-condition component; checks a compound against a target pattern (nucleus, electron, shape, cyclic, bound)
+Container	CON	Stores atoms/compounds (1 input, 1 output) — described in the code catalog; mentioned in the spec as a container system

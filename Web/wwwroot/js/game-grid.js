@@ -33,10 +33,29 @@ async function onPointerDown(px, py) {
     if (moved) return;
 
     // Click on a connector to select it (deselects any component).
+    const port = portAt(px, py);
+    if (port) {
+        const role = determinePortRole(port);
+        if (!role) {
+            showNotice("Port is not connectable");
+            requestDraw();
+            return;
+        }
+        selectedConnector = null;
+        selectedInstance = null;
+        dotNet?.invokeMethodAsync("OnConnectorSelected", false, 0, 0, 0, 0, 0, 0);
+        dotNet?.invokeMethodAsync("OnInstanceSelected", false, 0, 0);
+        await dotNet?.invokeMethodAsync("OnPortClicked", port.x, port.y, port.side, role);
+        requestDraw();
+        return;
+    }
+
+    // Click on a connector to select it (deselects any component).
     const conn = connectorAt(px, py);
     if (conn) {
         selectedConnector = conn;
         selectedInstance = null;
+        dotNet?.invokeMethodAsync("OnConnectorSelected", true, conn.from.x, conn.from.y, conn.from.side, conn.to.x, conn.to.y, conn.to.side);
         dotNet?.invokeMethodAsync("OnInstanceSelected", false, 0, 0);
         requestDraw();
         return;
@@ -47,6 +66,7 @@ async function onPointerDown(px, py) {
     if (selected) {
         // Placement mode: clicking on grid to place component
         selectedConnector = null;
+        dotNet?.invokeMethodAsync("OnConnectorSelected", false, 0, 0, 0, 0, 0, 0);
         const cell = cellAt(px, py);
         const ok = await dotNet.invokeMethodAsync("OnCellClicked", cell.x, cell.y);
         flash = { x: cell.x, y: cell.y, ok, until: performance.now() + FLASH_MS };
@@ -60,10 +80,17 @@ async function onPointerDown(px, py) {
             dotNet?.invokeMethodAsync("OnInstanceSelected", true, comp.x, comp.y);
         }
         selectedConnector = null;
-    } else if (selectedInstance) {
-        // Click on empty space: deselect
-        selectedInstance = null;
-        dotNet?.invokeMethodAsync("OnInstanceSelected", false, 0, 0);
+        dotNet?.invokeMethodAsync("OnConnectorSelected", false, 0, 0, 0, 0, 0, 0);
+    } else {
+        // Click on empty space: deselect instance/connector
+        if (selectedConnector) {
+            selectedConnector = null;
+            dotNet?.invokeMethodAsync("OnConnectorSelected", false, 0, 0, 0, 0, 0, 0);
+        }
+        if (selectedInstance) {
+            selectedInstance = null;
+            dotNet?.invokeMethodAsync("OnInstanceSelected", false, 0, 0);
+        }
     }
 
     requestDraw();
@@ -311,6 +338,7 @@ function draw() {
     drawSelectedConnectors(toScreen, BASE_CELL, Math.max(3, CONNECTOR_WIDTH * s * 1.5), SELECTION_COLOR);
     drawDragGhost(s, cell, w, h);
     drawPortDots(ctx, connectors, toScreen, BASE_CELL, Math.max(2.5, 4 * s));
+    drawFilterPortIndicators(ctx, components, connectors, toScreen, s);
     drawPortHighlights(toScreen, s);
     drawInstanceRing(s, cell, w, h);
     if (selectionMode) drawSelectionRect(s, cell, w, h);
@@ -433,6 +461,39 @@ function drawDragGhost(s, cell, w, h) {
 
     const source = components.find(c => c.x === from.x && c.y === from.y);
     if (source) drawTile(source, x, y, cell, 0.65);
+}
+
+function drawFilterPortIndicators(ctx, components, connectors, toScreen, s) {
+    const radius = Math.max(6, 8 * s);
+    for (const comp of components) {
+        if (comp.typeId !== "EF" && comp.typeId !== "NF") continue;
+        const outs = connectors.filter(c => c.from.x === comp.x && c.from.y === comp.y);
+        if (outs.length === 0) continue;
+        // First output connector = success, second = fail (if present).
+        const successConn = outs[0];
+        const failConn = outs.length > 1 ? outs[1] : null;
+
+        const drawBadge = (conn, symbol, ringColor, textColor, fillColor) => {
+            const w = sideMidWorld(conn.from.x, conn.from.y, conn.from.side, BASE_CELL);
+            const p = toScreen(w.x, w.y);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+            ctx.fillStyle = fillColor;
+            ctx.fill();
+            ctx.lineWidth = Math.max(1, radius * 0.18);
+            ctx.strokeStyle = ringColor;
+            ctx.stroke();
+
+            ctx.fillStyle = textColor;
+            ctx.font = `700 ${Math.max(9, radius * 1.5)}px 'Segoe UI', sans-serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(symbol, p.x, p.y + radius * 0.05);
+        };
+
+        drawBadge(successConn, "✓", "#22c55e", "#22c55e", "rgba(15, 23, 42, 0.95)");
+        if (failConn) drawBadge(failConn, "✕", "#ef4444", "#ffffff", "rgba(239, 68, 68, 0.95)");
+    }
 }
 
 function drawPortHighlights(toScreen, s) {
@@ -745,6 +806,44 @@ export function init(canvasElement, dotNetRef) {
         }
     };
 
+    const onKeyDownEvent = (e) => {
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.isContentEditable)) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+        if (e.key === "Delete" || e.key === "Backspace") {
+            if (selectionMode && selectedInstances.length > 0) {
+                dotNet?.invokeMethodAsync("DeleteAllSelected");
+            } else if (selectedConnector) {
+                dotNet?.invokeMethodAsync("OnDeleteSelectedConnector",
+                    selectedConnector.from.x, selectedConnector.from.y, selectedConnector.from.side,
+                    selectedConnector.to.x, selectedConnector.to.y, selectedConnector.to.side);
+            } else if (selectedInstance) {
+                dotNet?.invokeMethodAsync("OnDeleteSelected");
+            }
+            e.preventDefault();
+        } else if (e.key === "Escape") {
+            dotNet?.invokeMethodAsync("OnCancelSelection");
+        } else if (e.key === "s" || e.key === "S") {
+            selectionMode = !selectionMode;
+            dotNet?.invokeMethodAsync("OnSelectionModeToggled", selectionMode);
+        }
+    };
+
+    const onContextMenuEvent = (e) => {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        const conn = connectorAt(px, py);
+        if (conn) {
+            dotNet?.invokeMethodAsync("OnConnectorRightClicked",
+                conn.from.x, conn.from.y, conn.from.side,
+                conn.to.x, conn.to.y, conn.to.side);
+        } else {
+            dotNet?.invokeMethodAsync("OnCancelSelection");
+        }
+    };
+
     listeners = {
         pointerdown: onPointerDownEvent,
         pointermove: onPointerMoveEvent,
@@ -752,7 +851,8 @@ export function init(canvasElement, dotNetRef) {
         pointercancel: onPointerCancelEvent,
         lostpointercapture: onPointerCancelEvent,
         pointerleave: onPointerLeave,
-        wheel: onWheelEvent
+        wheel: onWheelEvent,
+        contextmenu: onContextMenuEvent
     };
     canvas.addEventListener("pointerdown", listeners.pointerdown);
     canvas.addEventListener("pointermove", listeners.pointermove);
@@ -761,6 +861,11 @@ export function init(canvasElement, dotNetRef) {
     canvas.addEventListener("lostpointercapture", listeners.lostpointercapture);
     canvas.addEventListener("pointerleave", listeners.pointerleave);
     canvas.addEventListener("wheel", listeners.wheel, { passive: false });
+    canvas.addEventListener("contextmenu", listeners.contextmenu);
+
+    window.addEventListener("keydown", onKeyDownEvent);
+    // Store for cleanup.
+    listeners.keydown = onKeyDownEvent;
 
     resize();
 }
@@ -768,7 +873,11 @@ export function init(canvasElement, dotNetRef) {
 export function dispose() {
     if (!canvas || !listeners) return;
     for (const [event, listener] of Object.entries(listeners)) {
-        canvas.removeEventListener(event, listener);
+        if (event === "keydown") {
+            window.removeEventListener(event, listener);
+        } else {
+            canvas.removeEventListener(event, listener);
+        }
     }
     listeners = null;
     pointerIsDown = false;

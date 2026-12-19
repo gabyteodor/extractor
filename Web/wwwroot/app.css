@@ -345,7 +345,7 @@ a.active::before {
 
 /* Right column: info panel above toolbox */
 .game-side {
-    width: 280px;
+    width: 355px;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;

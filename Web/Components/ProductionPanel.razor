@@ -21,10 +21,10 @@
             <div><span>Level</span><strong>@emitter.UpgradeLevel / @ElectronEmitter.MaximumUpgradeLevel</strong></div>
             <div><span>Electron supply</span><strong>@emitter.ProductionRate.ToString("0") e/s per output</strong></div>
             <div><span>Maximum atom charge</span><strong>@emitter.MaximumAtomCharge</strong></div>
-            <div><span>Buffered</span><strong>@emitter.BufferedElectrons electrons</strong></div>
+
         </div>
         <button class="production-action" disabled="@(emitter.UpgradeLevel >= ElectronEmitter.MaximumUpgradeLevel)" @onclick="UpgradeEmitter">
-            @(emitter.UpgradeLevel >= ElectronEmitter.MaximumUpgradeLevel ? "Maximum level" : $"Upgrade to {emitter.MaximumAtomCharge * 2} e/s")
+            @(emitter.UpgradeLevel >= ElectronEmitter.MaximumUpgradeLevel ? "Maximum level" : $"Upgrade to {emitter.UpgradeLevel + 1} e/s — 10 money")
         </button>
     }
     else if (SelectedComponent is CoreStabilizer stabilizer)
@@ -32,7 +32,7 @@
         <div class="production-summary">
             <div><span>Nucleus</span><strong>@stabilizer.ElementType</strong></div>
             <div><span>Nucleus supply</span><strong>@stabilizer.ProductionRate.ToString("0") nuclei/s per output</strong></div>
-            <div><span>Buffered</span><strong>@stabilizer.BufferedNuclei nuclei · no electrons</strong></div>
+
             <div><span>State</span><strong>@stabilizer.State</strong></div>
             <div><span>Enhancer level</span><strong>@GameState.NucleusEnhancerLevel</strong></div>
         </div>
@@ -52,16 +52,9 @@
     else if (SelectedComponent is AtomProducer producer)
     {
         <div class="producer-recipe">
-            <CompoundView Compound="producer.CreatePreview()" AtomSize="80" />
             <div>
-                <label for="atom-charge">Electrons / atom</label>
-                <select id="atom-charge" class="production-selector" value="@producer.ElectronsPerAtom" @onchange="ConfigureProducer">
-                    @for (var charge = 1; charge <= GameState.GetAtomProducerChargeLimit(producer); charge++)
-                    {
-                        <option value="@charge">@charge</option>
-                    }
-                </select>
                 <span class="production-status">@producer.WaitingReason</span>
+                <div>Max electrons: @producer.MaximumElectronsPerAtom</div>
             </div>
         </div>
         <div class="production-progress" title="Synthesis cycle progress">
@@ -69,9 +62,128 @@
         </div>
         <div class="production-summary compact">
             <div><span>Nuclei</span><strong>@producer.NucleusBuffer</strong></div>
-            <div><span>Electrons</span><strong>@producer.ElectronBuffer</strong></div>
             <div><span>Output</span><strong>@producer.OutputBuffer</strong></div>
         </div>
+    }
+    else if (SelectedComponent is ElectronFilterComponent efFilter)
+    {
+        <div class="production-summary">
+            <div><span>Processing time</span><strong>@efFilter.ProcessingTimeSeconds.ToString("0.00") s</strong></div>
+            <div><span>Time reduction</span><strong>@efFilter.TimeReductionLevel / 99</strong></div>
+            <div><span>In flight / Success queued / Fail queued</span><strong>@efFilter.PendingCount / @efFilter.SuccessCount / @efFilter.FailCount</strong></div>
+        </div>
+        <div class="ef-side-grid">
+            <div class="ef-side ef-top">
+                <select class="production-selector ef-condition" value="@efFilter.TopMode" @onchange='e => OnFilterModeChanged(efFilter, "Top", e)'>
+                    <option value="any">any</option>
+                    <option value="exact">exact</option>
+                    <option value="less">less</option>
+                    <option value="more">more</option>
+                </select>
+                @if (efFilter.TopMode != "any")
+                {
+                    <select class="production-selector ef-value" value="@efFilter.TopValue" @onchange='e => OnFilterValueChanged(efFilter, "Top", e)'>
+                        <option value="0">0</option>
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                    </select>
+                }
+            </div>
+            <div class="ef-side ef-left">
+                <select class="production-selector ef-condition" value="@efFilter.LeftMode" @onchange='e => OnFilterModeChanged(efFilter, "Left", e)'>
+                    <option value="any">any</option>
+                    <option value="exact">exact</option>
+                    <option value="less">less</option>
+                    <option value="more">more</option>
+                </select>
+                @if (efFilter.LeftMode != "any")
+                {
+                    <select class="production-selector ef-value" value="@efFilter.LeftValue" @onchange='e => OnFilterValueChanged(efFilter, "Left", e)'>
+                        <option value="0">0</option>
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                    </select>
+                }
+            </div>
+            <div class="ef-center"></div>
+            <div class="ef-side ef-right">
+                <select class="production-selector ef-condition" value="@efFilter.RightMode" @onchange='e => OnFilterModeChanged(efFilter, "Right", e)'>
+                    <option value="any">any</option>
+                    <option value="exact">exact</option>
+                    <option value="less">less</option>
+                    <option value="more">more</option>
+                </select>
+                @if (efFilter.RightMode != "any")
+                {
+                    <select class="production-selector ef-value" value="@efFilter.RightValue" @onchange='e => OnFilterValueChanged(efFilter, "Right", e)'>
+                        <option value="0">0</option>
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                    </select>
+                }
+            </div>
+            <div class="ef-side ef-bottom">
+                <select class="production-selector ef-condition" value="@efFilter.BottomMode" @onchange='e => OnFilterModeChanged(efFilter, "Bottom", e)'>
+                    <option value="any">any</option>
+                    <option value="exact">exact</option>
+                    <option value="less">less</option>
+                    <option value="more">more</option>
+                </select>
+                @if (efFilter.BottomMode != "any")
+                {
+                    <select class="production-selector ef-value" value="@efFilter.BottomValue" @onchange='e => OnFilterValueChanged(efFilter, "Bottom", e)'>
+                        <option value="0">0</option>
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                    </select>
+                }
+            </div>
+        </div>
+        <button class="production-action" disabled="@(efFilter.TimeReductionLevel >= 99)" @onclick="UpgradeFilterTime">
+            @(efFilter.TimeReductionLevel >= 99 ? "Maximum reduction" : $"Upgrade time reduction — {50 * (efFilter.TimeReductionLevel + 1):F0} money")
+        </button>
+    }
+    else if (SelectedComponent is NucleusFilterComponent nfFilter)
+    {
+        <div class="production-summary">
+            <div><span>Processing time</span><strong>@nfFilter.ProcessingTimeSeconds.ToString("0.00") s</strong></div>
+            <div><span>Time reduction</span><strong>@nfFilter.TimeReductionLevel / 99</strong></div>
+            <div><span>In flight / Success queued / Fail queued</span><strong>@nfFilter.PendingCount / @nfFilter.SuccessCount / @nfFilter.FailCount</strong></div>
+        </div>
+        <div class="ef-side-grid">
+            <div class="ef-side ef-top">
+                <select class="production-selector ef-condition" value="@nfFilter.Mode" @onchange='e => OnNucleusFilterModeChanged(nfFilter, e)'>
+                    <option value="any">any</option>
+                    <option value="exact">exact</option>
+                    <option value="less">less</option>
+                    <option value="more">more</option>
+                </select>
+                @if (nfFilter.Mode != "any")
+                {
+                    <select class="production-selector ef-value" value="@nfFilter.Value" @onchange='e => OnNucleusFilterValueChanged(nfFilter, e)'>
+                        @for (var n = 1; n <= 99; n++)
+                        {
+                            <option value="@n">@n</option>
+                        }
+                    </select>
+                }
+            </div>
+            <div class="ef-side ef-left"></div>
+            <div class="ef-center"></div>
+            <div class="ef-side ef-right"></div>
+            <div class="ef-side ef-bottom"></div>
+        </div>
+        <button class="production-action" disabled="@(nfFilter.TimeReductionLevel >= 99)" @onclick="UpgradeNucleusFilterTime">
+            @(nfFilter.TimeReductionLevel >= 99 ? "Maximum reduction" : $"Upgrade time reduction — {50 * (nfFilter.TimeReductionLevel + 1):F0} money")
+        </button>
     }
     else if (SelectedComponent is MatterContainer container)
     {
@@ -131,7 +243,7 @@
     private string? error;
 
     private IEnumerable<Component> InspectableComponents => GameState.Grid.Components
-        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or MatterContainer)
+        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or MatterContainer)
         .OrderBy(component => component.Position.Y).ThenBy(component => component.Position.X);
 
     private Component? SelectedComponent => SelectedPosition is { } position
@@ -141,7 +253,7 @@
     private string SelectedKey => SelectedComponent is { } component ? Key(component) : string.Empty;
 
     private string NucleusEnhancerUpgradeLabel =>
-        $"Upgrade Nucleus Enhancer to level {GameState.NucleusEnhancerLevel + 1} — {50 * GameState.NucleusEnhancerLevel:F0} money";
+        $"Upgrade Nucleus Enhancer to level {GameState.NucleusEnhancerLevel + 1} — {(10 * GameState.NucleusEnhancerLevel) * (10 * GameState.NucleusEnhancerLevel):F0} money";
 
     private string StoreContainerTitle =>
         GameState.TechTree.GetNode(TechTree.EfficientHandlingId)?.IsPurchased == true
@@ -184,17 +296,94 @@
         }
     }
 
-    private async Task ConfigureProducer(ChangeEventArgs args)
-    {
-        if (SelectedPosition is not { } position || !int.TryParse(args.Value?.ToString(), out var charge)) return;
-        var response = await Mediator.Send(new ConfigureAtomProducerCommand(position.X, position.Y, charge));
-        error = response.Error;
-    }
-
     private async Task UpgradeEmitter()
     {
         if (SelectedPosition is not { } position) return;
         var response = await Mediator.Send(new UpgradeElectronEmitterCommand(position.X, position.Y));
+        error = response.Error;
+    }
+
+    private async Task OnFilterModeChanged(ElectronFilterComponent filter, string side, ChangeEventArgs e)
+    {
+        var mode = e.Value?.ToString() ?? "any";
+        int value = side switch
+        {
+            "Top" => filter.TopValue,
+            "Right" => filter.RightValue,
+            "Bottom" => filter.BottomValue,
+            _ => filter.LeftValue
+        };
+        await ConfigureFilterSide(filter, side, mode, value);
+    }
+
+    private async Task OnFilterValueChanged(ElectronFilterComponent filter, string side, ChangeEventArgs e)
+    {
+        var mode = side switch
+        {
+            "Top" => filter.TopMode,
+            "Right" => filter.RightMode,
+            "Bottom" => filter.BottomMode,
+            _ => filter.LeftMode
+        };
+        var value = int.TryParse(e.Value?.ToString(), out var v) ? v : 0;
+        await ConfigureFilterSide(filter, side, mode, value);
+    }
+
+    private async Task ConfigureFilterSide(ElectronFilterComponent filter, string side, string mode, int value)
+    {
+        if (SelectedPosition is not { } position) return;
+
+        var topMode = filter.TopMode;
+        var topValue = filter.TopValue;
+        var rightMode = filter.RightMode;
+        var rightValue = filter.RightValue;
+        var bottomMode = filter.BottomMode;
+        var bottomValue = filter.BottomValue;
+        var leftMode = filter.LeftMode;
+        var leftValue = filter.LeftValue;
+
+        switch (side)
+        {
+            case "Top": topMode = mode; topValue = value; break;
+            case "Right": rightMode = mode; rightValue = value; break;
+            case "Bottom": bottomMode = mode; bottomValue = value; break;
+            case "Left": leftMode = mode; leftValue = value; break;
+        }
+
+        var response = await Mediator.Send(new ConfigureElectronFilterCommand(
+            position.X, position.Y,
+            topMode, topValue,
+            rightMode, rightValue,
+            bottomMode, bottomValue,
+            leftMode, leftValue));
+        error = response.Error;
+    }
+
+    private async Task UpgradeFilterTime()
+    {
+        var response = await Mediator.Send(new UpgradeElectronFilterTimeCommand());
+        error = response.Error;
+    }
+
+    private async Task OnNucleusFilterModeChanged(NucleusFilterComponent filter, ChangeEventArgs e)
+    {
+        if (SelectedPosition is not { } position) return;
+        var mode = e.Value?.ToString() ?? "any";
+        var response = await Mediator.Send(new ConfigureNucleusFilterCommand(position.X, position.Y, mode, filter.Value));
+        error = response.Error;
+    }
+
+    private async Task OnNucleusFilterValueChanged(NucleusFilterComponent filter, ChangeEventArgs e)
+    {
+        if (SelectedPosition is not { } position) return;
+        var value = int.TryParse(e.Value?.ToString(), out var v) ? v : 1;
+        var response = await Mediator.Send(new ConfigureNucleusFilterCommand(position.X, position.Y, filter.Mode, value));
+        error = response.Error;
+    }
+
+    private async Task UpgradeNucleusFilterTime()
+    {
+        var response = await Mediator.Send(new UpgradeNucleusFilterTimeCommand());
         error = response.Error;
     }
 
@@ -231,3 +420,4 @@
 
     public void Dispose() => GameState.Changed -= OnGameStateChanged;
 }
+

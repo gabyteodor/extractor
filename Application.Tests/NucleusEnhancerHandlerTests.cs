@@ -23,7 +23,7 @@ public class NucleusEnhancerHandlerTests
         {
             Assert.That(response.Success, Is.True);
             Assert.That(response.NewLevel, Is.EqualTo(2));
-            Assert.That(response.RemainingMoney, Is.EqualTo(50));
+            Assert.That(response.RemainingMoney, Is.EqualTo(0));
             Assert.That(gameState.NucleusEnhancerLevel, Is.EqualTo(2));
         });
     }
@@ -31,17 +31,17 @@ public class NucleusEnhancerHandlerTests
     [Test]
     public async Task UpgradeNucleusEnhancerHandler_SecondUpgrade_CostsScaledByLevel()
     {
-        var gameState = new GameStateService { Money = 200 };
+        var gameState = new GameStateService { Money = 500 };
         var handler = new UpgradeNucleusEnhancerHandler(gameState);
 
-        await handler.Handle(new UpgradeNucleusEnhancerCommand(), CancellationToken.None); // 1→2, cost 50
-        var response = await handler.Handle(new UpgradeNucleusEnhancerCommand(), CancellationToken.None); // 2→3, cost 100
+        await handler.Handle(new UpgradeNucleusEnhancerCommand(), CancellationToken.None); // 1→2, cost 100
+        var response = await handler.Handle(new UpgradeNucleusEnhancerCommand(), CancellationToken.None); // 2→3, cost 400
 
         Assert.Multiple(() =>
         {
             Assert.That(response.Success, Is.True);
             Assert.That(response.NewLevel, Is.EqualTo(3));
-            Assert.That(response.RemainingMoney, Is.EqualTo(50));
+            Assert.That(response.RemainingMoney, Is.EqualTo(0));
             Assert.That(gameState.NucleusEnhancerLevel, Is.EqualTo(3));
         });
     }

@@ -216,6 +216,32 @@ public class TechTree
             IsRepeatable = true
         };
 
+        // Electron Filter time reduction: repeatable upgrade that reduces EF processing time by 0.01s per level.
+        _nodes["ef_time_reduction"] = new TechNode(
+            "ef_time_reduction",
+            "EF Time Reduction",
+            "Reduces Electron Filter processing time by 0.01s per level (max 99).",
+            costAtoms: 0,
+            costMoney: 50,
+            prerequisites: null)
+        {
+            IsUnlocked = true,
+            IsRepeatable = true
+        };
+
+        // Nucleus Filter time reduction: repeatable upgrade that reduces NF processing time by 0.01s per level.
+        _nodes["nf_time_reduction"] = new TechNode(
+            "nf_time_reduction",
+            "NF Time Reduction",
+            "Reduces Nucleus Filter processing time by 0.01s per level (max 99).",
+            costAtoms: 0,
+            costMoney: 50,
+            prerequisites: null)
+        {
+            IsUnlocked = true,
+            IsRepeatable = true
+        };
+
         // Tier 4: Inventory upgrades
         _nodes["inventory11"] = new TechNode(
             "inventory11",

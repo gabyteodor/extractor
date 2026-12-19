@@ -182,7 +182,13 @@ public partial class GameStateService
             }
 
             var currentLevel = NucleusEnhancerLevel;
-            var costMoney = 50 * currentLevel;
+            if (currentLevel >= 99)
+            {
+                error = "Nucleus Enhancer is already at the maximum level (99).";
+                return false;
+            }
+
+            var costMoney = (10 * currentLevel) * (10 * currentLevel);
 
             if (Money < costMoney)
             {
