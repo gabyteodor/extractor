@@ -316,6 +316,14 @@
             <strong>@container.Count / @container.Capacity items</strong>
             <span>@container.StoredAtomCount atoms</span>
         </div>
+        @if (container.IsFull)
+        {
+            <button class="production-action container-store-action"
+                    title="@StoreContainerTitle"
+                    @onclick="StoreContainer">
+                Move to inventory
+            </button>
+        }
         @if (container.Count == 0)
         {
             <p class="production-empty">Waiting for the first atom…</p>
@@ -335,14 +343,6 @@
                     </div>
                 }
             </div>
-        }
-        @if (container.IsFull)
-        {
-            <button class="production-action container-store-action"
-                    title="@StoreContainerTitle"
-                    @onclick="StoreContainer">
-                Move to inventory
-            </button>
         }
     }
 

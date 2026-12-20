@@ -65,6 +65,8 @@ public class ProductionPanelTests
 
         Assert.That(html, Does.Contain("Move to inventory"));
         Assert.That(html, Does.Contain("1 / 1 items"));
+        // The action sits above the compound preview, not below it.
+        Assert.That(html.IndexOf("Move to inventory"), Is.LessThan(html.IndexOf("Compound with 1 atom")));
     }
 
     [Test]
