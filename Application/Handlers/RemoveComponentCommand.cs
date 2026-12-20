@@ -44,9 +44,15 @@ public class RemoveComponentHandler : IRequestHandler<RemoveComponentCommand, Re
     /// <returns>The removal result.</returns>
     public Task<RemoveComponentResponse> Handle(RemoveComponentCommand request, CancellationToken cancellationToken)
     {
-        if (_gameState.Grid.GetAt(request.X, request.Y) is null)
+        var component = _gameState.Grid.GetAt(request.X, request.Y);
+        if (component is null)
         {
             return Task.FromResult(new RemoveComponentResponse(false, $"No component at ({request.X}, {request.Y})"));
+        }
+
+        if (component.IsLocked)
+        {
+            return Task.FromResult(new RemoveComponentResponse(false, $"Component at ({request.X}, {request.Y}) is locked"));
         }
 
         _gameState.Grid.RemoveAt(request.X, request.Y);

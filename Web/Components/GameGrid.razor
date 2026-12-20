@@ -304,6 +304,10 @@
             await PushConnectors();
             await PushSelectedConnector();
         }
+        else
+        {
+            notice = response.Error;
+        }
 
         return response.Success;
     }
@@ -438,8 +442,12 @@
             }
         }
 
+        // Area selection changed: drop any stale single-connector highlight.
+        selectedConnector = null;
+
         await PushSelectedInstances();
         await PushSelectedConnectors();
+        await PushSelectedConnector();
         SafeStateHasChanged();
     }
 
@@ -451,10 +459,12 @@
     {
         selectedInstances.Clear();
         selectedConnectors.Clear();
+        selectedConnector = null;
         selectionMode = false;
         await PushSelectionMode(false);
         await PushSelectedInstances();
         await PushSelectedConnectors();
+        await PushSelectedConnector();
         await SelectionModeChanged.InvokeAsync(false);
         await SelectedPositionChanged.InvokeAsync(null);
         SafeStateHasChanged();
@@ -476,6 +486,10 @@
 
         foreach (var (x, y) in positions)
         {
+            // Locked components are never deleted, even during a bulk delete.
+            var component = GameState.Grid.GetAt(x, y);
+            if (component is not null && component.IsLocked) continue;
+
             GameState.Grid.RemoveAt(x, y);
             GameState.RemoveConnectorsTouching(x, y);
         }
@@ -495,6 +509,57 @@
     /// <param name="hasValue">Whether an instance is selected.</param>
     /// <param name="x">The selected component cell column.</param>
     /// <param name="y">The selected component cell row.</param>
+    [JSInvokable]
+    public async Task OnToggleLock(int x, int y)
+    {
+        var component = GameState.Grid.GetAt(x, y);
+        if (component is null) return;
+
+        component.IsLocked = !component.IsLocked;
+        await PushComponents();
+        SafeStateHasChanged();
+    }
+
+    /// <summary>
+    /// Toggles the lock state for all currently selected instances in multi-selection.
+    /// All unlocked -> all locked; all locked -> all unlocked; mixed -> all locked.
+    /// </summary>
+    private async Task ToggleSelectedLocksAsync()
+    {
+        if (selectedInstances.Count == 0) return;
+
+        var allLocked = selectedInstances.All(pos =>
+            GameState.Grid.GetAt(pos.X, pos.Y)?.IsLocked == true);
+        var newLocked = !allLocked;
+
+        foreach (var (x, y) in selectedInstances)
+        {
+            var component = GameState.Grid.GetAt(x, y);
+            if (component is not null) component.IsLocked = newLocked;
+        }
+
+        await PushComponents();
+        SafeStateHasChanged();
+    }
+
+    [JSInvokable]
+    public Task OnToggleLockSelection() => ToggleSelectedLocksAsync();
+
+    [JSInvokable]
+    public Task OnToggleSelectedLock() => ToggleSelectedLocksAsync();
+
+    [JSInvokable]
+    public Task ToggleLockSelected() => ToggleSelectedLocksAsync();
+
+    [JSInvokable]
+    public Task ToggleSelectedLock() => ToggleSelectedLocksAsync();
+
+    [JSInvokable]
+    public Task OnLockSelected() => ToggleSelectedLocksAsync();
+
+    [JSInvokable]
+    public Task LockSelected() => ToggleSelectedLocksAsync();
+
     [JSInvokable]
     public async Task OnInstanceSelected(bool hasValue, int x, int y)
     {
@@ -540,10 +605,14 @@
         if (response.Success)
         {
             selectedInstance = (toX, toY);
+            // Moving a component re-routes its connectors; drop any stale
+            // single-connector highlight whose coordinates may no longer match.
+            selectedConnector = null;
             notice = null;
             await PushComponents();
             await PushConnectors();
             await PushInstance();
+            await PushSelectedConnector();
             await SelectedPositionChanged.InvokeAsync(selectedInstance);
         }
         else
@@ -574,6 +643,10 @@
             await PushInstance();
             await SelectedPositionChanged.InvokeAsync(null);
         }
+        else
+        {
+            notice = response.Error;
+        }
 
         return response.Success;
     }
@@ -591,8 +664,8 @@
     [JSInvokable]
     public async Task<bool> OnDeleteSelectedConnector(int fromX, int fromY, int fromSide, int toX, int toY, int toSide)
     {
-        if (selectedConnector is null) return false;
-
+        // Use the supplied coordinates rather than relying solely on the synced
+        // selectedConnector field, so deletion still works if sync was missed.
         var response = GameState.RemoveConnectorAt(fromX, fromY, (PortSide)fromSide, toX, toY, (PortSide)toSide);
         if (response)
         {
@@ -600,6 +673,10 @@
             notice = null;
             await PushConnectors();
             await PushSelectedConnector();
+        }
+        else
+        {
+            notice = "No connector between the selected ports";
         }
 
         return response;
@@ -700,6 +777,7 @@
                     maxConnectors = c.MaxConnectors,
                     showPortWarning = GameState.HasMissingInputsAndNoOutputs(c),
                     isFull = c is MatterContainer { IsFull: true },
+                    isLocked = c.IsLocked,
                     isBlocked = GameStateService.IsComponentBlocked(c),
                     inputs = new
                     {

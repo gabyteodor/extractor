@@ -39,6 +39,21 @@ public class RemoveComponentHandlerTests
     }
 
     [Test]
+    public async Task RemoveComponentHandler_LockedComponent_ReturnsFailure()
+    {
+        var gameState = StateWithConnectedPair();
+        gameState.Grid.GetAt(0, 0)!.IsLocked = true;
+        var handler = new RemoveComponentHandler(gameState);
+
+        var response = await handler.Handle(new RemoveComponentCommand(0, 0), CancellationToken.None);
+
+        Assert.That(response.Success, Is.False);
+        Assert.That(response.Error, Does.Contain("locked"));
+        Assert.That(gameState.Grid.GetAt(0, 0), Is.Not.Null);
+        Assert.That(gameState.Connectors.Count, Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task RemoveComponentHandler_EmptyCell_ReturnsFailure()
     {
         var gameState = StateWithConnectedPair();

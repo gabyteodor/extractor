@@ -58,6 +58,11 @@ public class MoveComponentHandler : IRequestHandler<MoveComponentCommand, MoveCo
             return Task.FromResult(new MoveComponentResponse(false, $"No component at ({from.X}, {from.Y})"));
         }
 
+        if (component.IsLocked)
+        {
+            return Task.FromResult(new MoveComponentResponse(false, $"Component at ({from.X}, {from.Y}) is locked"));
+        }
+
         if (from == to)
         {
             return Task.FromResult(new MoveComponentResponse(true));

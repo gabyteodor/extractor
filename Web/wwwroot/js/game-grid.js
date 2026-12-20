@@ -402,6 +402,16 @@ function drawTile(c, x, y, cell, alpha) {
         ctx.fillStyle = "#94a3b8";
         ctx.fillText(c.typeId, x + cell / 2, y + cell * 0.82);
     }
+
+    if (c.isLocked) {
+        ctx.fillStyle = "#f59e0b";
+        ctx.font = `${Math.max(10, cell * 0.28)}px 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif`;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "bottom";
+        ctx.fillText("🔒", x + cell - 2, y + cell - 2);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+    }
     ctx.globalAlpha = 1;
 }
 
@@ -826,6 +836,12 @@ export function init(canvasElement, dotNetRef) {
         } else if (e.key === "s" || e.key === "S") {
             selectionMode = !selectionMode;
             dotNet?.invokeMethodAsync("OnSelectionModeToggled", selectionMode);
+        } else if (e.key === "l" || e.key === "L") {
+            if (selectionMode && selectedInstances.length > 0) {
+                dotNet?.invokeMethodAsync("OnToggleLockSelection");
+            } else if (selectedInstance) {
+                dotNet?.invokeMethodAsync("OnToggleLock", selectedInstance.x, selectedInstance.y);
+            }
         }
     };
 

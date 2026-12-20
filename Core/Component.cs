@@ -83,6 +83,11 @@ public class Component
     public ComponentState State { get; set; }
 
     /// <summary>
+    /// Whether the component is locked. A locked component cannot be moved or deleted.
+    /// </summary>
+    public bool IsLocked { get; set; }
+
+    /// <summary>
     /// Creates a new Component with the specified properties.
     /// </summary>
     /// <param name="typeId">The component type identifier.</param>
@@ -187,7 +192,7 @@ public class Component
     public bool Equals(Component? other)
     {
         if (other is null) return false;
-        return TypeId == other.TypeId && Tier == other.Tier && Position.Equals(other.Position) && Rotation == other.Rotation && Inputs.Equals(other.Inputs) && Outputs.Equals(other.Outputs) && State == other.State;
+        return TypeId == other.TypeId && Tier == other.Tier && Position.Equals(other.Position) && Rotation == other.Rotation && Inputs.Equals(other.Inputs) && Outputs.Equals(other.Outputs) && State == other.State && IsLocked == other.IsLocked;
     }
 
     public override bool Equals(object? obj)
@@ -197,6 +202,6 @@ public class Component
 
     public override int GetHashCode()
     {
-        return HashCode.Combine(TypeId, Tier, Position, Rotation, Inputs, Outputs, State);
+        return HashCode.Combine(TypeId, Tier, Position, Rotation, Inputs, Outputs, State, IsLocked);
     }
 }

@@ -102,6 +102,21 @@ public class MoveComponentHandlerTests
     }
 
     [Test]
+    public async Task MoveComponentHandler_LockedComponent_FailsAndKeepsState()
+    {
+        var gameState = StateWithConnectedPair();
+        gameState.Grid.GetAt(0, 0)!.IsLocked = true;
+        var handler = new MoveComponentHandler(gameState);
+
+        var response = await handler.Handle(new MoveComponentCommand(0, 0, 0, 2), CancellationToken.None);
+
+        Assert.That(response.Success, Is.False);
+        Assert.That(response.Error, Does.Contain("locked"));
+        Assert.That(gameState.Grid.GetAt(0, 0), Is.Not.Null);
+        Assert.That(gameState.Connectors.Count, Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task MoveComponentHandler_MissingSource_ReturnsFailure()
     {
         var gameState = StateWithConnectedPair();

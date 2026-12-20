@@ -112,10 +112,33 @@
 - All selection indicators scale with the zoom level.
 
 #### 21.5 Actions on Selection
-- **Delete / Backspace** removes every selected component and all connections touching them, then clears the selection.
+- **Delete / Backspace** removes every selected component and all connections touching them, then clears the selection. Locked components are skipped and remain on the grid.
 - **Escape** clears the selection and exits selection mode.
 - Entering selection mode cancels any active component placement and deselects any single component or connector.
 - Selecting a toolbox component while in selection mode exits selection mode.
 
 #### 21.6 Scaling
 - Selection rectangles, rings, and strokes scale with the canvas zoom level so they remain proportional to grid cells at all 5 zoom levels.
+
+---
+
+### 22. Component Lock
+
+**Purpose:** Prevent accidental movement or deletion of a placed component.
+
+#### 22.1 Lock State
+- Every `Component` has an `IsLocked` boolean (default `false`).
+- A locked component cannot be moved: `MoveComponentHandler` rejects the move with an error containing "locked".
+- A locked component cannot be deleted: `RemoveComponentHandler` rejects the deletion with an error containing "locked".
+
+#### 22.2 Visual Indicator
+- Locked components display a lock indicator in the bottom-right corner of their cell on the canvas.
+- The indicator is drawn in amber and scales with the zoom level.
+
+#### 22.3 Toggling
+- Press `L` with a component selected to toggle its lock state.
+- Press `L` with multiple components selected (area selection) to toggle their lock state together:
+  - If all are unlocked, all become locked.
+  - If all are locked, all become unlocked.
+  - If mixed, all become locked.
+- Toggling updates the canvas immediately.
