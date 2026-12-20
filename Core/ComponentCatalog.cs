@@ -33,7 +33,7 @@ public static class ComponentCatalog
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
         new("AA", "Atom Accelerator", ComponentCategory.Production, "💥", "aa_unlock", availableAtStart: true,
             description: "Fuses 2 same-type atoms into 1 atom with nucleus X→2X using linear probability. 2X must be < 100.",
-            inputs: (true, true, true, true), outputs: (false, false, false, false), maxConnectors: 3),
+            inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
 
         // Filters (Spec 4.3 and 4.9)
         new("EF", "Electron Filter", ComponentCategory.Filters, "🎛️", availableAtStart: true,

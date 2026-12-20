@@ -185,6 +185,74 @@
             @(nfFilter.TimeReductionLevel >= 99 ? "Maximum reduction" : $"Upgrade time reduction — {50 * (nfFilter.TimeReductionLevel + 1):F0} money")
         </button>
     }
+    else if (SelectedComponent is RotatorComponent rotator)
+    {
+        <div class="production-summary">
+            <div><span>Direction</span><strong>@rotator.Direction</strong></div>
+            <div><span>Input queued</span><strong>@rotator.InputCount</strong></div>
+            <div><span>Output queued</span><strong>@rotator.OutputCount</strong></div>
+            <div><span>Last transformed</span></div>
+            @if (rotator.LastTransformed is not null)
+            {
+                <CompoundView Compound="rotator.LastTransformed" AtomSize="56" BondLength="8" />
+            }
+            else
+            {
+                <strong>—</strong>
+            }
+        </div>
+        <div>
+            <label for="rotator-direction">Direction</label>
+            <select id="rotator-direction" class="production-selector" value="@rotator.Direction" @onchange="ConfigureRotator">
+                <option value="clockwise">Clockwise</option>
+                <option value="counterclockwise">Counter-clockwise</option>
+            </select>
+        </div>
+    }
+    else if (SelectedComponent is MirrorComponent mirror)
+    {
+        <div class="production-summary">
+            <div><span>Input queued</span><strong>@mirror.InputCount</strong></div>
+            <div><span>Output queued</span><strong>@mirror.OutputCount</strong></div>
+            <div><span>Last transformed</span></div>
+            @if (mirror.LastTransformed is not null)
+            {
+                <CompoundView Compound="mirror.LastTransformed" AtomSize="56" BondLength="8" />
+            }
+            else
+            {
+                <strong>—</strong>
+            }
+        </div>
+    }
+    else if (SelectedComponent is ReverserComponent reverser)
+    {
+        <div class="production-summary">
+            <div><span>Input queued</span><strong>@reverser.InputCount</strong></div>
+            <div><span>Output queued</span><strong>@reverser.OutputCount</strong></div>
+            <div><span>Last transformed</span></div>
+            @if (reverser.LastTransformed is not null)
+            {
+                <CompoundView Compound="reverser.LastTransformed" AtomSize="56" BondLength="8" />
+            }
+            else
+            {
+                <strong>—</strong>
+            }
+        </div>
+    }
+    else if (SelectedComponent is AtomAcceleratorComponent aaFilter)
+    {
+        <div class="production-summary">
+            <div><span>Processing time</span><strong>@aaFilter.ProcessingTimeSeconds.ToString("0.00") s</strong></div>
+            <div><span>Time reduction</span><strong>@aaFilter.TimeReductionLevel / 99</strong></div>
+            <div><span>Input atoms</span><strong>@aaFilter.InputCount</strong></div>
+            <div><span>Output queued</span><strong>@aaFilter.OutputCount</strong></div>
+        </div>
+        <button class="production-action" disabled="@(aaFilter.TimeReductionLevel >= 99)" @onclick="UpgradeAtomAcceleratorTime">
+            @(aaFilter.TimeReductionLevel >= 99 ? "Maximum reduction" : $"Upgrade time reduction — {50 * (aaFilter.TimeReductionLevel + 1):F0} money")
+        </button>
+    }
     else if (SelectedComponent is MatterContainer container)
     {
         <div class="container-heading">
@@ -243,7 +311,7 @@
     private string? error;
 
     private IEnumerable<Component> InspectableComponents => GameState.Grid.Components
-        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or MatterContainer)
+        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or AtomAcceleratorComponent or RotatorComponent or MirrorComponent or ReverserComponent or MatterContainer)
         .OrderBy(component => component.Position.Y).ThenBy(component => component.Position.X);
 
     private Component? SelectedComponent => SelectedPosition is { } position
@@ -384,6 +452,20 @@
     private async Task UpgradeNucleusFilterTime()
     {
         var response = await Mediator.Send(new UpgradeNucleusFilterTimeCommand());
+        error = response.Error;
+    }
+
+    private async Task UpgradeAtomAcceleratorTime()
+    {
+        var response = await Mediator.Send(new UpgradeAtomAcceleratorTimeCommand());
+        error = response.Error;
+    }
+
+    private async Task ConfigureRotator(ChangeEventArgs args)
+    {
+        if (SelectedPosition is not { } position) return;
+        var direction = args.Value?.ToString() ?? "clockwise";
+        var response = await Mediator.Send(new ConfigureRotatorCommand(position.X, position.Y, direction));
         error = response.Error;
     }
 

@@ -61,7 +61,7 @@ public class AaResult
 /// Atom Accelerator component that fuses 2 same-type atoms into one atom
 /// with a linear probability distribution.
 /// </summary>
-public class AtomAccelerator : Component
+public class AtomAccelerator : AtomAcceleratorComponent
 {
     /// <summary>
     /// The minimum nucleus number allowed as input.
@@ -89,10 +89,7 @@ public class AtomAccelerator : Component
     /// <param name="position">The grid position.</param>
     /// <param name="rotation">The rotation in degrees.</param>
     public AtomAccelerator((int X, int Y) position, int rotation = 0)
-        : base("AA", 15, position, rotation,
-            inputs: (1, 1, 1, 1), // Needs 1 electron per side from each atom
-            outputs: (0, 0, 0, 0), // No outputs (consumed)
-            maxConnectors: 4)
+        : base(position, rotation)
     {
         TypeId = "AA";
         Tier = 15;
@@ -170,10 +167,9 @@ public class AtomAccelerator : Component
     /// Updates the component state (called per game tick).
     /// </summary>
     /// <param name="elapsedSeconds">Time elapsed since last update.</param>
-    public void Update(double elapsedSeconds)
+    public new void Update(double elapsedSeconds)
     {
-        // AA doesn't have continuous production - it's a one-time operation
-        State = ComponentState.Idle;
+        base.Update(elapsedSeconds);
     }
 
     public override string ToString()

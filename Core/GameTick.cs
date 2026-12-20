@@ -59,7 +59,7 @@ public class GameTick
             throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
         var byPosition = _components.ToDictionary(component => component.Position);
         ComponentsProcessed = _components.Count(component =>
-            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent);
+            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or AtomAcceleratorComponent or RotatorComponent or MirrorComponent or ReverserComponent);
         AtomsProduced = 0;
         _transferredByConnector.Clear();
 
@@ -86,6 +86,21 @@ public class GameTick
         var transferred = Transfer(byPosition);
         foreach (var producer in _components.OfType<AtomProducer>())
         {
+            // Backpressure: do not produce when all connected output containers are full,
+            // so completed atoms are not retained in the producer's output buffer.
+            var outputConnectors = _connectors.Where(c => c.From == producer.Position).ToList();
+            var connectedContainers = outputConnectors
+                .Select(c => byPosition.TryGetValue(c.To, out var target) ? target as MatterContainer : null)
+                .Where(container => container is not null)
+                .Cast<MatterContainer>()
+                .ToList();
+
+            if (connectedContainers.Count > 0 && connectedContainers.All(container => container.IsFull))
+            {
+                producer.State = ComponentState.WaitingOutput;
+                continue;
+            }
+
             producer.SetMaximumElectronsPerAtom(GetMaximumElectronsPerAtom(byPosition, _connectors, producer));
             AtomsProduced += producer.Produce(elapsedSeconds);
         }
@@ -184,6 +199,155 @@ public class GameTick
                 {
                     if (!failContainer.TryAdd(matter)) break;
                     RecordTransfer(outputs[1]);
+                    transferred++;
+                }
+            }
+        }
+
+        // Atom Accelerator: enqueue, process, route.
+        foreach (var accelerator in _components.OfType<AtomAcceleratorComponent>())
+        {
+            foreach (var connector in _connectors.Where(c => c.To == accelerator.Position))
+            {
+                if (!byPosition.TryGetValue(connector.From, out var source) || source is not AtomProducer producer)
+                    continue;
+
+                // Backpressure: only accept new input when the accelerator is idle (not processing).
+                if (accelerator.IsIdle)
+                {
+                    var matter = producer.TakeOutput();
+                    if (matter is not null)
+                    {
+                        accelerator.EnqueueInput(matter);
+                        RecordTransfer(connector);
+                        transferred++;
+                    }
+                }
+            }
+            accelerator.Update(elapsedSeconds);
+        }
+
+        foreach (var accelerator in _components.OfType<AtomAcceleratorComponent>())
+        {
+            var outputs = _connectors.Where(c => c.From == accelerator.Position).ToList();
+            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target) &&
+                target is MatterContainer container)
+            {
+                while (!container.IsFull && accelerator.TryTakeOutput(out var matter) && matter is not null)
+                {
+                    if (!container.TryAdd(matter)) break;
+                    RecordTransfer(outputs[0]);
+                    transferred++;
+                }
+            }
+        }
+
+        // Rotator: enqueue, process, route.
+        foreach (var rotator in _components.OfType<RotatorComponent>())
+        {
+            foreach (var connector in _connectors.Where(c => c.To == rotator.Position))
+            {
+                if (!byPosition.TryGetValue(connector.From, out var source) || source is not AtomProducer producer)
+                    continue;
+
+                if (rotator.IsIdle)
+                {
+                    var matter = producer.TakeOutput();
+                    if (matter is not null)
+                    {
+                        rotator.EnqueueInput(matter);
+                        RecordTransfer(connector);
+                        transferred++;
+                    }
+                }
+            }
+            rotator.Update(elapsedSeconds);
+        }
+
+        foreach (var rotator in _components.OfType<RotatorComponent>())
+        {
+            var outputs = _connectors.Where(c => c.From == rotator.Position).ToList();
+            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target) &&
+                target is MatterContainer container)
+            {
+                while (!container.IsFull && rotator.TryTakeOutput(out var matter) && matter is not null)
+                {
+                    if (!container.TryAdd(matter)) break;
+                    RecordTransfer(outputs[0]);
+                    transferred++;
+                }
+            }
+        }
+
+        // Mirror: enqueue, process, route.
+        foreach (var mirror in _components.OfType<MirrorComponent>())
+        {
+            foreach (var connector in _connectors.Where(c => c.To == mirror.Position))
+            {
+                if (!byPosition.TryGetValue(connector.From, out var source) || source is not AtomProducer producer)
+                    continue;
+
+                if (mirror.IsIdle)
+                {
+                    var matter = producer.TakeOutput();
+                    if (matter is not null)
+                    {
+                        mirror.EnqueueInput(matter);
+                        RecordTransfer(connector);
+                        transferred++;
+                    }
+                }
+            }
+            mirror.Update(elapsedSeconds);
+        }
+
+        foreach (var mirror in _components.OfType<MirrorComponent>())
+        {
+            var outputs = _connectors.Where(c => c.From == mirror.Position).ToList();
+            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target) &&
+                target is MatterContainer container)
+            {
+                while (!container.IsFull && mirror.TryTakeOutput(out var matter) && matter is not null)
+                {
+                    if (!container.TryAdd(matter)) break;
+                    RecordTransfer(outputs[0]);
+                    transferred++;
+                }
+            }
+        }
+
+        // Reverser: enqueue, process, route.
+        foreach (var reverser in _components.OfType<ReverserComponent>())
+        {
+            foreach (var connector in _connectors.Where(c => c.To == reverser.Position))
+            {
+                if (!byPosition.TryGetValue(connector.From, out var source) || source is not AtomProducer producer)
+                    continue;
+
+                if (reverser.IsIdle)
+                {
+                    var matter = producer.TakeOutput();
+                    if (matter is not null)
+                    {
+                        reverser.EnqueueInput(matter);
+                        RecordTransfer(connector);
+                        transferred++;
+                    }
+                }
+            }
+            reverser.Update(elapsedSeconds);
+        }
+
+        foreach (var reverser in _components.OfType<ReverserComponent>())
+        {
+            var outputs = _connectors.Where(c => c.From == reverser.Position).ToList();
+            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target) &&
+                target is MatterContainer container)
+            {
+                while (!container.IsFull && reverser.TryTakeOutput(out var matter) && matter is not null)
+                {
+                    if (!container.TryAdd(matter)) break;
+                    RecordTransfer(outputs[0]);
                     transferred++;
                 }
             }

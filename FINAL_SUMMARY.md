@@ -46,6 +46,10 @@ All 4 test projects build with **0 errors** and **all tests pass**:
 - **CoreStabilizer.cs**: CS, Tier 2, 2 outputs, ElementType property
 - **AtomProducer.cs**: AP, Tier 3, EE+CS inputs, 15/45/35/4/1 distribution
 - **AtomAccelerator.cs**: AA, Tier 15, 2 same-type atoms → X→2X nucleus, linear probability, 2X<100
+- **AtomAcceleratorComponent.cs**: Placeable AA with timed processing (10s base), input queue for 2 same-type atoms, output queue, tech time reduction, GameTick routing
+- **RotatorComponent.cs**: ROT, Tier 1, rotates electron areas clockwise or counter-clockwise, configurable direction, GameTick routing
+- **MirrorComponent.cs**: MIR, Tier 1, swaps Top and Bottom electrons, GameTick routing
+- **ReverserComponent.cs**: REV, Tier 1, fully reverses electron areas, GameTick routing
 
 ### Fusion Components
 - **CompoundNotation.cs**: LinkDirection (Horizontal/Vertical), Compound parser, Compound class

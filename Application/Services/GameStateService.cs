@@ -220,6 +220,72 @@ public partial class GameStateService
         return true;
     }
 
+    /// <summary>
+    /// Upgrades the global Atom Accelerator processing-time reduction.
+    /// </summary>
+    public bool TryUpgradeAtomAcceleratorTime(out string? error)
+    {
+        error = null;
+        lock (_syncRoot)
+        {
+            var node = TechTree.GetNode("aa_time_reduction");
+            if (node is null)
+            {
+                error = "Atom Accelerator time reduction tech node not found.";
+                return false;
+            }
+
+            var currentLevel = node.CurrentLevel;
+            if (currentLevel >= 99)
+            {
+                error = "Atom Accelerator time reduction is already at maximum level (99).";
+                return false;
+            }
+
+            var costMoney = 50 * (currentLevel + 1);
+
+            if (Money < costMoney)
+            {
+                error = $"Not enough money. Need {costMoney:F0} to upgrade to level {currentLevel + 1}.";
+                return false;
+            }
+
+            Money -= costMoney;
+            node.CurrentLevel++;
+            node.IsPurchased = true;
+            node.IsUnlocked = true;
+
+            foreach (var accelerator in Grid.Components.OfType<AtomAcceleratorComponent>())
+                accelerator.TimeReductionLevel = node.CurrentLevel;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
+    /// Configures a Rotator's direction.
+    /// </summary>
+    public bool TryConfigureRotator((int X, int Y) position, string direction, out string? error)
+    {
+        error = null;
+        lock (_syncRoot)
+        {
+            if (Grid.GetAt(position.X, position.Y) is not RotatorComponent rotator)
+            {
+                error = $"No Rotator at ({position.X}, {position.Y})";
+                return false;
+            }
+
+            rotator.Direction = direction?.ToLowerInvariant() == "counterclockwise"
+                ? "counterclockwise"
+                : "clockwise";
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
     public bool UpgradeElectronEmitter((int X, int Y) position)
     {
         const int upgradeCost = 10;

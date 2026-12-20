@@ -242,6 +242,19 @@ public class TechTree
             IsRepeatable = true
         };
 
+        // Atom Accelerator time reduction: repeatable upgrade that reduces AA processing time by 0.01s per level.
+        _nodes["aa_time_reduction"] = new TechNode(
+            "aa_time_reduction",
+            "AA Time Reduction",
+            "Reduces Atom Accelerator processing time by 0.01s per level (max 99).",
+            costAtoms: 0,
+            costMoney: 50,
+            prerequisites: null)
+        {
+            IsUnlocked = true,
+            IsRepeatable = true
+        };
+
         // Tier 4: Inventory upgrades
         _nodes["inventory11"] = new TechNode(
             "inventory11",

@@ -25,7 +25,8 @@ Atom Accelerator	AA	Slams 2 same-type atoms together to create a heavier atom (n
 This is a timed operation. each slam takes 10s
 UPG=>none
 TT=>reduce time (1-99) levels each level is -0.01s
-UI=>input atoms
+UI=>input atoms, processing time, time-reduction level + upgrade button
+Backpressure: accept input only when idle (like EF/NF)
 
 Component	ID	Description
 Electron Filter	EF	Routes to success if per-side electron conditions are met

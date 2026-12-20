@@ -81,10 +81,10 @@ public class ProductionNetworkTests
         network.Tick.Tick(100);
 
         Assert.That(network.Container.Count, Is.EqualTo(1));
-        Assert.That(network.Producer.OutputBuffer, Is.EqualTo(16));
+        Assert.That(network.Producer.OutputBuffer, Is.EqualTo(0));
         Assert.That(network.Container.IsFull, Is.True);
         Assert.That(network.Producer.State, Is.EqualTo(ComponentState.WaitingOutput));
-        Assert.That(network.Tick.AtomsProduced, Is.EqualTo(17));
+        Assert.That(network.Tick.AtomsProduced, Is.EqualTo(1));
     }
 
     [Test]
