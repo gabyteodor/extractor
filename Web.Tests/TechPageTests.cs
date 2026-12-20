@@ -61,5 +61,8 @@ public class TechPageTests
 
         Assert.That(html, Does.Contain("EF Time Reduction [Level 1] → Level 2"));
         Assert.That(html, Does.Contain("100 money"));
+        // It must look upgradeable, not like a completed node.
+        Assert.That(html, Does.Contain("tech-node upgradeable"));
+        Assert.That(html, Does.Not.Contain("tech-node purchased"));
     }
 }

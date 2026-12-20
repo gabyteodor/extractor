@@ -58,7 +58,7 @@ public class ResearchTechHandlerTests
         var response = await handler.Handle(new ResearchTechCommand("ee_unlock"), CancellationToken.None);
 
         Assert.That(response.Success, Is.False);
-        Assert.That(response.Error, Is.EqualTo("Not enough money"));
+        Assert.That(response.Error, Does.StartWith("Not enough money"));
     }
 
     [Test]
@@ -91,5 +91,21 @@ public class ResearchTechHandlerTests
         var response = await handler.Handle(new ResearchTechCommand("ap_unlock"), CancellationToken.None);
 
         Assert.That(response.Success, Is.False);
+    }
+
+    [Test]
+    public async Task ResearchTechHandler_RepeatableNextLevelTooExpensive_ReportsActualCost()
+    {
+        var gameState = new GameStateService { Money = 70 };
+        var handler = new ResearchTechHandler(gameState);
+
+        var first = await handler.Handle(new ResearchTechCommand("ef_time_reduction"), CancellationToken.None);
+        var second = await handler.Handle(new ResearchTechCommand("ef_time_reduction"), CancellationToken.None);
+
+        Assert.That(first.Success, Is.True);
+        Assert.That(second.Success, Is.False);
+        // Level 2 costs 100, which is more than the 20 left; it must not say "unknown reason".
+        Assert.That(second.Error, Is.EqualTo("Not enough money: 100 required"));
+        Assert.That(gameState.TechTree.GetNode("ef_time_reduction")!.CurrentLevel, Is.EqualTo(1));
     }
 }

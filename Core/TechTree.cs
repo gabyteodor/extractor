@@ -65,6 +65,11 @@ public class TechNode
     public int CurrentLevel { get; set; }
 
     /// <summary>
+    /// Maximum CurrentLevel for repeatable nodes (0 means unlimited).
+    /// </summary>
+    public int MaxLevel { get; set; }
+
+    /// <summary>
     /// Creates a new TechNode.
     /// </summary>
     /// <param "id">The unique identifier.</param>
@@ -213,7 +218,10 @@ public class TechTree
             prerequisites: null)
         {
             IsUnlocked = true,
-            IsRepeatable = true
+            IsRepeatable = true,
+            // CurrentLevel counts purchases above the starting nucleus #1,
+            // so 98 is the last purchase (maximum nucleus number 99).
+            MaxLevel = 98
         };
 
         // Electron Filter time reduction: repeatable upgrade that reduces EF processing time by 0.01s per level.
@@ -226,7 +234,8 @@ public class TechTree
             prerequisites: null)
         {
             IsUnlocked = true,
-            IsRepeatable = true
+            IsRepeatable = true,
+            MaxLevel = 99
         };
 
         // Nucleus Filter time reduction: repeatable upgrade that reduces NF processing time by 0.01s per level.
@@ -239,7 +248,8 @@ public class TechTree
             prerequisites: null)
         {
             IsUnlocked = true,
-            IsRepeatable = true
+            IsRepeatable = true,
+            MaxLevel = 99
         };
 
         // Atom Accelerator time reduction: repeatable upgrade that reduces AA processing time by 0.01s per level.
@@ -252,7 +262,8 @@ public class TechTree
             prerequisites: null)
         {
             IsUnlocked = true,
-            IsRepeatable = true
+            IsRepeatable = true,
+            MaxLevel = 99
         };
 
         // Container capacity: repeatable upgrade that raises every container's capacity by 10 items per level.
@@ -329,15 +340,13 @@ public class TechTree
         var node = GetNode(id);
         if (node == null) return false;
 
-        // The Nucleus Enhancer caps at level 99 (CurrentLevel is purchases above the starting level).
-        if (node.Id == "nucleus_enhancer" && node.CurrentLevel + 1 >= 99) return false;
-
         // Repeatable nodes can be purchased again to increase their level.
         if (node.IsRepeatable && node.IsPurchased)
         {
+            if (node.MaxLevel > 0 && node.CurrentLevel >= node.MaxLevel) return false;
+
             var newLevel = node.CurrentLevel + 1;
-            var costMoney = GetPurchaseCost(node, newLevel);
-            var costAtoms = node.CostAtoms * newLevel;
+            var (costAtoms, costMoney) = GetNextPurchaseCost(node);
 
             // Check prerequisites
             foreach (var prereqId in node.Prerequisites)
@@ -392,7 +401,7 @@ public class TechTree
         }
 
         // Check money cost
-        var firstCostMoney = GetPurchaseCost(node, 1);
+        var firstCostMoney = GetNextPurchaseCost(node).Money;
         if (Money < firstCostMoney)
         {
             return false; // Not enough money
@@ -419,6 +428,20 @@ public class TechTree
         node.Id == "nucleus_enhancer"
             ? Math.Pow(10 * level, 2)
             : node.CostMoney * level;
+
+    /// <summary>
+    /// Gets the atom and money cost of the next purchase of a node.
+    /// Repeatable nodes already purchased cost for their next level;
+    /// everything else costs for its first level.
+    /// </summary>
+    /// <param name="node">The node to price.</param>
+    /// <returns>The atom and money cost of the next purchase.</returns>
+    public static (double Atoms, double Money) GetNextPurchaseCost(TechNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        var level = node.IsRepeatable && node.IsPurchased ? node.CurrentLevel + 1 : 1;
+        return (node.CostAtoms * level, GetPurchaseCost(node, level));
+    }
 
     /// <summary>
     /// Unlocks all tech nodes that have the specified node as a prerequisite.

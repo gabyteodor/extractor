@@ -12,7 +12,7 @@ builder.Services.AddRazorPages();
 builder.Services.AddServerSideBlazor();
 
 // Register one synchronized game and its continuous production loop.
-builder.Services.AddSingleton(new GameStateService(includeStarterNetwork: true));
+builder.Services.AddSingleton(new GameStateService(includeStarterNetwork: true) { Money = 10000 });
 builder.Services.AddHostedService<ElementalSynthesis.Web.Services.GameLoopService>();
 
 // Register MediatR with the Application assembly so handlers are discovered.

@@ -207,6 +207,35 @@ public class TechTreeTests
     }
 
     [Test]
+    public void TechTree_GetNextPurchaseCost_MatchesChargedCost()
+    {
+        var tree = new TechTree { Money = 1000 };
+        var node = tree.GetNode("ef_time_reduction")!;
+
+        Assert.That(TechTree.GetNextPurchaseCost(node), Is.EqualTo((0d, 50d)));
+
+        tree.PurchaseNode(node.Id);
+        Assert.That(TechTree.GetNextPurchaseCost(node), Is.EqualTo((0d, 100d)));
+
+        tree.PurchaseNode(node.Id);
+        Assert.That(TechTree.GetNextPurchaseCost(node), Is.EqualTo((0d, 150d)));
+        Assert.That(tree.Money, Is.EqualTo(1000 - 50 - 100));
+    }
+
+    [Test]
+    public void TechTree_RepeatableTimeReduction_StopsAtMaximumLevel()
+    {
+        var tree = new TechTree { Money = double.MaxValue };
+        var node = tree.GetNode("ef_time_reduction")!;
+
+        node.IsPurchased = true;
+        node.CurrentLevel = node.MaxLevel;
+
+        Assert.That(tree.PurchaseNode(node.Id), Is.False);
+        Assert.That(node.CurrentLevel, Is.EqualTo(node.MaxLevel));
+    }
+
+    [Test]
     public void TechTree_GetNode_UnknownId_ReturnsNull()
     {
         var tree = new TechTree();

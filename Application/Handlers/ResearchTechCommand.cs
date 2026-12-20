@@ -50,6 +50,11 @@ public class ResearchTechHandler : IRequestHandler<ResearchTechCommand, Research
         _gameState.Money = _gameState.TechTree.Money;
         if (!purchased)
         {
+            if (node.MaxLevel > 0 && node.CurrentLevel >= node.MaxLevel)
+            {
+                return new ResearchTechResponse(false, request.NodeId, _gameState.TechTree.Atoms, _gameState.TechTree.Money, $"{node.Name} is already at maximum level ({node.MaxLevel})");
+            }
+
             var prereqs = node.Prerequisites;
             foreach (var prereqId in prereqs)
             {
@@ -60,14 +65,15 @@ public class ResearchTechHandler : IRequestHandler<ResearchTechCommand, Research
                 }
             }
 
-            if (_gameState.TechTree.Atoms < node.CostAtoms)
+            var (costAtoms, costMoney) = TechTree.GetNextPurchaseCost(node);
+            if (_gameState.TechTree.Atoms < costAtoms)
             {
-                return new ResearchTechResponse(false, request.NodeId, _gameState.TechTree.Atoms, _gameState.TechTree.Money, "Not enough atoms");
+                return new ResearchTechResponse(false, request.NodeId, _gameState.TechTree.Atoms, _gameState.TechTree.Money, $"Not enough atoms: {costAtoms:F0} required");
             }
 
-            if (_gameState.TechTree.Money < node.CostMoney)
+            if (_gameState.TechTree.Money < costMoney)
             {
-                return new ResearchTechResponse(false, request.NodeId, _gameState.TechTree.Atoms, _gameState.TechTree.Money, "Not enough money");
+                return new ResearchTechResponse(false, request.NodeId, _gameState.TechTree.Atoms, _gameState.TechTree.Money, $"Not enough money: {costMoney:F0} required");
             }
 
             return new ResearchTechResponse(false, request.NodeId, _gameState.TechTree.Atoms, _gameState.TechTree.Money, "Purchase failed for unknown reason");

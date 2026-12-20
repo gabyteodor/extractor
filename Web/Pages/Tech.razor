@@ -14,25 +14,22 @@
     </div>
 
     <div class="tech-nodes">
-        @foreach (var node in GameState.TechTree.GetPurchasedNodes())
+        @foreach (var node in GameState.TechTree.GetPurchasedNodes().Where(n => !n.IsRepeatable))
         {
-            if (node.IsRepeatable)
-            {
-                <button type="button" class="tech-node purchased" @onclick="async () => await PurchaseNode(node.Id)"
-                        title="@node.Description">
-                    @node.Name@LevelBadge(node) → Level @NextLevel(node) - @Cost(node)
-                </button>
-            }
-            else
-            {
-                <div class="tech-node purchased" title="@node.Description">@node.Name@LevelBadge(node)</div>
-            }
+            <div class="tech-node purchased" title="@node.Description">@node.Name</div>
         }
-        @foreach (var node in GameState.TechTree.GetUnlockedNodes().Where(n => !n.IsPurchased))
+        @foreach (var node in GameState.TechTree.GetUnlockedNodes().Where(n => n.IsRepeatable))
+        {
+            <button type="button" class="tech-node @(node.IsPurchased ? "upgradeable" : "unlocked")"
+                    @onclick="async () => await PurchaseNode(node.Id)" title="@node.Description">
+                @node.Name@LevelBadge(node) → Level @NextLevel(node) - @Cost(node)
+            </button>
+        }
+        @foreach (var node in GameState.TechTree.GetUnlockedNodes().Where(n => !n.IsRepeatable && !n.IsPurchased))
         {
             <button type="button" class="tech-node unlocked" @onclick="async () => await PurchaseNode(node.Id)"
                     title="@node.Description">
-                @node.Name@LevelBadge(node) - @Cost(node)
+                @node.Name - @Cost(node)
             </button>
         }
     </div>
@@ -49,18 +46,13 @@
     private string purchaseResult = "";
     private bool purchaseSuccess = false;
 
-    private static string Cost(TechNode node)
+    private string Cost(TechNode node)
     {
         if (node.CostMoney == 0 && node.CostAtoms == 0) return "Free";
 
-        var nextLevel = node.IsRepeatable && node.IsPurchased ? node.CurrentLevel + 1 : 1;
-        var money = node.Id == "nucleus_enhancer"
-            ? Math.Pow(10 * nextLevel, 2)
-            : node.CostMoney * nextLevel;
-        var atoms = node.CostAtoms * nextLevel;
-
+        var (atoms, money) = TechTree.GetNextPurchaseCost(node);
         var moneyText = $"{money:F0} money";
-        return node.CostAtoms > 0 ? $"{moneyText} + {atoms:F0} atoms" : moneyText;
+        return atoms > 0 ? $"{moneyText} + {atoms:F0} atoms" : moneyText;
     }
 
     private static string LevelBadge(TechNode node)
@@ -75,13 +67,14 @@
 
     private async Task PurchaseNode(string nodeId)
     {
+        var node = GameState.TechTree.GetNode(nodeId);
         var command = new ResearchTechCommand(nodeId);
         var response = await Mediator.Send(command);
 
         if (response.Success)
         {
             purchaseSuccess = true;
-            purchaseResult = $"Purchased {response.NodeId}! Remaining: {response.RemainingMoney:F0} money, {response.RemainingAtoms:F0} atoms";
+            purchaseResult = $"Purchased {node?.Name ?? response.NodeId}! Remaining: {response.RemainingMoney:F0} money, {response.RemainingAtoms:F0} atoms";
         }
         else
         {
