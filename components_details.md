@@ -4,7 +4,7 @@ UPG = upgrade from the visual component
 TT = upgrade from techtree
 UI = what it should look, what can be changed by the user
 
-Production (GAME_SPEC_backup.md §4.2)
+Production (GAME_SPEC.md §4.2)
 Component	ID	Description
 Electron Emitter	EE	Produces electrons per second (4 electron outputs; no inputs)
 UPG=>16 levels, starts at lvl 1. Cost 10 per level. However this is not a general upgrade, each instance needs its own upgrade.
@@ -53,12 +53,12 @@ Compound Cyclic Filter	CCF	Detects cycles/loops in a compound’s link structure
 Compound Bound Filter	CBF	Checks electron bound count (1–4)
 Compound Shape Filter	CSF	Checks a compound’s grid footprint against a target shape
 
-Enhancer (GAME_SPEC_backup.md §4.4)
+Enhancer (GAME_SPEC.md §4.4)
 
 Component	ID	Description
 Electron Enhancer	EH	Adds 1 electron to the Top area (1 input → 1 output)
 
-Transformation (GAME_SPEC_backup.md §4.5–4.7)
+Transformation (GAME_SPEC.md §4.5–4.7)
 
 Component	ID	Description
 Atomic Fuser	FZ	Fuses 2 atoms into 1 compound (random valid fusion direction)
@@ -67,7 +67,7 @@ Rotator	ROT	Rotates electron areas: Top←Right, Right←Bottom, Bottom←Left, 
 Atom Mirror	MIR	Swaps Top and Bottom electrons
 Reverser	REV	Fully reverses all electron areas
 
-Win Condition / Other (mentioned in GAME_SPEC_backup.md)
+Win Condition / Other (mentioned in GAME_SPEC.md)
 
 Component	ID	Description
 Pattern Match	PM	Win-condition component; checks a compound against a target pattern (nucleus, electron, shape, cyclic, bound)
