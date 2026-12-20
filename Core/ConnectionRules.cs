@@ -196,7 +196,7 @@ public static class ConnectionRules
         return typeId switch
         {
             "EE" => 4,
-            "CS" => 2,
+            "CS" => 1,
             "EF" or "NF" or "CNF" or "CLF" or "CCF" or "CBF" or "CSF" => 2,
             "PM" => 0,
             _ => 1

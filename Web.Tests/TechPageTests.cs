@@ -37,4 +37,29 @@ public class TechPageTests
         Assert.That(html, Does.Contain("replaces it with an empty container"));
         Assert.That(html, Does.Contain("preserving capacity, rotation, and connections"));
     }
+
+    [Test]
+    public async Task TechPage_PurchasedRepeatableNode_RemainsBuyable()
+    {
+        var state = new GameStateService();
+        var node = state.TechTree.GetNode("ef_time_reduction")!;
+        node.IsPurchased = true;
+        node.CurrentLevel = 1;
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(state);
+        services.AddMediatR(configuration => configuration.RegisterServicesFromAssembly(typeof(GameStateService).Assembly));
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var output = await renderer.RenderComponentAsync<TechPage>(ParameterView.Empty);
+            return output.ToHtmlString();
+        });
+
+        Assert.That(html, Does.Contain("EF Time Reduction [Level 1] → Level 2"));
+        Assert.That(html, Does.Contain("100 money"));
+    }
 }

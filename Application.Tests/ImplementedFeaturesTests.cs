@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using ElementalSynthesis.Core;
+using ElementalSynthesis.Application.Handlers;
 using ElementalSynthesis.Application.Services;
 
 namespace ElementalSynthesis.Application.Tests;
@@ -28,5 +29,90 @@ public class ImplementedFeaturesTests
         Assert.That(state.TryConfigureRotator((0, 0), "counterclockwise", out var error), Is.True);
         Assert.That(error, Is.Null);
         Assert.That(rotator.Direction, Is.EqualTo("counterclockwise"));
+    }
+
+    [Test]
+    public void GameStateService_ConfigureCoreStabilizerOutputSide_MovesSingleOutput()
+    {
+        var state = new GameStateService();
+        var stabilizer = new CoreStabilizer((0, 0));
+        state.Grid.TryPlace(stabilizer);
+
+        Assert.That(state.TryConfigureCoreStabilizerOutputSide((0, 0), PortSide.Right, out var error), Is.True);
+        Assert.That(error, Is.Null);
+        Assert.That(stabilizer.OutputSide, Is.EqualTo(PortSide.Right));
+        Assert.That(stabilizer.Outputs.Right, Is.EqualTo(1));
+        Assert.That(stabilizer.Outputs.Top, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void GameStateService_ConfigureCoreStabilizerOutputSide_RejectsWhileConnected()
+    {
+        var state = new GameStateService();
+        var stabilizer = new CoreStabilizer((0, 0));
+        state.Grid.TryPlace(stabilizer);
+        state.AddConnector(new Connector(
+            stabilizer.Position, PortSide.Top, (1, 0), PortSide.Left,
+            Array.Empty<(int X, int Y)>()));
+
+        Assert.That(state.TryConfigureCoreStabilizerOutputSide((0, 0), PortSide.Right, out var error), Is.False);
+        Assert.That(error, Is.EqualTo("Remove the connector on the output side first."));
+        Assert.That(stabilizer.OutputSide, Is.EqualTo(PortSide.Top));
+    }
+
+    [Test]
+    public void GameStateService_ApplyPurchasedTechEffects_SyncsLevelsAndInventory()
+    {
+        var state = new GameStateService();
+        var ef = new ElectronFilterComponent((0, 0));
+        var nf = new NucleusFilterComponent((1, 0));
+        var aa = new AtomAcceleratorComponent((2, 0));
+        var container = new MatterContainer((3, 0));
+        state.Grid.TryPlace(ef);
+        state.Grid.TryPlace(nf);
+        state.Grid.TryPlace(aa);
+        state.Grid.TryPlace(container);
+
+        state.TechTree.GetNode("ef_time_reduction")!.CurrentLevel = 3;
+        state.TechTree.GetNode("nf_time_reduction")!.CurrentLevel = 2;
+        state.TechTree.GetNode("aa_time_reduction")!.CurrentLevel = 1;
+        state.TechTree.GetNode("container_capacity")!.CurrentLevel = 2;
+        state.TechTree.GetNode("inventory11")!.IsPurchased = true;
+        state.TechTree.GetNode("inventory12")!.IsPurchased = true;
+
+        state.ApplyPurchasedTechEffects();
+
+        Assert.That(ef.TimeReductionLevel, Is.EqualTo(3));
+        Assert.That(nf.TimeReductionLevel, Is.EqualTo(2));
+        Assert.That(aa.TimeReductionLevel, Is.EqualTo(1));
+        Assert.That(container.Capacity, Is.EqualTo(70));
+        Assert.That(state.Inventory.Slots.Length, Is.EqualTo(12));
+    }
+
+    [Test]
+    public async Task ResearchTechHandler_TimeReduction_AppliesToPlacedFilter()
+    {
+        var state = new GameStateService { Money = 1000 };
+        var filter = new ElectronFilterComponent((0, 0));
+        state.Grid.TryPlace(filter);
+
+        var response = await new ResearchTechHandler(state).Handle(
+            new ResearchTechCommand("ef_time_reduction"), CancellationToken.None);
+
+        Assert.That(response.Success, Is.True);
+        Assert.That(filter.TimeReductionLevel, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task PlaceComponentHandler_PlacedFilter_InheritsTechTimeReduction()
+    {
+        var state = new GameStateService();
+        state.TechTree.GetNode("ef_time_reduction")!.CurrentLevel = 4;
+        var handler = new PlaceComponentHandler(state);
+
+        var response = await handler.Handle(new PlaceComponentCommand("EF", 5, 5), CancellationToken.None);
+
+        Assert.That(response.Success, Is.True);
+        Assert.That(((ElectronFilterComponent)state.Grid.GetAt(5, 5)!).TimeReductionLevel, Is.EqualTo(4));
     }
 }

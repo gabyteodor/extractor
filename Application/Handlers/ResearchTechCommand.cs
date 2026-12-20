@@ -50,7 +50,6 @@ public class ResearchTechHandler : IRequestHandler<ResearchTechCommand, Research
         _gameState.Money = _gameState.TechTree.Money;
         if (!purchased)
         {
-            // Determine the failure reason
             var prereqs = node.Prerequisites;
             foreach (var prereqId in prereqs)
             {
@@ -73,6 +72,8 @@ public class ResearchTechHandler : IRequestHandler<ResearchTechCommand, Research
 
             return new ResearchTechResponse(false, request.NodeId, _gameState.TechTree.Atoms, _gameState.TechTree.Money, "Purchase failed for unknown reason");
         }
+
+        _gameState.ApplyPurchasedTechEffects();
 
         return new ResearchTechResponse(true, request.NodeId, _gameState.TechTree.Atoms, _gameState.TechTree.Money);
     }

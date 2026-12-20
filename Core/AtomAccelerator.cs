@@ -1,7 +1,7 @@
 // File: AtomAccelerator.cs
 // Purpose: AA (Atom Accelerator) component.
 // Takes 2 same-type atoms X, produces 1 atom nucleus X→2X (where 2X < 100).
-// Linear probability distribution: P(Q) = k × (2X - Q + 1) where k = 200/((X+1)(X+2))
+// Exponential probability distribution: P(Q) = 100 × r^(Q-X) / Σ(i=0..X) r^i, r = 0.6
 // Electrons preserved, only nucleus changes.
 // Limit: 2X ≥ 100 not allowed.
 // Only 11 outcomes summing to 100%, with P(2X) > 0 (very low but not impossible)
@@ -59,7 +59,7 @@ public class AaResult
 
 /// <summary>
 /// Atom Accelerator component that fuses 2 same-type atoms into one atom
-/// with a linear probability distribution.
+/// with an exponential probability distribution.
 /// </summary>
 public class AtomAccelerator : AtomAcceleratorComponent
 {
@@ -100,7 +100,7 @@ public class AtomAccelerator : AtomAcceleratorComponent
 
     /// <summary>
     /// Attempts to accelerate the two input atoms.
-    /// Uses the linear probability distribution P(Q) = k × (2X - Q + 1).
+    /// Uses the exponential probability distribution P(Q) = 100 × r^(Q-X) / Σ r^i.
     /// </summary>
     /// <returns>AaResult if successful, null if conditions not met.</returns>
     public AaResult Accelerate()

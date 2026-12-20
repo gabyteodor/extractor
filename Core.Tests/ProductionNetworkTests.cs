@@ -96,7 +96,7 @@ public class ProductionNetworkTests
         var components = new Component[] { stabilizer, producer, container };
         var connectors = new[]
         {
-            new Connector(stabilizer.Position, PortSide.Bottom, producer.Position, PortSide.Top,
+            new Connector(stabilizer.Position, PortSide.Top, producer.Position, PortSide.Bottom,
                 Array.Empty<(int X, int Y)>()),
             new Connector(producer.Position, PortSide.Right, container.Position, PortSide.Left,
                 Array.Empty<(int X, int Y)>())
@@ -116,6 +116,7 @@ public class ProductionNetworkTests
     {
         var grid = new ComponentGrid();
         var stabilizer = new CoreStabilizer((0, 0));
+        stabilizer.SetOutputSide(PortSide.Bottom);
         grid.TryPlace(stabilizer);
         grid.TryPlace(new MatterContainer((0, 1)));
 
@@ -172,6 +173,46 @@ public class ProductionNetworkTests
         Assert.Throws<ArgumentOutOfRangeException>(() => emitter.ProductionRate = double.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => stabilizer.ProductionRate = -1);
         Assert.Throws<ArgumentOutOfRangeException>(() => producer.ProductionRate = double.PositiveInfinity);
+    }
+
+    [Test]
+    public void GameTick_ContainerOutput_MovesMatterToConnectedContainer()
+    {
+        var source = new MatterContainer((0, 0));
+        var target = new MatterContainer((1, 0));
+        source.TryAdd(new Compound(new Atom(1, 0, 0, 0, 7)));
+        var components = new Component[] { source, target };
+        var connectors = new[]
+        {
+            new Connector(source.Position, PortSide.Right, target.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>())
+        };
+        var tick = new GameTick(components, mediator: null, connectors);
+
+        tick.Tick(0.1);
+
+        Assert.That(source.Count, Is.EqualTo(0));
+        Assert.That(target.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void GameTick_ContainerOutput_FeedsFilterWhenIdle()
+    {
+        var source = new MatterContainer((0, 0));
+        var filter = new ElectronFilterComponent((1, 0));
+        source.TryAdd(new Compound(new Atom(1, 0, 0, 0, 7)));
+        var components = new Component[] { source, filter };
+        var connectors = new[]
+        {
+            new Connector(source.Position, PortSide.Right, filter.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>())
+        };
+        var tick = new GameTick(components, mediator: null, connectors);
+
+        tick.Tick(0.1);
+
+        Assert.That(source.Count, Is.EqualTo(0));
+        Assert.That(filter.PendingCount, Is.EqualTo(1));
     }
 
     private static Network CreateNetwork(int capacity = 50)

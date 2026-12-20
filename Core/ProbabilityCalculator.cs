@@ -1,6 +1,6 @@
 // File: ProbabilityCalculator.cs
-// Purpose: Calculates the linear probability distribution for the Atom Accelerator.
-// P(Q) = k × (2X - Q + 1) where k = 200.0 / ((X + 1) × (X + 2))
+// Purpose: Calculates the exponential probability distribution for the Atom Accelerator.
+// P(Q) = 100 × r^(Q-X) / Σ(i=0..X) r^i, where r = 0.6
 // Q ∈ [X, 2X], with 2X < 100
 // Part of: Elemental Synthesis - Game Specification
 
@@ -43,12 +43,17 @@ public class AaOutcome
 }
 
 /// <summary>
-/// Provides linear probability distribution calculations for the Atom Accelerator.
-/// Formula: P(Q) = k × (2X - Q + 1) where k = 200.0 / ((X + 1) × (X + 2))
+/// Provides exponential probability distribution calculations for the Atom Accelerator.
+/// Formula: P(Q) = 100 × r^(Q-X) / Σ(i=0..X) r^i, with r = 0.6.
 /// Valid for any X where 2X < 100.
 /// </summary>
 public static class ProbabilityCalculator
 {
+    /// <summary>
+    /// The decay ratio applied to each additional nucleus above X.
+    /// </summary>
+    public const double DecayRatio = 0.6;
+
     /// <summary>
     /// Calculates the probability distribution for the Atom Accelerator.
     /// Returns outcomes from Q=X to Q=2X, with probabilities summing to 100%.
@@ -64,16 +69,20 @@ public static class ProbabilityCalculator
                 $"Invalid X value: {x}. Requires 2X < 100, but 2X = {2 * x}.");
         }
 
-        // k = 200.0 / ((X + 1) × (X + 2))
-        double k = 200.0 / ((x + 1) * (x + 2));
+        // Normalize the geometric weights so P(X) + ... + P(2X) = 100%.
+        double totalWeight = 0.0;
+        for (var i = 0; i <= x; i++)
+        {
+            totalWeight += Math.Pow(DecayRatio, i);
+        }
 
         var outcomes = new List<AaOutcome>();
 
         // Q ranges from X to 2X inclusive
         for (int q = x; q <= 2 * x; q++)
         {
-            // P(Q) = k × (2X - Q + 1)
-            double probability = k * (2 * x - q + 1);
+            // P(Q) = 100 × r^(Q-X) / Σ r^i
+            double probability = 100.0 * Math.Pow(DecayRatio, q - x) / totalWeight;
             outcomes.Add(new AaOutcome(q, probability));
         }
 

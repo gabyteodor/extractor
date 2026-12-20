@@ -91,19 +91,22 @@ public class PlaceComponentHandlerTests
     }
 
     [Test]
-    public async Task PlaceComponentHandler_AllCatalogTypes_Placeable()
+    public async Task PlaceComponentHandler_CatalogTypes_OnlyUnlockedOnesPlaceable()
     {
         var gameState = new GameStateService();
         var handler = new PlaceComponentHandler(gameState);
 
         var cell = 0;
+        var placed = 0;
         foreach (var entry in ElementalSynthesis.Core.ComponentCatalog.All)
         {
+            var unlocked = ElementalSynthesis.Core.ComponentCatalog.IsUnlocked(entry, gameState.TechTree);
             var response = await handler.Handle(new PlaceComponentCommand(entry.TypeId, cell, 0), CancellationToken.None);
-            Assert.That(response.Success, Is.True, entry.TypeId);
+            Assert.That(response.Success, Is.EqualTo(unlocked), entry.TypeId);
+            if (response.Success) placed++;
             cell++;
         }
 
-        Assert.That(gameState.Grid.Count, Is.EqualTo(ElementalSynthesis.Core.ComponentCatalog.All.Count));
+        Assert.That(gameState.Grid.Count, Is.EqualTo(placed));
     }
 }

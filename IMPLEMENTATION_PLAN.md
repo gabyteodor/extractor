@@ -31,7 +31,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 
 **2.2 Atom Accelerator (Spec: Section 4.2 - New)**
 - AA takes 2 same-type atoms X, produces 1 atom nucleus X→2X (where 2X < 100)
-- **Linear probability distribution**: P(Q) = k × (2X - Q + 1) where k = 200/((X+1)(X+2))
+- **Exponential probability distribution**: P(Q) = 100 × r^(Q−X) / Σ(i=0..X) r^i, r = 0.6
 - **Example X=10**: 16.67%→10, 15.15%→11, …, 1.52%→20 (sums to 100%)
 - **Electrons preserved**, only nucleus changes
 - **Limit**: 2X ≥ 100 not allowed
@@ -105,12 +105,11 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 ## Detailed Implementation by Area
 
 ### A. Probability & Statistics (From Question 1)
-**Formula**: P(Q) = k × (2X - Q + 1) for Q ∈ [X, 2X]
-- k = 200.0 / ((X + 1) × (X + 2))
+**Formula**: P(Q) = 100 × r^(Q−X) / Σ(i=0..X) r^i for Q ∈ [X, 2X], r = 0.6
 - Valid for any X where 2X < 100
-- X=1: P(1)=66.67%, P(2)=33.33%
-- X=10: 11 outcomes with probabilities 16.67%→1.52%
-- **Implementation**: Pre-computed lookup table per X value, or direct formula calculation
+- X=1: P(1)=62.5%, P(2)=37.5%
+- X=10: 11 outcomes, P(10)≈40.15% down to P(20)≈0.24%
+- **Implementation**: Direct formula calculation (normalize the geometric weights)
 
 **Key Properties Verified**:
 - ✅ Probabilities sum to 100%

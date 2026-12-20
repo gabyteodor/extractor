@@ -211,11 +211,9 @@ public partial class GameStateService
             node.CurrentLevel++;
             node.IsPurchased = true;
             node.IsUnlocked = true;
-
-            foreach (var filter in Grid.Components.OfType<NucleusFilterComponent>())
-                filter.TimeReductionLevel = node.CurrentLevel;
         }
 
+        ApplyPurchasedTechEffects();
         Changed?.Invoke(this, EventArgs.Empty);
         return true;
     }
@@ -254,11 +252,9 @@ public partial class GameStateService
             node.CurrentLevel++;
             node.IsPurchased = true;
             node.IsUnlocked = true;
-
-            foreach (var accelerator in Grid.Components.OfType<AtomAcceleratorComponent>())
-                accelerator.TimeReductionLevel = node.CurrentLevel;
         }
 
+        ApplyPurchasedTechEffects();
         Changed?.Invoke(this, EventArgs.Empty);
         return true;
     }
@@ -286,18 +282,32 @@ public partial class GameStateService
         return true;
     }
 
-    public bool UpgradeElectronEmitter((int X, int Y) position)
+    public bool UpgradeElectronEmitter((int X, int Y) position, out string? error)
     {
         const int upgradeCost = 10;
+        error = null;
         bool upgraded;
         lock (_syncRoot)
         {
-            if (Money < upgradeCost)
+            if (Grid.GetAt(position.X, position.Y) is not ElectronEmitter emitter)
             {
+                error = $"No Electron Emitter at ({position.X}, {position.Y})";
                 return false;
             }
 
-            upgraded = Grid.GetAt(position.X, position.Y) is ElectronEmitter emitter && emitter.Upgrade();
+            if (emitter.UpgradeLevel >= ElectronEmitter.MaximumUpgradeLevel)
+            {
+                error = $"Electron Emitter is already at maximum level ({ElectronEmitter.MaximumUpgradeLevel})";
+                return false;
+            }
+
+            if (Money < upgradeCost)
+            {
+                error = $"Not enough money: {upgradeCost} required";
+                return false;
+            }
+
+            upgraded = emitter.Upgrade();
             if (upgraded)
             {
                 Money -= upgradeCost;
@@ -344,11 +354,9 @@ public partial class GameStateService
             node.CurrentLevel++;
             node.IsPurchased = true;
             node.IsUnlocked = true;
-
-            foreach (var filter in Grid.Components.OfType<ElectronFilterComponent>())
-                filter.TimeReductionLevel = node.CurrentLevel;
         }
 
+        ApplyPurchasedTechEffects();
         Changed?.Invoke(this, EventArgs.Empty);
         return true;
     }

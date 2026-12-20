@@ -19,7 +19,7 @@ public class MatterContainer : Component
     /// <summary>
     /// Gets the maximum number of atoms or compounds that can be stored.
     /// </summary>
-    public int Capacity { get; }
+    public int Capacity { get; private set; }
 
     /// <summary>
     /// Gets a snapshot of the stored matter, oldest first.
@@ -134,6 +134,41 @@ public class MatterContainer : Component
             _items.Add(matter);
             State = ComponentState.Idle;
             return true;
+        }
+    }
+
+    /// <summary>
+    /// Removes and returns the oldest stored atom or compound.
+    /// </summary>
+    /// <param name="matter">The removed matter, or null when the container is empty.</param>
+    /// <returns>true when an item was removed.</returns>
+    public bool TryTake(out Compound? matter)
+    {
+        lock (_syncRoot)
+        {
+            if (_items.Count == 0)
+            {
+                matter = null;
+                return false;
+            }
+
+            matter = _items[0];
+            _items.RemoveAt(0);
+            if (State == ComponentState.WaitingOutput) State = ComponentState.Idle;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Sets the maximum number of stored items, never below the current count.
+    /// </summary>
+    /// <param name="capacity">The new capacity.</param>
+    public void SetCapacity(int capacity)
+    {
+        if (capacity < 1) throw new ArgumentOutOfRangeException(nameof(capacity));
+        lock (_syncRoot)
+        {
+            Capacity = Math.Max(capacity, _items.Count);
         }
     }
 }

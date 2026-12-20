@@ -1,7 +1,7 @@
 // File: AtomAcceleratorComponent.cs
 // Purpose: Placeable AA (Atom Accelerator) component with a timed processing delay.
 // Takes 2 same-type atoms and produces 1 atom with nucleus X→Q (X ≤ Q ≤ 2X)
-// using the linear probability distribution. Electrons are preserved.
+// using the exponential probability distribution. Electrons are preserved.
 // Part of: Elemental Synthesis - Game Specification
 
 using System;
@@ -13,7 +13,7 @@ namespace ElementalSynthesis.Core;
 /// <summary>
 /// Placeable Atom Accelerator component. Collects two same-type atoms, then
 /// processes them over a timed delay, producing a single heavier atom whose
-/// nucleus number is drawn from the linear probability distribution.
+/// nucleus number is drawn from the exponential probability distribution.
 /// </summary>
 public class AtomAcceleratorComponent : Component
 {

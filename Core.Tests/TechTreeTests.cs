@@ -168,7 +168,7 @@ public class TechTreeTests
     }
 
     [Test]
-    public void TechTree_NucleusEnhancer_FirstUpgrade_CostsFifty()
+    public void TechTree_NucleusEnhancer_FirstUpgrade_CostsOneHundred()
     {
         var tree = new TechTree { Money = 100 };
 
@@ -178,21 +178,21 @@ public class TechTreeTests
         var node = tree.GetNode("nucleus_enhancer");
         Assert.That(node!.IsPurchased, Is.True);
         Assert.That(node.CurrentLevel, Is.EqualTo(1));
-        Assert.That(tree.Money, Is.EqualTo(50));
+        Assert.That(tree.Money, Is.EqualTo(0));
     }
 
     [Test]
-    public void TechTree_NucleusEnhancer_SecondUpgrade_CostsOneHundred()
+    public void TechTree_NucleusEnhancer_SecondUpgrade_CostsFourHundred()
     {
-        var tree = new TechTree { Money = 200 };
+        var tree = new TechTree { Money = 500 };
 
-        tree.PurchaseNode("nucleus_enhancer"); // level 1 → 2, cost 50
-        var result = tree.PurchaseNode("nucleus_enhancer"); // level 2 → 3, cost 100
+        tree.PurchaseNode("nucleus_enhancer"); // level 1 → 2, cost 100
+        var result = tree.PurchaseNode("nucleus_enhancer"); // level 2 → 3, cost 400
 
         Assert.That(result, Is.True);
         var node = tree.GetNode("nucleus_enhancer");
         Assert.That(node!.CurrentLevel, Is.EqualTo(2));
-        Assert.That(tree.Money, Is.EqualTo(50)); // 200 - 50 - 100 = 50
+        Assert.That(tree.Money, Is.EqualTo(0)); // 500 - 100 - 400 = 0
     }
 
     [Test]

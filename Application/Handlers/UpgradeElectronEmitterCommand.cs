@@ -34,8 +34,7 @@ public class UpgradeElectronEmitterHandler : IRequestHandler<UpgradeElectronEmit
     /// </summary>
     public Task<UpgradeElectronEmitterResponse> Handle(UpgradeElectronEmitterCommand request, CancellationToken cancellationToken)
     {
-        var success = _gameState.UpgradeElectronEmitter((request.X, request.Y));
-        return Task.FromResult(new UpgradeElectronEmitterResponse(success,
-            success ? null : "The Electron Emitter is missing or already at maximum level."));
+        var success = _gameState.UpgradeElectronEmitter((request.X, request.Y), out var error);
+        return Task.FromResult(new UpgradeElectronEmitterResponse(success, error));
     }
 }

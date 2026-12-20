@@ -125,6 +125,36 @@ public class MatterContainerTests
         Assert.That(container.Count, Is.EqualTo(3));
     }
 
+    [Test]
+    public void Container_TryTake_ReturnsItemsInFifoOrder()
+    {
+        var container = new MatterContainer((0, 0));
+        var first = new Compound(new Atom(1, 0, 0, 0, 7));
+        var second = new Compound(new Atom(0, 0, 1, 0, 12));
+        container.TryAdd(first);
+        container.TryAdd(second);
+
+        Assert.That(container.TryTake(out var taken1), Is.True);
+        Assert.That(taken1, Is.SameAs(first));
+        Assert.That(container.TryTake(out var taken2), Is.True);
+        Assert.That(taken2, Is.SameAs(second));
+        Assert.That(container.TryTake(out _), Is.False);
+    }
+
+    [Test]
+    public void Container_SetCapacity_RaisesCapacityButNotBelowCount()
+    {
+        var container = new MatterContainer((0, 0), capacity: 2);
+        container.TryAdd(new Compound(new Atom(1, 0, 0, 0, 7)));
+        container.TryAdd(new Compound(new Atom(1, 0, 0, 0, 7)));
+
+        container.SetCapacity(10);
+        Assert.That(container.Capacity, Is.EqualTo(10));
+
+        container.SetCapacity(1);
+        Assert.That(container.Capacity, Is.EqualTo(2));
+    }
+
     private static Compound DeepCopy(Compound source)
     {
         var copy = new Compound(source.Notation);

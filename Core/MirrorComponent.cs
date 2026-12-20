@@ -66,7 +66,7 @@ public class MirrorComponent : Component
             var atom = input.Atoms.Count > 0 ? input.Atoms[0].Atom : null;
             if (atom is not null)
             {
-                var transformed = new Atom(atom.Bottom, atom.Right, atom.Top, atom.Left, atom.NucleusNumber);
+                var transformed = new Atom(atom.Bottom, atom.Left, atom.Top, atom.Right, atom.NucleusNumber);
                 var result = new Compound(transformed);
                 _outputQueue.Enqueue(result);
                 LastTransformed = result;

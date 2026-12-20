@@ -16,8 +16,8 @@ public static class ComponentCatalog
 {
     /// <summary>
     /// All component types in toolbox display order.
-    /// Every component is currently unlocked at game start; tech ids are retained
-    /// as metadata so gating can be re-enabled per entry later.
+    /// Components are unlocked at game start only when their runtime behavior is
+    /// implemented; the rest stay locked until they are wired up.
     /// </summary>
     public static IReadOnlyList<ComponentCatalogEntry> All { get; } = new List<ComponentCatalogEntry>
     {
@@ -26,60 +26,60 @@ public static class ComponentCatalog
             description: "Produces 1 electron per second from each of its 4 outputs. No inputs required.",
             inputs: (false, false, false, false), outputs: (true, true, true, true), maxConnectors: 4),
         new("CS", "Core Stabilizer", ComponentCategory.Production, "⚛️", "cs_unlock", availableAtStart: true,
-            description: "Produces nucleus X per second with 2 alternating outputs. Contains no electrons and does not produce atoms.",
-            inputs: (false, false, false, false), outputs: (true, false, true, false), maxConnectors: 2),
+            description: "Produces nucleus X per second from its single configured output side. Contains no electrons and does not produce atoms.",
+            inputs: (false, false, false, false), outputs: (true, false, false, false), maxConnectors: 1),
         new("AP", "Atom Producer", ComponentCategory.Production, "🏭", "ap_unlock", availableAtStart: true,
             description: "Consumes one CS nucleus and a configurable number of EE electrons per cycle to produce a deterministic atom.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
         new("AA", "Atom Accelerator", ComponentCategory.Production, "💥", "aa_unlock", availableAtStart: true,
-            description: "Fuses 2 same-type atoms into 1 atom with nucleus X→2X using linear probability. 2X must be < 100.",
+            description: "Fuses 2 same-type atoms into 1 atom with nucleus X→2X using exponential probability. 2X must be < 100.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
 
         // Filters (Spec 4.3 and 4.9)
         new("EF", "Electron Filter", ComponentCategory.Filters, "🎛️", availableAtStart: true,
-            description: "Routes atoms based on per-side electron conditions (exact/min/max/range).",
+            description: "Routes atoms based on per-side electron conditions (any/exact/less/more, combined with AND).",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
         new("NF", "Nucleus Filter", ComponentCategory.Filters, "🎯", availableAtStart: true,
             description: "Routes atoms based on nucleus number match.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
-        new("CNF", "Compound Number Filter", ComponentCategory.Filters, "🔢", availableAtStart: true,
+        new("CNF", "Compound Number Filter", ComponentCategory.Filters, "🔢", availableAtStart: false,
             description: "Detects if a compound contains an atom with a specific nucleus number.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
-        new("CLF", "Compound Length Filter", ComponentCategory.Filters, "📏", availableAtStart: true,
+        new("CLF", "Compound Length Filter", ComponentCategory.Filters, "📏", availableAtStart: false,
             description: "Checks if a compound's atom count is at or below a threshold.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
-        new("CCF", "Compound Cyclic Filter", ComponentCategory.Filters, "🔁", availableAtStart: true,
+        new("CCF", "Compound Cyclic Filter", ComponentCategory.Filters, "🔁", availableAtStart: false,
             description: "Detects cycles/loops in compound link structure.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
-        new("CBF", "Compound Bound Filter", ComponentCategory.Filters, "🔗", availableAtStart: true,
+        new("CBF", "Compound Bound Filter", ComponentCategory.Filters, "🔗", availableAtStart: false,
             description: "Checks if electron bound count is at or below a limit (1-4).",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
-        new("CSF", "Compound Shape Filter", ComponentCategory.Filters, "🧩", availableAtStart: true,
+        new("CSF", "Compound Shape Filter", ComponentCategory.Filters, "🧩", availableAtStart: false,
             description: "Checks if a compound's grid footprint matches expected dimensions.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
 
         // Enhancer (Spec 4.4)
-        new("EH", "Electron Enhancer", ComponentCategory.Enhancer, "✨", "enhancer_unlock", availableAtStart: true,
+        new("EH", "Electron Enhancer", ComponentCategory.Enhancer, "✨", availableAtStart: false,
             description: "Boosts production rate of connected components. 4 enhancement levels (+10% to +50%).",
             inputs: (true, true, true, true), outputs: (false, false, false, false), maxConnectors: 2),
 
         // Transformation (Spec 4.5 - 4.7)
-        new("FZ", "Atomic Fuser", ComponentCategory.Transformation, "⚗️", "fz_unlock", availableAtStart: true,
+        new("FZ", "Atomic Fuser", ComponentCategory.Transformation, "⚗️", availableAtStart: false,
             description: "Fuses 2 atoms into 1 compound using opposite-side pairing (top↔bottom, left↔right). Tier 20.",
             inputs: (true, true, true, true), outputs: (false, false, false, false), maxConnectors: 3),
-        new("CF", "Compound Fuser", ComponentCategory.Transformation, "🧪", "cf_unlock", availableAtStart: true,
+        new("CF", "Compound Fuser", ComponentCategory.Transformation, "🧪", availableAtStart: false,
             description: "Fuses 2 compounds using a 6-step fusion algorithm with overlap detection.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
         new("ROT", "Rotator", ComponentCategory.Transformation, "🔄", null, availableAtStart: true,
-            description: "Rotates connected components 90 degrees clockwise.",
+            description: "Rotates an atom's electron areas 90° (clockwise or counter-clockwise).",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 2),
         new("MIR", "Atom Mirror", ComponentCategory.Transformation, "🪞", availableAtStart: true,
-            description: "Mirrors atom structure across a horizontal or vertical axis.",
+            description: "Swaps an atom's Top↔Bottom and Left↔Right electron areas.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 2),
         new("REV", "Reverser", ComponentCategory.Transformation, "↩️", availableAtStart: true,
-            description: "Reverses electron flow direction between connected ports.",
+            description: "Fully reverses an atom's electron areas: Top↔Left and Right↔Bottom.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 2),
-        new("PM", "Pattern Match", ComponentCategory.Transformation, "🏁", availableAtStart: true,
+        new("PM", "Pattern Match", ComponentCategory.Transformation, "🏁", availableAtStart: false,
             description: "Win condition component. Checks if a compound matches a target pattern (nucleus, electron, shape, cyclic, bound).",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
 

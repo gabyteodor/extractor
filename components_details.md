@@ -11,10 +11,10 @@ UPG=>16 levels, starts at lvl 1. Cost 10 per level. However this is not a genera
 TT=>no techtree
 UI=>current e/s
 
-Core Stabilizer	CS	Produces element X per second (2 element-X outputs; no inputs)
+Core Stabilizer	CS	Produces element X per second (1 element-X output on a configurable side; no inputs)
 UPG=>99 levels, starts at lvl 1. Cost (10*lvl)^2 per level. This is a general upgrade
 TT=>none
-UI=>current X. For change: A dropdown to select current X
+UI=>current X. For change: A dropdown to select current X, and a dropdown to select the output side (only 1 output allowed)
 
 Atom Producer	AP	Combines EE and CS inputs into atoms (1–4 EE + 1 CS → 1 produced atom)
 UPG=>none
@@ -63,12 +63,12 @@ Transformation (GAME_SPEC.md §4.5–4.7)
 Component	ID	Description
 Atomic Fuser	FZ	Fuses 2 atoms into 1 compound (random valid fusion direction)
 Compound Fuser	CF	Fuses 2 compounds using a 6-step fusion algorithm with overlap detection
-Rotator	ROT	Rotates electron areas: Top←Right, Right←Bottom, Bottom←Left, Left←Top
-Atom Mirror	MIR	Swaps Top and Bottom electrons
+Rotator	ROT	Rotates electron areas: Top←Right, Right←Bottom, Bottom←Left, Left←Top (clockwise, default) or the reverse (counter-clockwise)
+Atom Mirror	MIR	Swaps Top↔Bottom and Left↔Right electrons
 Reverser	REV	Fully reverses all electron areas
 
 Win Condition / Other (mentioned in GAME_SPEC.md)
 
 Component	ID	Description
 Pattern Match	PM	Win-condition component; checks a compound against a target pattern (nucleus, electron, shape, cyclic, bound)
-Container	CON	Stores atoms/compounds (1 input, 1 output) — described in the code catalog; mentioned in the spec as a container system
+Container	CON	Stores atoms/compounds (1 input + 1 output, any sides)

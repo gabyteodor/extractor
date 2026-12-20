@@ -70,7 +70,7 @@ public class ImplementedFeaturesTests
     }
 
     [Test]
-    public void Mirror_SwapsTopAndBottom()
+    public void Mirror_SwapsBothPairs()
     {
         var mirror = new MirrorComponent((0, 0));
         mirror.EnqueueInput(new Compound(new Atom(1, 2, 3, 4, 7)));
@@ -79,9 +79,9 @@ public class ImplementedFeaturesTests
         Assert.That(mirror.TryTakeOutput(out var output), Is.True);
         var atom = output!.Atoms[0].Atom;
         Assert.That(atom.Top, Is.EqualTo(3));
-        Assert.That(atom.Right, Is.EqualTo(2));
+        Assert.That(atom.Right, Is.EqualTo(4));
         Assert.That(atom.Bottom, Is.EqualTo(1));
-        Assert.That(atom.Left, Is.EqualTo(4));
+        Assert.That(atom.Left, Is.EqualTo(2));
     }
 
     [Test]

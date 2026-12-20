@@ -1,5 +1,5 @@
 // File: ProbabilityCalculatorTests.cs
-// Purpose: Unit tests for the AA linear probability distribution.
+// Purpose: Unit tests for the AA exponential probability distribution.
 // Spec: Section 4.2 - Atom Accelerator Logic
 // Part of: Elemental Synthesis - Game Specification
 
@@ -44,7 +44,7 @@ public class ProbabilityCalculatorTests
     }
 
     [Test]
-    public void CalculateDistribution_X1_P1Is66Percent_P2Is33Percent()
+    public void CalculateDistribution_X1_P1Is62_5Percent_P2Is37_5Percent()
     {
         var outcomes = ProbabilityCalculator.CalculateDistribution(1);
 
@@ -53,8 +53,8 @@ public class ProbabilityCalculatorTests
 
         Assert.That(p1, Is.Not.Null);
         Assert.That(p2, Is.Not.Null);
-        Assert.That(p1.Probability, Is.EqualTo(66.67).Within(0.5));
-        Assert.That(p2.Probability, Is.EqualTo(33.33).Within(0.5));
+        Assert.That(p1.Probability, Is.EqualTo(62.5).Within(0.01));
+        Assert.That(p2.Probability, Is.EqualTo(37.5).Within(0.01));
     }
 
     [Test]

@@ -237,6 +237,72 @@ public partial class GameStateService
         return true;
     }
 
+    /// <summary>
+    /// Moves a Core Stabilizer's single nucleus output to another side. The change
+    /// is rejected while a connector is attached to the current output side.
+    /// </summary>
+    public bool TryConfigureCoreStabilizerOutputSide((int X, int Y) position, PortSide side, out string? error)
+    {
+        error = null;
+
+        lock (_syncRoot)
+        {
+            if (Grid.GetAt(position.X, position.Y) is not CoreStabilizer stabilizer)
+            {
+                error = $"No Core Stabilizer at ({position.X}, {position.Y})";
+                return false;
+            }
+
+            if (stabilizer.OutputSide == side) return true;
+
+            if (_connectors.Any(connector =>
+                    connector.From == position && connector.FromSide == stabilizer.OutputSide))
+            {
+                error = "Remove the connector on the output side first.";
+                return false;
+            }
+
+            stabilizer.SetOutputSide(side);
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
+    /// Reconciles runtime components and inventory capacity with the purchased
+    /// tech nodes. Idempotent: safe to call after every purchase or placement.
+    /// </summary>
+    public void ApplyPurchasedTechEffects()
+    {
+        lock (_syncRoot)
+        {
+            var efLevel = TechTree.GetNode("ef_time_reduction")?.CurrentLevel ?? 0;
+            var nfLevel = TechTree.GetNode("nf_time_reduction")?.CurrentLevel ?? 0;
+            var aaLevel = TechTree.GetNode("aa_time_reduction")?.CurrentLevel ?? 0;
+
+            foreach (var filter in Grid.Components.OfType<ElectronFilterComponent>())
+                filter.TimeReductionLevel = efLevel;
+            foreach (var filter in Grid.Components.OfType<NucleusFilterComponent>())
+                filter.TimeReductionLevel = nfLevel;
+            foreach (var accelerator in Grid.Components.OfType<AtomAcceleratorComponent>())
+                accelerator.TimeReductionLevel = aaLevel;
+
+            var targetSlots = 10
+                + (TechTree.GetNode("inventory11")?.IsPurchased == true ? 1 : 0)
+                + (TechTree.GetNode("inventory12")?.IsPurchased == true ? 1 : 0);
+            if (Inventory.Slots.Length < targetSlots)
+                Inventory.UpgradeSlots(targetSlots - Inventory.Slots.Length);
+
+            var containerCapacity = 50 + 10 * (TechTree.GetNode("container_capacity")?.CurrentLevel ?? 0);
+            foreach (var container in Grid.Components.OfType<MatterContainer>()
+                .Concat(Inventory.Slots.Select(slot => slot.Component).OfType<MatterContainer>()))
+            {
+                container.SetCapacity(containerCapacity);
+            }
+        }
+    }
+
     private (int X, int Y) FindFirstEmptyCell()
     {
         for (var radius = 0; ; radius++)

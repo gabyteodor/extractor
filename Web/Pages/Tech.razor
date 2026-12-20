@@ -11,13 +11,22 @@
     </div>
     <div class="resources">
         <span>Money: @GameState.Money.ToString("F0")</span>
-        <span>Atoms: @GameState.Atoms.ToString("F0")</span>
     </div>
 
     <div class="tech-nodes">
         @foreach (var node in GameState.TechTree.GetPurchasedNodes())
         {
-            <div class="tech-node purchased" title="@node.Description">@node.Name@LevelBadge(node)</div>
+            if (node.IsRepeatable)
+            {
+                <button type="button" class="tech-node purchased" @onclick="async () => await PurchaseNode(node.Id)"
+                        title="@node.Description">
+                    @node.Name@LevelBadge(node) → Level @NextLevel(node) - @Cost(node)
+                </button>
+            }
+            else
+            {
+                <div class="tech-node purchased" title="@node.Description">@node.Name@LevelBadge(node)</div>
+            }
         }
         @foreach (var node in GameState.TechTree.GetUnlockedNodes().Where(n => !n.IsPurchased))
         {
@@ -45,7 +54,9 @@
         if (node.CostMoney == 0 && node.CostAtoms == 0) return "Free";
 
         var nextLevel = node.IsRepeatable && node.IsPurchased ? node.CurrentLevel + 1 : 1;
-        var money = node.CostMoney * nextLevel;
+        var money = node.Id == "nucleus_enhancer"
+            ? Math.Pow(10 * nextLevel, 2)
+            : node.CostMoney * nextLevel;
         var atoms = node.CostAtoms * nextLevel;
 
         var moneyText = $"{money:F0} money";
@@ -54,10 +65,13 @@
 
     private static string LevelBadge(TechNode node)
     {
-        return node.IsRepeatable && node.IsPurchased
-            ? $" [Level {node.CurrentLevel}]"
-            : string.Empty;
+        if (!node.IsRepeatable || !node.IsPurchased) return string.Empty;
+        var level = node.Id == "nucleus_enhancer" ? node.CurrentLevel + 1 : node.CurrentLevel;
+        return $" [Level {level}]";
     }
+
+    private static int NextLevel(TechNode node) =>
+        node.Id == "nucleus_enhancer" ? node.CurrentLevel + 2 : node.CurrentLevel + 1;
 
     private async Task PurchaseNode(string nodeId)
     {

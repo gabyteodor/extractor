@@ -161,7 +161,7 @@ public class TechTree
             "ee_capacity",
             "EE Production Capacity",
             "Increases EE production rate by 50%",
-            costAtoms: 10,
+            costAtoms: 0,
             costMoney: 150,
             prerequisites: new List<string> { "ee_unlock" });
 
@@ -169,7 +169,7 @@ public class TechTree
             "cs_capacity",
             "CS Production Capacity",
             "Increases CS production rate by 50%",
-            costAtoms: 10,
+            costAtoms: 0,
             costMoney: 150,
             prerequisites: new List<string> { "cs_unlock" });
 
@@ -207,7 +207,7 @@ public class TechTree
         _nodes["nucleus_enhancer"] = new TechNode(
             "nucleus_enhancer",
             "Nucleus Enhancer",
-            "Increases the maximum nucleus number a Core Stabilizer can produce. Starts at level 1 (nucleus #1). Each upgrade costs 50 × level money.",
+            "Increases the maximum nucleus number a Core Stabilizer can produce. Starts at level 1 (nucleus #1). Each upgrade costs (10 × current level)² money.",
             costAtoms: 0,
             costMoney: 50,
             prerequisites: null)
@@ -255,12 +255,25 @@ public class TechTree
             IsRepeatable = true
         };
 
+        // Container capacity: repeatable upgrade that raises every container's capacity by 10 items per level.
+        _nodes["container_capacity"] = new TechNode(
+            "container_capacity",
+            "Container Capacity",
+            "Increases every container's capacity by 10 items per level.",
+            costAtoms: 0,
+            costMoney: 100,
+            prerequisites: null)
+        {
+            IsUnlocked = true,
+            IsRepeatable = true
+        };
+
         // Tier 4: Inventory upgrades
         _nodes["inventory11"] = new TechNode(
             "inventory11",
             "Inventory Expansion (11 slots)",
             "Increases inventory from 10 to 11 slots",
-            costAtoms: 5,
+            costAtoms: 0,
             costMoney: 300,
             prerequisites: new List<string> { "ee_unlock", "cs_unlock" });
 
@@ -268,7 +281,7 @@ public class TechTree
             "inventory12",
             "Inventory Expansion (12 slots)",
             "Increases inventory from 11 to 12 slots",
-            costAtoms: 5,
+            costAtoms: 0,
             costMoney: 350,
             prerequisites: new List<string> { "inventory11" });
 
@@ -316,11 +329,14 @@ public class TechTree
         var node = GetNode(id);
         if (node == null) return false;
 
+        // The Nucleus Enhancer caps at level 99 (CurrentLevel is purchases above the starting level).
+        if (node.Id == "nucleus_enhancer" && node.CurrentLevel + 1 >= 99) return false;
+
         // Repeatable nodes can be purchased again to increase their level.
         if (node.IsRepeatable && node.IsPurchased)
         {
             var newLevel = node.CurrentLevel + 1;
-            var costMoney = node.CostMoney * newLevel;
+            var costMoney = GetPurchaseCost(node, newLevel);
             var costAtoms = node.CostAtoms * newLevel;
 
             // Check prerequisites
@@ -376,14 +392,15 @@ public class TechTree
         }
 
         // Check money cost
-        if (Money < node.CostMoney)
+        var firstCostMoney = GetPurchaseCost(node, 1);
+        if (Money < firstCostMoney)
         {
             return false; // Not enough money
         }
 
         // Purchase the node
         Atoms -= node.CostAtoms;
-        Money -= node.CostMoney;
+        Money -= firstCostMoney;
         node.IsPurchased = true;
         node.IsUnlocked = true;
         node.CurrentLevel = 1;
@@ -393,6 +410,15 @@ public class TechTree
 
         return true;
     }
+
+    /// <summary>
+    /// Gets the money cost of purchasing a node at the given level.
+    /// The Nucleus Enhancer uses (10 × level)²; other nodes use CostMoney × level.
+    /// </summary>
+    private static double GetPurchaseCost(TechNode node, int level) =>
+        node.Id == "nucleus_enhancer"
+            ? Math.Pow(10 * level, 2)
+            : node.CostMoney * level;
 
     /// <summary>
     /// Unlocks all tech nodes that have the specified node as a prerequisite.

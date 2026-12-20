@@ -84,6 +84,7 @@ public class GameTick
         }
 
         var transferred = Transfer(byPosition);
+        transferred += TransferContainerOutputs(byPosition);
         foreach (var producer in _components.OfType<AtomProducer>())
         {
             // Backpressure: do not produce when all connected output containers are full,
@@ -401,6 +402,85 @@ public class GameTick
         }
 
         return transferred;
+    }
+
+    /// <summary>
+    /// Moves stored matter from container output ports into connected targets.
+    /// Containers fill other containers; processing components receive at most
+    /// one item per substep when they can accept it.
+    /// </summary>
+    private int TransferContainerOutputs(IReadOnlyDictionary<(int X, int Y), Component> byPosition)
+    {
+        var transferred = 0;
+        foreach (var container in _components.OfType<MatterContainer>())
+        {
+            foreach (var connector in _connectors.Where(c => c.From == container.Position))
+            {
+                if (!byPosition.TryGetValue(connector.To, out var target)) continue;
+
+                if (target is MatterContainer targetContainer)
+                {
+                    while (!targetContainer.IsFull && container.TryTake(out var matter) && matter is not null)
+                    {
+                        if (!targetContainer.TryAdd(matter)) break;
+                        RecordTransfer(connector);
+                        transferred++;
+                    }
+                }
+                else if (CanAcceptContainerOutput(target)
+                    && container.TryTake(out var item) && item is not null)
+                {
+                    if (!DeliverContainerOutput(target, item))
+                    {
+                        container.TryAdd(item);
+                        break;
+                    }
+
+                    RecordTransfer(connector);
+                    transferred++;
+                }
+            }
+        }
+
+        return transferred;
+    }
+
+    private static bool CanAcceptContainerOutput(Component target) => target switch
+    {
+        ElectronFilterComponent filter => filter.PendingCount == 0,
+        NucleusFilterComponent filter => filter.PendingCount == 0,
+        AtomAcceleratorComponent accelerator => accelerator.IsIdle,
+        RotatorComponent rotator => rotator.IsIdle,
+        MirrorComponent mirror => mirror.IsIdle,
+        ReverserComponent reverser => reverser.IsIdle,
+        _ => false
+    };
+
+    private static bool DeliverContainerOutput(Component target, Compound matter)
+    {
+        switch (target)
+        {
+            case ElectronFilterComponent filter:
+                filter.EnqueueInput(matter);
+                return true;
+            case NucleusFilterComponent filter:
+                filter.EnqueueInput(matter);
+                return true;
+            case AtomAcceleratorComponent accelerator:
+                accelerator.EnqueueInput(matter);
+                return true;
+            case RotatorComponent rotator:
+                rotator.EnqueueInput(matter);
+                return true;
+            case MirrorComponent mirror:
+                mirror.EnqueueInput(matter);
+                return true;
+            case ReverserComponent reverser:
+                reverser.EnqueueInput(matter);
+                return true;
+            default:
+                return false;
+        }
     }
 
     private void RecordTransfer(Connector connector)

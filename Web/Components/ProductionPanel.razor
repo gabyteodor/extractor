@@ -31,7 +31,7 @@
     {
         <div class="production-summary">
             <div><span>Nucleus</span><strong>@stabilizer.ElementType</strong></div>
-            <div><span>Nucleus supply</span><strong>@stabilizer.ProductionRate.ToString("0") nuclei/s per output</strong></div>
+            <div><span>Nucleus supply</span><strong>@stabilizer.ProductionRate.ToString("0") nuclei/s</strong></div>
 
             <div><span>State</span><strong>@stabilizer.State</strong></div>
             <div><span>Enhancer level</span><strong>@GameState.NucleusEnhancerLevel</strong></div>
@@ -42,6 +42,15 @@
                 @for (var n = 1; n <= GameState.NucleusEnhancerLevel; n++)
                 {
                     <option value="@n">@n</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label for="cs-output-side">Output side</label>
+            <select id="cs-output-side" class="production-selector" value="@stabilizer.OutputSide" @onchange="ConfigureStabilizerOutputSide">
+                @foreach (var side in Enum.GetValues<PortSide>())
+                {
+                    <option value="@side">@side</option>
                 }
             </select>
         </div>
@@ -473,6 +482,13 @@
     {
         if (SelectedPosition is not { } position || !int.TryParse(args.Value?.ToString(), out var nucleusNumber)) return;
         var response = await Mediator.Send(new ConfigureCoreStabilizerCommand(position.X, position.Y, nucleusNumber));
+        error = response.Error;
+    }
+
+    private async Task ConfigureStabilizerOutputSide(ChangeEventArgs args)
+    {
+        if (SelectedPosition is not { } position || !Enum.TryParse<PortSide>(args.Value?.ToString(), out var side)) return;
+        var response = await Mediator.Send(new ConfigureCoreStabilizerOutputSideCommand(position.X, position.Y, side));
         error = response.Error;
     }
 

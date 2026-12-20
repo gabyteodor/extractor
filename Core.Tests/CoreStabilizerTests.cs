@@ -33,14 +33,30 @@ public class CoreStabilizerTests
     }
 
     [Test]
-    public void CoreStabilizer_Outputs_AreAlternating()
+    public void CoreStabilizer_Outputs_AreSingleTopByDefault()
     {
         var cs = new CoreStabilizer((0, 0));
 
+        Assert.That(cs.OutputSide, Is.EqualTo(PortSide.Top));
         Assert.That(cs.Outputs.Top, Is.EqualTo(1));
         Assert.That(cs.Outputs.Right, Is.EqualTo(0));
-        Assert.That(cs.Outputs.Bottom, Is.EqualTo(1));
+        Assert.That(cs.Outputs.Bottom, Is.EqualTo(0));
         Assert.That(cs.Outputs.Left, Is.EqualTo(0));
+        Assert.That(cs.MaxConnectors, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void CoreStabilizer_SetOutputSide_MovesSinglePort()
+    {
+        var cs = new CoreStabilizer((0, 0));
+
+        cs.SetOutputSide(PortSide.Left);
+
+        Assert.That(cs.OutputSide, Is.EqualTo(PortSide.Left));
+        Assert.That(cs.Outputs.Top, Is.EqualTo(0));
+        Assert.That(cs.Outputs.Right, Is.EqualTo(0));
+        Assert.That(cs.Outputs.Bottom, Is.EqualTo(0));
+        Assert.That(cs.Outputs.Left, Is.EqualTo(1));
     }
 
     [Test]
@@ -48,8 +64,8 @@ public class CoreStabilizerTests
     {
         var stabilizer = new CoreStabilizer((0, 0));
 
-        var produced = stabilizer.Produce(1, new[] { PortSide.Bottom });
-        var taken = stabilizer.TryTakeNucleus(PortSide.Bottom, out var nucleusNumber);
+        var produced = stabilizer.Produce(1, new[] { PortSide.Top });
+        var taken = stabilizer.TryTakeNucleus(PortSide.Top, out var nucleusNumber);
 
         Assert.That(produced, Is.EqualTo(1));
         Assert.That(taken, Is.True);

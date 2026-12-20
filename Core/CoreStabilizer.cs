@@ -26,6 +26,28 @@ public class CoreStabilizer : Component
     public int ElementType { get; set; } = 1;
 
     /// <summary>
+    /// Gets the single side on which this stabilizer emits nuclei.
+    /// </summary>
+    public PortSide OutputSide { get; private set; } = PortSide.Top;
+
+    /// <summary>
+    /// Moves the single nucleus output to the requested side. The stabilizer
+    /// never has more than one output port.
+    /// </summary>
+    /// <param name="side">The side that becomes the output.</param>
+    public void SetOutputSide(PortSide side)
+    {
+        OutputSide = side;
+        Outputs = side switch
+        {
+            PortSide.Right => (0, 1, 0, 0),
+            PortSide.Bottom => (0, 0, 1, 0),
+            PortSide.Left => (0, 0, 0, 1),
+            _ => (1, 0, 0, 0)
+        };
+    }
+
+    /// <summary>
     /// Gets or sets the nucleus production rate per connected output per second.
     /// </summary>
     public double ProductionRate
@@ -46,7 +68,7 @@ public class CoreStabilizer : Component
     /// </summary>
     public CoreStabilizer((int X, int Y) position, int rotation = 0)
         : base("CS", 2, position, rotation,
-            inputs: (0, 0, 0, 0), outputs: (1, 0, 1, 0), maxConnectors: 2)
+            inputs: (0, 0, 0, 0), outputs: (1, 0, 0, 0), maxConnectors: 1)
     {
         State = ComponentState.Idle;
     }

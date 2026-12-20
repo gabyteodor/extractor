@@ -260,7 +260,7 @@ component {
 | Component | Role | Inputs | Outputs | Unlock |
 |-----------|------|--------|---------|--------|
 | **EE** (Electron Emitter) | Produces electrons per second | none | 4 (electron outputs) | Tech tree |
-| **CS** (Core Stabilizer) | Produces element X per second | none | 2 (element X outputs) | Tech tree |
+| **CS** (Core Stabilizer) | Produces element X per second | none | 1 (element X output, side configurable per instance) | Tech tree |
 | **AP** (Atom Producer) | Combines EE and CS inputs into atoms | 1–4 EE + 1 CS | 1 (produced atom) | Tech tree |
 | **AA** (Atom Accelerator) | Slams 2 same-type atoms together to create heavier atoms | 2 atoms of same type X | 1 atom with nucleus X–2X (electrons preserved) | Tech tree |
 
@@ -275,13 +275,8 @@ component {
 **AA (Atom Accelerator) Logic:**
 - Takes **2 atoms of the same type X** as input (both must have the same element number X, electrons may differ)
 - Produces **1 atom** with nucleus number varying from X to 2X (where 2X < 100)
-- **Probability distribution** (inverse exponential): higher chance to get atom numbers closer to X, lower chance for numbers closer to 2X
-- Example distribution probabilities (normalized):
-  - Result X: ~50% chance
-  - Result X+1: ~30% chance
-  - Result X+2: ~15% chance
-  - Result X+3: ~4% chance
-  - Result 2X: ~1% chance (very rare but possible)
+- **Probability distribution** (inverse exponential): `P(Q) = r^(Q−X) / Σ(i=0..X) r^i` with `r = 0.6`, for `Q ∈ [X, 2X]`. Higher chance to get atom numbers closer to X, lower chance for numbers closer to 2X.
+- Example probabilities: X=1 → P(1)=62.5%, P(2)=37.5%; X=10 → P(10)≈40.15%, P(11)≈24.09%, …, P(20)≈0.24% (very rare but possible)
 - The **electrons** keep the same composition/arrangement from the input atoms — only the nucleus number changes
 - If 2X ≥ 100, the component cannot be used (or wraps/modulo applies, per tech tree limits)
 
@@ -348,8 +343,8 @@ component {
 
 | Component | Input | Output | Transformation |
 |-----------|-------|--------|----------------|
-| **Rotator** | `X(A,B,C,D)` | `X(B,C,D,A)` | Rotates electron areas: Top←Right, Right←Bottom, Bottom←Left, Left←Top |
-| **Atom Mirror** | `X(A,B,C,D)` | `X(C,B,A,D)` | Swaps Top and Bottom electrons |
+| **Rotator** | `X(A,B,C,D)` | `X(B,C,D,A)` | Rotates electron areas: Top←Right, Right←Bottom, Bottom←Left, Left←Top. The component can also be configured counter-clockwise: `X(D,A,B,C)` |
+| **Atom Mirror** | `X(A,B,C,D)` | `X(C,D,A,B)` | Swaps Top↔Bottom and Left↔Right electrons |
 | **Reverser** | `X(A,B,C,D)` | `X(D,C,B,A)` | Fully reverses all electron areas |
 
 ### 4.8 Recipes
@@ -438,22 +433,20 @@ The player has an inventory with **10 slots**. Inventory slot count is upgradeab
 Components (component types such as EE, CS, AP, EF, NF, EH, Rotator, Atom Mirror, Reverser) can be **bought** and stored in the player's inventory. Each component occupies **1 inventory slot**. Stored components are available for use when building or running schematics.
 
 ### 8.3 Containers
-Inventory slots can hold **containers**. A container holds atoms of the **same type** only (one element number per container).
+Inventory slots can hold **containers**. A container stores atoms and compounds; different element numbers may be mixed in one container.
 
 **Container Capacity:**
-- Starts at **10 atoms** per container.
-- Upgradeable via **Container Upgrades** in the tech tree.
+- Starts at **50 stored items** per container (an atom or a whole compound counts as one item).
+- Upgradeable via the **Container Capacity** node in the tech tree (+10 items per level).
 
 **Container Ports:**
-- 1 input port.
-- 1 output port.
+- 1 input port and 1 output port, each on any side. A side cannot be both an input and an output.
 - When full, a **full indicator** is displayed on the container.
 
 ### 8.4 Container Rules
-- A container accepts atoms only of its assigned element type.
-- When full, no more atoms of that type can be pushed into it; the full indicator shows.
-- Atoms can be withdrawn from the container via its output port.
-- If a container is empty, it can be reassigned to a different element type.
+- A container accepts atoms and compounds until its capacity is reached.
+- When full, no more items can be pushed into it; the full indicator shows.
+- Stored items are withdrawn in FIFO order via the output port.
 
 ---
 
@@ -761,7 +754,7 @@ MediatR pipeline behaviors (`IPipelineBehavior<TRequest, TResponse>`) wrap every
     ]
   },
   "containers": {
-    "cont-1": { "elementNumber": 1, "count": 7, "capacity": 10, "isFull": false }
+    "cont-1": { "count": 7, "capacity": 50, "isFull": false }
   },
   "target": { "compoundId": "target-1", "delivered": false },
   "camera": { "x": 0, "y": 0, "zoom": 1 }

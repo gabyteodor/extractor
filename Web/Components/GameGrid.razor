@@ -504,11 +504,10 @@
     }
 
     /// <summary>
-    /// Called from the canvas module when a placed component is clicked or deselected.
+    /// Toggles the lock state of the component at the given grid cell.
     /// </summary>
-    /// <param name="hasValue">Whether an instance is selected.</param>
-    /// <param name="x">The selected component cell column.</param>
-    /// <param name="y">The selected component cell row.</param>
+    /// <param name="x">The component cell column.</param>
+    /// <param name="y">The component cell row.</param>
     [JSInvokable]
     public async Task OnToggleLock(int x, int y)
     {
@@ -544,21 +543,6 @@
 
     [JSInvokable]
     public Task OnToggleLockSelection() => ToggleSelectedLocksAsync();
-
-    [JSInvokable]
-    public Task OnToggleSelectedLock() => ToggleSelectedLocksAsync();
-
-    [JSInvokable]
-    public Task ToggleLockSelected() => ToggleSelectedLocksAsync();
-
-    [JSInvokable]
-    public Task ToggleSelectedLock() => ToggleSelectedLocksAsync();
-
-    [JSInvokable]
-    public Task OnLockSelected() => ToggleSelectedLocksAsync();
-
-    [JSInvokable]
-    public Task LockSelected() => ToggleSelectedLocksAsync();
 
     [JSInvokable]
     public async Task OnInstanceSelected(bool hasValue, int x, int y)

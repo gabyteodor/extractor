@@ -71,6 +71,8 @@ public class PlaceComponentHandler : IRequestHandler<PlaceComponentCommand, Plac
             return Task.FromResult(new PlaceComponentResponse(false, request.TypeId, request.X, request.Y,
                 $"Cell ({request.X}, {request.Y}) is already occupied"));
         }
+
+        _gameState.ApplyPurchasedTechEffects();
         return Task.FromResult(new PlaceComponentResponse(true, request.TypeId, request.X, request.Y));
     }
 }
