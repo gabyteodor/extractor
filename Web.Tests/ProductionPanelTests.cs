@@ -93,6 +93,21 @@ public class ProductionPanelTests
         Assert.That(html, Does.Not.Contain("/ 50 items"));
     }
 
+    [Test]
+    public async Task ProductionPanel_Enhancer_RendersTemplatePreview()
+    {
+        var state = new GameStateService();
+        var enhancer = new EnhancerComponent((0, 0));
+        enhancer.EnqueueInput(new Atom(3, 1, 0, 2, 7));
+        state.Grid.TryPlace(enhancer);
+
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Contain("Template"));
+        Assert.That(html, Does.Contain("1 / 10"));
+        Assert.That(html, Does.Contain("Atom 7."));
+    }
+
     private static async Task<string> RenderPanel(GameStateService state, (int X, int Y)? selectedPosition = null)
     {
         var services = new ServiceCollection();

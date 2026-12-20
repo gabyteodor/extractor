@@ -59,15 +59,15 @@ public static class ComponentCatalog
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
 
         // Enhancer (Spec 4.4)
-        new("EH", "Electron Enhancer", ComponentCategory.Enhancer, "✨", availableAtStart: false,
-            description: "Boosts production rate of connected components. 4 enhancement levels (+10% to +50%).",
-            inputs: (true, true, true, true), outputs: (false, false, false, false), maxConnectors: 2),
+        new("EH", "Electron Enhancer", ComponentCategory.Enhancer, "✨", "enhancer_unlock", availableAtStart: true,
+            description: "Adds 1 electron to the Top area of an atom (max 4) and passes it through.",
+            inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 2),
 
         // Transformation (Spec 4.5 - 4.7)
-        new("FZ", "Atomic Fuser", ComponentCategory.Transformation, "⚗️", availableAtStart: false,
+        new("FZ", "Atomic Fuser", ComponentCategory.Transformation, "⚗️", "fz_unlock", availableAtStart: true,
             description: "Fuses 2 atoms into 1 compound using opposite-side pairing (top↔bottom, left↔right). Tier 20.",
-            inputs: (true, true, true, true), outputs: (false, false, false, false), maxConnectors: 3),
-        new("CF", "Compound Fuser", ComponentCategory.Transformation, "🧪", availableAtStart: false,
+            inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
+        new("CF", "Compound Fuser", ComponentCategory.Transformation, "🧪", "cf_unlock", availableAtStart: true,
             description: "Fuses 2 compounds using a 6-step fusion algorithm with overlap detection.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
         new("ROT", "Rotator", ComponentCategory.Transformation, "🔄", null, availableAtStart: true,

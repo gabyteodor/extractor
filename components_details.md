@@ -56,7 +56,7 @@ Compound Shape Filter	CSF	Checks a compound’s grid footprint against a target 
 Enhancer (GAME_SPEC.md §4.4)
 
 Component	ID	Description
-Electron Enhancer	EH	Adds 1 electron to the Top area (1 input → 1 output)
+Electron Enhancer	EH	Adds 1 electron to the Top area (10 identical atoms → 1 atom)
 
 Transformation (GAME_SPEC.md §4.5–4.7)
 

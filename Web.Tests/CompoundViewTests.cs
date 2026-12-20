@@ -77,6 +77,9 @@ public class CompoundViewTests
         Assert.That(html, Does.Contain("compound-bond compound-bond-vertical"));
         Assert.That(html, Does.Contain("grid-column: 1; grid-row: 2;"));
         Assert.That(html, Does.Contain("grid-template-rows: var(--atom-size) var(--compound-bond-length) var(--atom-size)"));
+        // Coordinates are Y-up: the atom at y=1 must render above the atom at y=0.
+        Assert.That(html, Does.Match("grid-row: 1;\" role=\"img\" aria-label=\"Atom 9"));
+        Assert.That(html, Does.Match("grid-row: 3;\" role=\"img\" aria-label=\"Atom 4"));
     }
 
     private static Task<string> RenderCompound(Compound compound) =>

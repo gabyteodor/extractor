@@ -250,6 +250,54 @@
             }
         </div>
     }
+    else if (SelectedComponent is EnhancerComponent enhancer)
+    {
+        <div class="production-summary">
+            <div><span>Template</span><strong>@enhancer.TemplateCount / @EnhancerComponent.RequiredInputUnits</strong></div>
+            <div><span>Output queued</span><strong>@enhancer.OutputCount</strong></div>
+            <div><span>Template atom</span></div>
+            @if (enhancer.Template is not null)
+            {
+                <CompoundView Compound="enhancer.Template" AtomSize="56" BondLength="8" />
+            }
+            else
+            {
+                <strong>—</strong>
+            }
+        </div>
+    }
+    else if (SelectedComponent is AtomicFuser fuser)
+    {
+        <div class="production-summary">
+            <div><span>Input atoms</span><strong>@fuser.InputCount</strong></div>
+            <div><span>Output queued</span><strong>@fuser.OutputCount</strong></div>
+            <div><span>Last fused</span></div>
+            @if (fuser.LastFused is not null)
+            {
+                <CompoundView Compound="fuser.LastFused" AtomSize="56" BondLength="8" />
+            }
+            else
+            {
+                <strong>—</strong>
+            }
+        </div>
+    }
+    else if (SelectedComponent is CompoundFuser compoundFuser)
+    {
+        <div class="production-summary">
+            <div><span>Input compounds</span><strong>@compoundFuser.InputCount</strong></div>
+            <div><span>Output queued</span><strong>@compoundFuser.OutputCount</strong></div>
+            <div><span>Last fused</span></div>
+            @if (compoundFuser.LastFused is not null)
+            {
+                <CompoundView Compound="compoundFuser.LastFused" AtomSize="56" BondLength="8" />
+            }
+            else
+            {
+                <strong>—</strong>
+            }
+        </div>
+    }
     else if (SelectedComponent is AtomAcceleratorComponent aaFilter)
     {
         <div class="production-summary">
@@ -320,7 +368,7 @@
     private string? error;
 
     private IEnumerable<Component> InspectableComponents => GameState.Grid.Components
-        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or AtomAcceleratorComponent or RotatorComponent or MirrorComponent or ReverserComponent or MatterContainer)
+        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or AtomAcceleratorComponent or EnhancerComponent or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or MatterContainer)
         .OrderBy(component => component.Position.Y).ThenBy(component => component.Position.X);
 
     private Component? SelectedComponent => SelectedPosition is { } position

@@ -48,14 +48,28 @@ public class ComponentCatalogTests
     public void Catalog_UnimplementedEntries_AreLocked()
     {
         var tree = new TechTree();
-        string[] pending = { "CNF", "CLF", "CCF", "CBF", "CSF", "EH", "FZ", "CF", "PM" };
+        string[] pending = { "CNF", "CLF", "CCF", "CBF", "CSF", "PM" };
+
+        foreach (var typeId in pending)
+        {
+            var entry = ComponentCatalog.Find(typeId);
+            Assert.That(entry, Is.Not.Null, typeId);
+            Assert.That(ComponentCatalog.IsUnlocked(entry!, tree), Is.False, typeId);
+            Assert.That(ComponentCatalog.GetLockReason(entry!, tree), Is.EqualTo("Tech pending"), typeId);
+        }
+    }
+
+    [Test]
+    public void Catalog_ImplementedEntries_AreAvailableAtStart()
+    {
+        var tree = new TechTree();
+        string[] pending = { "CNF", "CLF", "CCF", "CBF", "CSF", "PM" };
 
         foreach (var entry in ComponentCatalog.All)
         {
-            var implemented = !pending.Contains(entry.TypeId);
-            Assert.That(ComponentCatalog.IsUnlocked(entry, tree), Is.EqualTo(implemented), entry.TypeId);
-            Assert.That(ComponentCatalog.GetLockReason(entry, tree),
-                Is.EqualTo(implemented ? null : "Tech pending"), entry.TypeId);
+            if (pending.Contains(entry.TypeId)) continue;
+            Assert.That(ComponentCatalog.IsUnlocked(entry, tree), Is.True, entry.TypeId);
+            Assert.That(ComponentCatalog.GetLockReason(entry, tree), Is.Null, entry.TypeId);
         }
     }
 

@@ -1,6 +1,6 @@
 // File: CompoundFuser.cs
-// Purpose: CF (Compound Fuser) component with full fusion algorithm.
-// Fuses 2 compounds with 6-step algorithm following opposite-side positioning rules.
+// Purpose: Placeable CF (Compound Fuser) component that fuses 2 compounds into 1.
+// Spec: Section 4.6 - Compound Fuser (CF)
 // Part of: Elemental Synthesis - Game Specification
 
 using System;
@@ -22,12 +22,17 @@ public class CfFusionResult
     /// <summary>
     /// The first compound involved in the fusion.
     /// </summary>
-    public Compound CompoundA { get; }
+    public Compound? CompoundA { get; }
 
     /// <summary>
     /// The second compound involved in the fusion.
     /// </summary>
-    public Compound CompoundB { get; }
+    public Compound? CompoundB { get; }
+
+    /// <summary>
+    /// The fused compound, or null when the fusion failed.
+    /// </summary>
+    public Compound? ResultCompound { get; }
 
     /// <summary>
     /// The link direction that was used for the fusion.
@@ -35,205 +40,267 @@ public class CfFusionResult
     public LinkDirection LinkDirection { get; }
 
     /// <summary>
-    /// The position where the second compound was placed relative to the first.
+    /// The translation applied to the second compound.
     /// </summary>
     public (int X, int Y) Placement { get; }
 
     /// <summary>
+    /// The strength of the newly formed bond (matched electron count).
+    /// </summary>
+    public int BondStrength { get; }
+
+    /// <summary>
     /// Creates a new CF fusion result.
     /// </summary>
-    /// <param name "success">Whether fusion was successful.</param>
-    /// <param compoundA">The first compound.</param>
-    /// <param compoundB">The second compound.</param>
-    /// <param linkDirection">The link direction used.</param>
-    /// <param placement">The placement coordinates.</param>
-    public CfFusionResult(bool success, Compound compoundA, Compound compoundB, LinkDirection linkDirection, (int X, int Y) placement)
+    public CfFusionResult(bool success, Compound? compoundA, Compound? compoundB, Compound? resultCompound,
+        LinkDirection linkDirection, (int X, int Y) placement, int bondStrength)
     {
         Success = success;
         CompoundA = compoundA;
         CompoundB = compoundB;
+        ResultCompound = resultCompound;
         LinkDirection = linkDirection;
         Placement = placement;
+        BondStrength = bondStrength;
     }
 
     public override string ToString()
     {
-        return Success ? $"CF Fusion: {CompoundA.Notation} + {CompoundB.Notation} → {LinkDirection} at {Placement}" : "CF Fusion: Failed";
+        return Success
+            ? $"CF Fusion: {CompoundA?.Notation} + {CompoundB?.Notation} → {LinkDirection} at {Placement}"
+            : "CF Fusion: Failed";
     }
 }
 
 /// <summary>
-/// Compound Fuser component that implements the 6-step fusion algorithm.
+/// Placeable Compound Fuser component. Collects compounds, fuses the two oldest ones
+/// when at least one atom pair has matching opposite sides, and discards both when no
+/// valid placement exists. Fusion only translates the second compound (no rotation or
+/// mirroring) and rejects placements where atoms overlap.
 /// </summary>
-public static class CompoundFuser
+public class CompoundFuser : Component
 {
+    private const int OutputCapacity = 16;
+
+    private static readonly string[] Sides = { "Top", "Right", "Bottom", "Left" };
+
+    private readonly Queue<Compound> _inputQueue = new();
+    private readonly Queue<Compound> _outputQueue = new();
+
     /// <summary>
-    /// Fuses two compounds using the 6-step algorithm.
-    /// Step 1: Map compounds to 1-unit grids (relative atom positions)
-    /// Step 2: Find linkable atoms (≥1 electrons, not saturated)
-    /// Step 3: Find opposite-side pairing (top↔bottom, left↔right)
-    /// Step 4: Position 2nd compound 1 unit from 1st atom
-    /// Step 5: Check overlaps (atom positions + link directions)
-    /// Step 6: Pick random valid combination
+    /// Gets the last compound produced by this component.
+    /// </summary>
+    public Compound? LastFused { get; private set; }
+
+    public int PendingCount => _inputQueue.Count;
+    public int InputCount => _inputQueue.Count;
+    public int OutputCount => _outputQueue.Count;
+    public bool IsIdle => _outputQueue.Count < OutputCapacity;
+
+    public CompoundFuser((int X, int Y) position, int rotation = 0)
+        : base("CF", 20, position, rotation,
+            inputs: (1, 1, 1, 1), outputs: (1, 1, 1, 1), maxConnectors: 3)
+    {
+        TypeId = "CF";
+        Tier = 20;
+        State = ComponentState.Idle;
+    }
+
+    public void EnqueueInput(Compound matter)
+    {
+        ArgumentNullException.ThrowIfNull(matter);
+        _inputQueue.Enqueue(matter);
+        ProcessAvailable();
+    }
+
+    public bool TryTakeOutput(out Compound? matter)
+    {
+        if (_outputQueue.Count == 0)
+        {
+            matter = null;
+            return false;
+        }
+        matter = _outputQueue.Dequeue();
+        ProcessAvailable();
+        return true;
+    }
+
+    public void Update(double elapsedSeconds)
+    {
+        if (!double.IsFinite(elapsedSeconds) || elapsedSeconds < 0) return;
+        ProcessAvailable();
+    }
+
+    /// <summary>
+    /// Fuses two compounds using the 6-step algorithm from the spec:
+    /// find linkable atoms, match opposite sides with equal electron counts,
+    /// translate the second compound, reject overlaps, and pick a random
+    /// valid combination. Only the initiating atom pair forms a bond.
     /// </summary>
     /// <param name="compoundA">The first compound.</param>
     /// <param name="compoundB">The second compound.</param>
-    /// <returns>A CfFusionResult if successful, null if no valid fusion found.</returns>
-    public static CfFusionResult Fuse(Compound compoundA, Compound compoundB)
+    /// <returns>The fusion result; <see cref="CfFusionResult.Success"/> is false when no valid fusion exists.</returns>
+    public CfFusionResult Fuse(Compound? compoundA, Compound? compoundB)
     {
-        // Null safety
-        if (compoundA == null || compoundB == null)
+        if (compoundA is null || compoundB is null
+            || compoundA.Atoms.Count == 0 || compoundB.Atoms.Count == 0)
         {
-            return new CfFusionResult(false, compoundA, compoundB, LinkDirection.Horizontal, (0, 0));
+            return new CfFusionResult(false, compoundA, compoundB, null, LinkDirection.Horizontal, (0, 0), 0);
         }
 
-        // Step 1: Map compounds to 1-unit grids (relative atom positions)
-        // Already handled by the Compound notation and structure
+        var candidates = new List<FusionCandidate>();
 
-        // Step 2: Find linkable atoms in each compound (≥1 electrons, not saturated)
-        var linkableA = FindLinkableSides(compoundA);
-        var linkableB = FindLinkableSides(compoundB);
-
-        if (linkableA.Count == 0 || linkableB.Count == 0)
+        for (var indexA = 0; indexA < compoundA.Atoms.Count; indexA++)
         {
-            return new CfFusionResult(false, compoundA, compoundB, LinkDirection.Horizontal, (0, 0));
-        }
-
-        // Step 3: For each loose side, find opposite-side match in other compound
-        // top↔bottom, left↔right
-        var validPairings = new List<(LinkDirection direction, (int X, int Y) placement)>();
-
-        foreach (var sideA in linkableA)
-        {
-            string oppositeB = oppositeSide(sideA);
-            if (linkableB.Contains(oppositeB))
+            var atomA = compoundA.Atoms[indexA];
+            foreach (var side in Sides)
             {
-                // Step 4: Position 2nd compound 1 unit from 1st atom
-                var placement = PositionCompound(sideA, oppositeB);
-                if (placement != (0, 0)) // Valid placement found
+                var electronsA = Electrons(atomA.Atom, side);
+                if (electronsA < 1 || HasBondOnSide(compoundA, atomA, side)) continue;
+
+                var opposite = Opposite(side);
+                for (var indexB = 0; indexB < compoundB.Atoms.Count; indexB++)
                 {
-                    validPairings.Add((GetDirectionFromSide(sideA), placement));
+                    var atomB = compoundB.Atoms[indexB];
+                    if (Electrons(atomB.Atom, opposite) != electronsA
+                        || HasBondOnSide(compoundB, atomB, opposite)) continue;
+
+                    var offset = Offset(side);
+                    var translation = (X: atomA.X + offset.X - atomB.X, Y: atomA.Y + offset.Y - atomB.Y);
+                    if (HasAtomOverlap(compoundA, compoundB, translation)) continue;
+
+                    candidates.Add(new FusionCandidate(indexA, indexB, side, electronsA, translation));
                 }
             }
         }
 
-        if (validPairings.Count == 0)
+        if (candidates.Count == 0)
         {
-            return new CfFusionResult(false, compoundA, compoundB, LinkDirection.Horizontal, (0, 0));
+            return new CfFusionResult(false, compoundA, compoundB, null, LinkDirection.Horizontal, (0, 0), 0);
         }
 
-        // Step 5-6: Collect valid combinations, pick random
-        var random = new Random();
-        int index = random.Next(validPairings.Count);
-        var selected = validPairings[index];
-
-        return new CfFusionResult(
-            true,
-            compoundA,
-            compoundB,
-            selected.direction,
-            selected.placement
-        );
+        var selected = candidates[Random.Shared.Next(candidates.Count)];
+        var direction = selected.Side is "Top" or "Bottom" ? LinkDirection.Vertical : LinkDirection.Horizontal;
+        var result = Merge(compoundA, compoundB, selected, direction);
+        return new CfFusionResult(true, compoundA, compoundB, result, direction, selected.Translation, selected.Strength);
     }
 
-    /// <summary>
-    /// Finds linkable sides in a compound (≥1 electrons, not all 4 saturated).
-    /// </summary>
-    /// <param name "compound">The compound to analyze.</param>
-    /// <returns>A list of linkable side directions.</returns>
-    private static List<string> FindLinkableSides(Compound compound)
+    private sealed record FusionCandidate(int IndexA, int IndexB, string Side, int Strength, (int X, int Y) Translation);
+
+    private static int Electrons(Atom atom, string side) => side switch
     {
-        var linkable = new List<string>();
+        "Top" => atom.Top,
+        "Right" => atom.Right,
+        "Bottom" => atom.Bottom,
+        "Left" => atom.Left,
+        _ => 0
+    };
 
-        // Determine linkable sides based on compound notation
-        // *-* (horizontal): left and right sides can link
-        // | | (vertical): top and bottom sides can link
+    private static string Opposite(string side) => side switch
+    {
+        "Top" => "Bottom",
+        "Bottom" => "Top",
+        "Left" => "Right",
+        "Right" => "Left",
+        _ => "Left"
+    };
 
-        if (compound.Notation == "*-*" || compound.Notation == "* *")
+    private static (int X, int Y) Offset(string side) => side switch
+    {
+        "Top" => (0, 1),    // neighbour above
+        "Bottom" => (0, -1),// neighbour below
+        "Left" => (-1, 0),  // neighbour to the left
+        _ => (1, 0)        // Right: neighbour to the right
+    };
+
+    private static string SideFromTo((int X, int Y) from, (int X, int Y) to)
+    {
+        if (to.X == from.X + 1 && to.Y == from.Y) return "Right";
+        if (to.X == from.X - 1 && to.Y == from.Y) return "Left";
+        if (to.X == from.X && to.Y == from.Y + 1) return "Top";
+        if (to.X == from.X && to.Y == from.Y - 1) return "Bottom";
+        return string.Empty;
+    }
+
+    private static bool HasBondOnSide(Compound compound, PositionedAtom atom, string side)
+    {
+        foreach (var bond in compound.Bonds)
         {
-            // Horizontal: left and right can link
-            linkable.Add("Left");
-            linkable.Add("Right");
+            if (bond.From == (atom.X, atom.Y) && SideFromTo(bond.From, bond.To) == side) return true;
+            if (bond.To == (atom.X, atom.Y) && SideFromTo(bond.To, bond.From) == side) return true;
         }
-        else if (compound.Notation == "| |" || compound.Notation == "||")
+        return false;
+    }
+
+    private static bool HasAtomOverlap(Compound compoundA, Compound compoundB, (int X, int Y) translation)
+    {
+        var occupied = new HashSet<(int X, int Y)>(compoundA.Atoms.Select(atom => (atom.X, atom.Y)));
+        return compoundB.Atoms.Any(atom => occupied.Contains((atom.X + translation.X, atom.Y + translation.Y)));
+    }
+
+    /// <summary>
+    /// Merges both compounds at the chosen translation and adds the initiating bond.
+    /// All positions are normalized so the minimum coordinates are zero.
+    /// </summary>
+    private static Compound Merge(Compound compoundA, Compound compoundB, FusionCandidate candidate, LinkDirection direction)
+    {
+        var combined = new List<(Atom Atom, int X, int Y)>();
+        foreach (var atom in compoundA.Atoms) combined.Add((atom.Atom, atom.X, atom.Y));
+        foreach (var atom in compoundB.Atoms)
+            combined.Add((atom.Atom, atom.X + candidate.Translation.X, atom.Y + candidate.Translation.Y));
+
+        var minX = combined.Min(entry => entry.X);
+        var minY = combined.Min(entry => entry.Y);
+
+        var compound = new Compound(CompoundNotationParser.ToNotation(direction));
+        foreach (var (atom, x, y) in combined)
+            compound.Atoms.Add(new PositionedAtom(atom, x - minX, y - minY));
+
+        foreach (var bond in compoundA.Bonds)
+            compound.Bonds.Add(new CompoundBond(
+                (bond.From.X - minX, bond.From.Y - minY),
+                (bond.To.X - minX, bond.To.Y - minY),
+                bond.Strength));
+
+        foreach (var bond in compoundB.Bonds)
+            compound.Bonds.Add(new CompoundBond(
+                (bond.From.X + candidate.Translation.X - minX, bond.From.Y + candidate.Translation.Y - minY),
+                (bond.To.X + candidate.Translation.X - minX, bond.To.Y + candidate.Translation.Y - minY),
+                bond.Strength));
+
+        var atomA = compoundA.Atoms[candidate.IndexA];
+        var atomB = compoundB.Atoms[candidate.IndexB];
+        compound.Bonds.Add(new CompoundBond(
+            (atomA.X - minX, atomA.Y - minY),
+            (atomB.X + candidate.Translation.X - minX, atomB.Y + candidate.Translation.Y - minY),
+            candidate.Strength));
+
+        return compound;
+    }
+
+    private void ProcessAvailable()
+    {
+        while (_outputQueue.Count < OutputCapacity && _inputQueue.Count >= 2)
         {
-            // Vertical: top and bottom can link
-            linkable.Add("Top");
-            linkable.Add("Bottom");
+            var first = _inputQueue.Dequeue();
+            var second = _inputQueue.Dequeue();
+
+            var result = Fuse(first, second);
+            if (!result.Success || result.ResultCompound is null)
+            {
+                // No valid fusion: both compounds are discarded.
+                continue;
+            }
+
+            _outputQueue.Enqueue(result.ResultCompound);
+            LastFused = result.ResultCompound;
         }
 
-        return linkable;
+        State = _outputQueue.Count >= OutputCapacity ? ComponentState.WaitingOutput
+            : _inputQueue.Count > 0 ? ComponentState.WaitingInput
+            : ComponentState.Idle;
     }
 
-    /// <summary>
-    /// Returns the opposite side for a given side.
-    /// top↔bottom, left↔right
-    /// </summary>
-    /// <param name "side">The side to find the opposite for.</param>
-    /// <returns>The opposite side direction.</returns>
-    private static string oppositeSide(string side)
-    {
-        return side switch
-        {
-            "Top" => "Bottom",
-            "Bottom" => "Top",
-            "Left" => "Right",
-            "Right" => "Left",
-            _ => "Left"
-        };
-    }
-
-    /// <summary>
-    /// Gets the LinkDirection from a side string.
-    /// </summary>
-    /// <param name "side">The side direction.</param>
-    /// <returns>The LinkDirection.</returns>
-    private static LinkDirection GetDirectionFromSide(string side)
-    {
-        return side switch
-        {
-            "Top" or "Bottom" => LinkDirection.Vertical,
-            "Left" or "Right" => LinkDirection.Horizontal,
-            _ => LinkDirection.Horizontal
-        };
-    }
-
-    /// <summary>
-    /// Positions the second compound relative to the first based on the side pairing.
-    /// </summary>
-    /// <param name "sideA">The side from compound A.</param>
-    /// <param name "sideB">The side from compound B (opposite of sideA).</param>
-    /// <returns>The placement offset (X, Y).</returns>
-    private static (int X, int Y) PositionCompound(string sideA, string sideB)
-    {
-        // top↔bottom: B placed under/above A
-        // left↔right: B placed right/left of A
-
-        return sideA switch
-        {
-            "Top" => (0, -1),   // B under A (A's top, B's bottom)
-            "Bottom" => (0, 1), // B above A (A's bottom, B's top)
-            "Left" => (1, 0),   // B right of A (A's left, B's right)
-            "Right" => (-1, 0), // B left of A (A's right, B's left)
-            _ => (0, 0)
-        };
-    }
-
-    /// <summary>
-    /// Checks for overlaps between two compounds.
-    /// Same atom pairing = overlap; geometric overlaps excluded per spec.
-    /// </summary>
-    /// <param name compoundA">The first compound.</param>
-    /// <param compoundB">The second compound.</param>
-    /// <param sideA">The side from compound A.</param>
-    /// <param sideB">The side from compound B.</param>
-    /// <param placement">The placement offset (X, Y).</param>
-    /// <returns>true if no overlaps detected (valid fusion).</returns>
-    private static bool CheckOverlaps(Compound compoundA, Compound compoundB, string sideA, string sideB, (int X, int Y) placement)
-    {
-        // Per spec: Same atom pairing = overlap; geometric overlaps excluded
-        // For MVP, we consider valid fusions that follow the opposite-side rule
-        // as long as the placement is one of the valid directions
-        return true;
-    }
+    public override string ToString() =>
+        $"CompoundFuser(Position=({Position.X},{Position.Y}), Input={InputCount}, Output={OutputCount}, Last={LastFused})";
 }

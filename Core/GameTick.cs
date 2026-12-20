@@ -59,7 +59,7 @@ public class GameTick
             throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
         var byPosition = _components.ToDictionary(component => component.Position);
         ComponentsProcessed = _components.Count(component =>
-            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or AtomAcceleratorComponent or RotatorComponent or MirrorComponent or ReverserComponent);
+            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or AtomAcceleratorComponent or EnhancerComponent or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent);
         AtomsProduced = 0;
         _transferredByConnector.Clear();
 
@@ -354,6 +354,117 @@ public class GameTick
             }
         }
 
+        // Electron Enhancer: enqueue, process, route.
+        foreach (var enhancer in _components.OfType<EnhancerComponent>())
+        {
+            foreach (var connector in _connectors.Where(c => c.To == enhancer.Position))
+            {
+                if (!byPosition.TryGetValue(connector.From, out var source) || source is not AtomProducer producer)
+                    continue;
+
+                if (enhancer.IsIdle)
+                {
+                    var matter = producer.TakeOutput();
+                    if (matter is not null)
+                    {
+                        enhancer.EnqueueInput(matter);
+                        RecordTransfer(connector);
+                        transferred++;
+                    }
+                }
+            }
+            enhancer.Update(elapsedSeconds);
+        }
+
+        foreach (var enhancer in _components.OfType<EnhancerComponent>())
+        {
+            var outputs = _connectors.Where(c => c.From == enhancer.Position).ToList();
+            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target) &&
+                target is MatterContainer container)
+            {
+                while (!container.IsFull && enhancer.TryTakeOutput(out var matter) && matter is not null)
+                {
+                    if (!container.TryAdd(matter)) break;
+                    RecordTransfer(outputs[0]);
+                    transferred++;
+                }
+            }
+        }
+
+        // Atomic Fuser: enqueue, fuse, route.
+        foreach (var fuser in _components.OfType<AtomicFuser>())
+        {
+            foreach (var connector in _connectors.Where(c => c.To == fuser.Position))
+            {
+                if (!byPosition.TryGetValue(connector.From, out var source) || source is not AtomProducer producer)
+                    continue;
+
+                if (fuser.IsIdle)
+                {
+                    var matter = producer.TakeOutput();
+                    if (matter is not null)
+                    {
+                        fuser.EnqueueInput(matter);
+                        RecordTransfer(connector);
+                        transferred++;
+                    }
+                }
+            }
+            fuser.Update(elapsedSeconds);
+        }
+
+        foreach (var fuser in _components.OfType<AtomicFuser>())
+        {
+            var outputs = _connectors.Where(c => c.From == fuser.Position).ToList();
+            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target) &&
+                target is MatterContainer container)
+            {
+                while (!container.IsFull && fuser.TryTakeOutput(out var matter) && matter is not null)
+                {
+                    if (!container.TryAdd(matter)) break;
+                    RecordTransfer(outputs[0]);
+                    transferred++;
+                }
+            }
+        }
+
+        // Compound Fuser: enqueue, fuse, route.
+        foreach (var fuser in _components.OfType<CompoundFuser>())
+        {
+            foreach (var connector in _connectors.Where(c => c.To == fuser.Position))
+            {
+                if (!byPosition.TryGetValue(connector.From, out var source) || source is not AtomProducer producer)
+                    continue;
+
+                if (fuser.IsIdle)
+                {
+                    var matter = producer.TakeOutput();
+                    if (matter is not null)
+                    {
+                        fuser.EnqueueInput(matter);
+                        RecordTransfer(connector);
+                        transferred++;
+                    }
+                }
+            }
+            fuser.Update(elapsedSeconds);
+        }
+
+        foreach (var fuser in _components.OfType<CompoundFuser>())
+        {
+            var outputs = _connectors.Where(c => c.From == fuser.Position).ToList();
+            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target) &&
+                target is MatterContainer container)
+            {
+                while (!container.IsFull && fuser.TryTakeOutput(out var matter) && matter is not null)
+                {
+                    if (!container.TryAdd(matter)) break;
+                    RecordTransfer(outputs[0]);
+                    transferred++;
+                }
+            }
+        }
+
         return transferred + Transfer(byPosition);
     }
 
@@ -450,6 +561,9 @@ public class GameTick
         ElectronFilterComponent filter => filter.PendingCount == 0,
         NucleusFilterComponent filter => filter.PendingCount == 0,
         AtomAcceleratorComponent accelerator => accelerator.IsIdle,
+        EnhancerComponent enhancer => enhancer.IsIdle,
+        AtomicFuser fuser => fuser.IsIdle,
+        CompoundFuser compoundFuser => compoundFuser.IsIdle,
         RotatorComponent rotator => rotator.IsIdle,
         MirrorComponent mirror => mirror.IsIdle,
         ReverserComponent reverser => reverser.IsIdle,
@@ -468,6 +582,15 @@ public class GameTick
                 return true;
             case AtomAcceleratorComponent accelerator:
                 accelerator.EnqueueInput(matter);
+                return true;
+            case EnhancerComponent enhancer:
+                enhancer.EnqueueInput(matter);
+                return true;
+            case AtomicFuser fuser:
+                fuser.EnqueueInput(matter);
+                return true;
+            case CompoundFuser compoundFuser:
+                compoundFuser.EnqueueInput(matter);
                 return true;
             case RotatorComponent rotator:
                 rotator.EnqueueInput(matter);

@@ -1,185 +1,168 @@
 // File: Enhancer.cs
-// Purpose: EH (Enhancer) component enhances/boosts electron production or atom properties.
-// Spec: Section 4.4 - Enhancer Component
+// Purpose: Placeable EH (Electron Enhancer) component that converts 10 identical atoms into one enhanced atom.
+// Spec: Section 4.4 - Enhancer Components
 // Part of: Elemental Synthesis - Game Specification
 
 using System;
+using System.Collections.Generic;
 
 namespace ElementalSynthesis.Core;
 
 /// <summary>
-/// Represents the result of an Enhancer operation.
+/// Placeable Electron Enhancer component. The first atom becomes the template.
+/// Every following atom that is identical to the template (same nucleus and same
+/// electron configuration) is consumed; a non-matching atom is discarded and
+/// becomes the new template. After 10 identical atoms, 1 enhanced atom is produced
+/// with an extra electron on the Top area (capped at 4). The remaining electron
+/// areas and the nucleus are unchanged.
 /// </summary>
-public enum EnhancerResult
+public class EnhancerComponent : Component
 {
     /// <summary>
-    /// The enhancement was successful.
+    /// Number of identical input atoms consumed to produce one enhanced atom.
     /// </summary>
-    Success,
+    public const int RequiredInputUnits = 10;
+
+    private const int OutputCapacity = 16;
+
+    private readonly Queue<Compound> _inputQueue = new();
+    private readonly Queue<Compound> _outputQueue = new();
+    private Atom? _templateAtom;
 
     /// <summary>
-    /// The enhancement could not be applied.
+    /// Gets the atom currently used as the batch template, or null when no batch is in progress.
     /// </summary>
-    Failed,
+    public Atom? TemplateAtom => _templateAtom;
 
     /// <summary>
-    /// The component is already at maximum enhancement.
+    /// Gets the template as a single-atom compound for preview rendering, or null when idle.
     /// </summary>
-    MaxLevelReached
-}
-
-/// <summary>
-/// Represents enhancement levels and their effects.
-/// </summary>
-public enum EnhancerLevel
-{
-    /// <summary>
-    /// Level 1 enhancement.
-    /// </summary>
-    Level1,
+    public Compound? Template => _templateAtom is null ? null : new Compound(_templateAtom);
 
     /// <summary>
-    /// Level 2 enhancement.
+    /// Gets how many identical atoms the current template has collected (including itself).
     /// </summary>
-    Level2,
+    public int TemplateCount { get; private set; }
 
     /// <summary>
-    /// Level 3 enhancement.
+    /// Gets the last atom transformed by this component.
     /// </summary>
-    Level3,
+    public Compound? LastTransformed { get; private set; }
 
     /// <summary>
-    /// Level 4 enhancement.
+    /// Gets the number of atoms currently held (buffered input plus the template batch).
     /// </summary>
-    Level4,
+    public int PendingCount => _inputQueue.Count + TemplateCount;
 
     /// <summary>
-    /// Maximum enhancement level.
+    /// Alias for <see cref="PendingCount"/>.
     /// </summary>
-    MaxLevel
-}
+    public int InputCount => PendingCount;
 
-/// <summary>
-/// EH (Enhancer) component enhances electron production or atom properties.
-/// </summary>
-public class Enhancer : Component
-{
-    /// <summary>
-    /// Current enhancement level.
-    /// </summary>
-    public EnhancerLevel CurrentLevel { get; private set; }
+    public int OutputCount => _outputQueue.Count;
+    public bool IsIdle => _outputQueue.Count < OutputCapacity;
 
-    /// <summary>
-    /// Maximum enhancement level achievable.
-    /// </summary>
-    public EnhancerLevel MaxLevel { get; }
-
-    /// <summary>
-    /// Whether the enhancer is currently active.
-    /// </summary>
-    public bool IsActive { get; private set; }
-
-    /// <summary>
-    /// Creates a new Enhancer component.
-    /// </summary>
-    /// <param "position">The grid position.</param>
-    /// <param "maxLevel">The maximum enhancement level.</param>
-    public Enhancer((int X, int Y) position, EnhancerLevel maxLevel = EnhancerLevel.Level3)
-        : base("EH", 10, position, rotation: 0,
-            inputs: (1, 1, 1, 1), // Needs 1 electron per side to activate
-            outputs: (0, 0, 0, 0), // No direct outputs (modifies connected components)
-            maxConnectors: 4)
+    public EnhancerComponent((int X, int Y) position, int rotation = 0)
+        : base("EH", 10, position, rotation,
+            inputs: (1, 1, 1, 1), outputs: (1, 1, 1, 1), maxConnectors: 2)
     {
         TypeId = "EH";
         Tier = 10;
-        MaxLevel = maxLevel;
-        CurrentLevel = EnhancerLevel.Level1;
-        IsActive = false;
         State = ComponentState.Idle;
     }
 
-    /// <summary>
-    /// Activates the enhancer at the specified level.
-    /// </summary>
-    /// <param "level">The enhancement level to activate.</param>
-    /// <returns>EnhancerResult indicating the outcome.</returns>
-    public EnhancerResult Activate(EnhancerLevel level)
+    public void EnqueueInput(Compound matter)
     {
-        if (level > MaxLevel)
-        {
-            return EnhancerResult.MaxLevelReached;
-        }
-
-        if (CurrentLevel >= level)
-        {
-            return EnhancerResult.MaxLevelReached;
-        }
-
-        // Activate the enhancer at the specified level
-        CurrentLevel = level;
-        IsActive = true;
-        State = ComponentState.Processing;
-
-        return EnhancerResult.Success;
+        ArgumentNullException.ThrowIfNull(matter);
+        _inputQueue.Enqueue(matter);
+        ProcessAvailable();
     }
 
-    /// <summary>
-    /// Deactivates the enhancer.
-    /// </summary>
-    /// <returns>EnhancerResult indicating the outcome.</returns>
-    public EnhancerResult Deactivate()
+    public void EnqueueInput(Atom atom)
     {
-        IsActive = false;
-        CurrentLevel = EnhancerLevel.Level1;
-        State = ComponentState.Idle;
-
-        return EnhancerResult.Success;
+        ArgumentNullException.ThrowIfNull(atom);
+        EnqueueInput(new Compound(atom));
     }
 
-    /// <summary>
-    /// Processes the enhancer effect.
-    /// </summary>
-    /// <param "elapsedSeconds">Time elapsed since last update.</param>
-    /// <returns>true if processed successfully.</returns>
-    public bool Process(double elapsedSeconds)
+    public bool TryTakeOutput(out Compound? matter)
     {
-        if (!IsActive)
+        if (_outputQueue.Count == 0)
         {
+            matter = null;
             return false;
         }
-
-        // Apply enhancement effects based on current level
-        switch (CurrentLevel)
-        {
-            case EnhancerLevel.Level1:
-                // Level 1: +10% production rate
-                break;
-            case EnhancerLevel.Level2:
-                // Level 2: +20% production rate
-                break;
-            case EnhancerLevel.Level3:
-                // Level 3: +30% production rate + electron capacity +1
-                break;
-            case EnhancerLevel.Level4:
-                // Level 4: +50% production rate + electron capacity +2
-                break;
-        }
-
+        matter = _outputQueue.Dequeue();
+        ProcessAvailable();
         return true;
     }
 
-    /// <summary>
-    /// Updates the component state (called per game tick).
-    /// </summary>
-    /// <param "elapsedSeconds">Time elapsed since last update.</param>
     public void Update(double elapsedSeconds)
     {
-        // Enhancer doesn't have continuous production outside of activation
-        State = IsActive ? ComponentState.Processing : ComponentState.Idle;
+        if (!double.IsFinite(elapsedSeconds) || elapsedSeconds < 0) return;
+        ProcessAvailable();
     }
 
-    public override string ToString()
+    /// <summary>
+    /// Adds one electron to the Top area, capped at 4.
+    /// Other electron areas and the nucleus number are unchanged.
+    /// </summary>
+    /// <param name="atom">The atom to enhance.</param>
+    /// <returns>A new enhanced atom.</returns>
+    public static Atom Transform(Atom atom)
     {
-        return $"Enhancer(Level={CurrentLevel}, Max={MaxLevel}, Active={IsActive}, Outputs={Outputs.Top},{Outputs.Right},{Outputs.Bottom},{Outputs.Left})";
+        ArgumentNullException.ThrowIfNull(atom);
+        return new Atom(Math.Min(atom.Top + 1, 4), atom.Right, atom.Bottom, atom.Left, atom.NucleusNumber);
     }
+
+    private void ProcessAvailable()
+    {
+        while (_outputQueue.Count < OutputCapacity && _inputQueue.Count > 0)
+        {
+            var item = _inputQueue.Dequeue();
+            var atom = item.Atoms.Count > 0 ? item.Atoms[0].Atom : null;
+            if (atom is null) continue;
+
+            if (_templateAtom is null)
+            {
+                // First atom of a batch: it becomes the template.
+                _templateAtom = atom;
+                TemplateCount = 1;
+            }
+            else if (_templateAtom.SameAs(atom))
+            {
+                // Matching atom: consume it into the batch.
+                TemplateCount++;
+            }
+            else
+            {
+                // Non-matching atom: discard the old template and start over with this atom.
+                _templateAtom = atom;
+                TemplateCount = 1;
+            }
+
+            if (TemplateCount >= RequiredInputUnits)
+            {
+                var result = new Compound(Transform(_templateAtom));
+                _outputQueue.Enqueue(result);
+                LastTransformed = result;
+                _templateAtom = null;
+                TemplateCount = 0;
+            }
+        }
+
+        State = _outputQueue.Count >= OutputCapacity ? ComponentState.WaitingOutput
+            : _templateAtom is not null || _inputQueue.Count > 0 ? ComponentState.WaitingInput
+            : ComponentState.Idle;
+    }
+
+    public override string ToString() =>
+        $"EnhancerComponent(Position=({Position.X},{Position.Y}), Template={TemplateCount}/{RequiredInputUnits}, Output={OutputCount})";
+}
+
+/// <summary>
+/// Short-name alias for the Electron Enhancer component.
+/// </summary>
+public class Enhancer : EnhancerComponent
+{
+    public Enhancer((int X, int Y) position, int rotation = 0) : base(position, rotation) { }
 }

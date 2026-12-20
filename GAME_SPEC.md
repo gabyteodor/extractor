@@ -300,11 +300,11 @@ component {
 | **EH** (Electron Enhancer) | Adds 1 electron to the Top area | 1 | 1 | Tech tree |
 
 **EH Logic:**
-- Consumes **10 units** of element `X(A,0,0,0)` and outputs `X(A+1,0,0,0)` (adds 1 electron to Top).
-- If the top electron area is not empty and `X` does not match, the enhancer **fails** and outputs the atom with `lowest A in position + 1`:
-  - Example: `X(3,0,0,0)` → produces `X(4,0,0,0)`
-  - Example: `X(2,3,3,3)` → produces `X(3,0,0,0)` (since 2 is the lowest A in position)
-- Cannot exceed the **4 electron limit** per area. If an area already has 4 electrons, it outputs 4 (capped).
+- Consumes **10 identical atoms** (same nucleus number and same electron configuration) and outputs **1 atom**.
+- The first atom becomes the **template**. Each following atom that is identical to the template is consumed; a non-matching atom is discarded and becomes the new template.
+- The output adds **1 electron to the Top area** (capped at 4). The other electron areas and the nucleus number are unchanged:
+  - Example: 10× `X(2,0,0,0)` → `X(3,0,0,0)`
+  - Example: 10× `X(3,1,0,2)` → `X(4,1,0,2)`
 
 ### 4.5 Atomic Fuser (FZ)
 **FZ (Atomic Fuser)** - Fuses 2 atoms into one compound.
@@ -314,8 +314,13 @@ component {
 - If multiple valid fusion directions are available, one is chosen **randomly** following the rules of fusing
 - **Fusing rules:**
   - The resulting compound must have all atom positions on a grid with 90-degree angle links
-  - Electron areas that can form links will form bonds; areas at capacity (4 electrons) cannot form additional links
+  - Electron areas that can form links will form bonds: a side links when it has 1–4 electrons and the opposite side of the other atom has the same count; a side already used by a bond cannot link again
   - The nucleus numbers of the 2 input atoms are combined in the resulting compound
+  
+**FZ Implementation:**
+- Atoms may have different nucleus numbers; both keep their electron configuration in the resulting compound.
+- Bond strength equals the matched electron count. If several opposite-side pairings are possible, one is chosen at random.
+- If no pairing is possible, both atoms are discarded.
 - Use case: Creating compounds from raw atoms, enabling new synthesis pathways
 
 ### 4.6 Compound Fuser (CF)
@@ -338,6 +343,11 @@ component {
      - Continue for all atoms in the 1st compound
      - At the end, **pick a random combination** from the successful links
      - (TODO later: weighting on success based on number of electrons)
+
+**CF Implementation:**
+- Only translations of the second compound are tried; sides already used by a bond are never reused, and placements where atoms overlap are rejected.
+- The initiating atom pair forms one bond whose strength equals the matched electron count; all existing bonds inside both compounds are preserved.
+- If several placements are valid, one is chosen at random. If none is valid, both compounds are discarded.
 
 ### 4.7 Transformation Components
 

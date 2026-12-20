@@ -55,8 +55,9 @@ else
 
     private int MinimumX => Compound.Atoms.Min(a => a.X);
     private int MinimumY => Compound.Atoms.Min(a => a.Y);
+    private int MaximumY => Compound.Atoms.Max(a => a.Y);
     private int Width => Compound.Atoms.Max(a => a.X) - MinimumX + 1;
-    private int Height => Compound.Atoms.Max(a => a.Y) - MinimumY + 1;
+    private int Height => MaximumY - MinimumY + 1;
 
     private string GridStyle =>
         $"--atom-size: {Math.Max(48, AtomSize)}px; " +
@@ -75,7 +76,11 @@ else
     }
 
     private string AtomStyle(PositionedAtom atom) =>
-        $"grid-column: {AtomTrack(atom.X - MinimumX)}; grid-row: {AtomTrack(atom.Y - MinimumY)};";
+        $"grid-column: {AtomTrack(atom.X - MinimumX)}; grid-row: {RowTrack(atom.Y)};";
+
+    // Compound coordinates are Y-up (math convention) while CSS grid rows run
+    // top-down, so the row index is mirrored to keep Top electrons on top.
+    private int RowTrack(int y) => AtomTrack(MaximumY - y);
 
     private string BondClass(CompoundBond bond) =>
         bond.From.Y == bond.To.Y ? "compound-bond-horizontal" : "compound-bond-vertical";
@@ -83,9 +88,9 @@ else
     private string BondStyle(CompoundBond bond)
     {
         var fromColumn = AtomTrack(bond.From.X - MinimumX);
-        var fromRow = AtomTrack(bond.From.Y - MinimumY);
+        var fromRow = RowTrack(bond.From.Y);
         var toColumn = AtomTrack(bond.To.X - MinimumX);
-        var toRow = AtomTrack(bond.To.Y - MinimumY);
+        var toRow = RowTrack(bond.To.Y);
 
         return bond.From.Y == bond.To.Y
             ? $"grid-column: {Math.Min(fromColumn, toColumn) + 1}; grid-row: {fromRow};"

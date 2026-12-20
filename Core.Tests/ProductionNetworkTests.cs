@@ -215,6 +215,88 @@ public class ProductionNetworkTests
         Assert.That(filter.PendingCount, Is.EqualTo(1));
     }
 
+    [Test]
+    public void GameTick_ContainerOutput_FeedsEnhancerAndEnhancesAtom()
+    {
+        var source = new MatterContainer((0, 0));
+        var enhancer = new EnhancerComponent((1, 0));
+        var target = new MatterContainer((2, 0));
+        for (var i = 0; i < EnhancerComponent.RequiredInputUnits; i++)
+            source.TryAdd(new Compound(new Atom(3, 1, 0, 2, 7)));
+        var components = new Component[] { source, enhancer, target };
+        var connectors = new[]
+        {
+            new Connector(source.Position, PortSide.Right, enhancer.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>()),
+            new Connector(enhancer.Position, PortSide.Right, target.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>())
+        };
+        var tick = new GameTick(components, mediator: null, connectors);
+
+        tick.Tick(1);
+
+        Assert.That(source.Count, Is.EqualTo(0));
+        Assert.That(target.Count, Is.EqualTo(1));
+        var atom = target.Items[0].Atoms[0].Atom;
+        Assert.That(atom.Top, Is.EqualTo(4));
+        Assert.That(atom.Right, Is.EqualTo(1));
+        Assert.That(atom.Bottom, Is.EqualTo(0));
+        Assert.That(atom.Left, Is.EqualTo(2));
+        Assert.That(atom.NucleusNumber, Is.EqualTo(7));
+    }
+
+    [Test]
+    public void GameTick_ContainerOutput_FeedsFuserAndFusesAtoms()
+    {
+        var source = new MatterContainer((0, 0));
+        var fuser = new AtomicFuser((1, 0));
+        var target = new MatterContainer((2, 0));
+        source.TryAdd(new Compound(new Atom(1, 0, 0, 0, 5)));
+        source.TryAdd(new Compound(new Atom(0, 0, 1, 0, 10)));
+        var components = new Component[] { source, fuser, target };
+        var connectors = new[]
+        {
+            new Connector(source.Position, PortSide.Right, fuser.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>()),
+            new Connector(fuser.Position, PortSide.Right, target.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>())
+        };
+        var tick = new GameTick(components, mediator: null, connectors);
+
+        tick.Tick(0.2);
+
+        Assert.That(source.Count, Is.EqualTo(0));
+        Assert.That(target.Count, Is.EqualTo(1));
+        Assert.That(target.Items[0].Atoms.Count, Is.EqualTo(2));
+        Assert.That(target.Items[0].Bonds.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void GameTick_ContainerOutput_FeedsCompoundFuserAndFusesCompounds()
+    {
+        var source = new MatterContainer((0, 0));
+        var fuser = new CompoundFuser((1, 0));
+        var target = new MatterContainer((2, 0));
+        source.TryAdd(new Compound(new Atom(1, 0, 0, 0, 5)));
+        source.TryAdd(new Compound(new Atom(0, 0, 1, 0, 10)));
+        var components = new Component[] { source, fuser, target };
+        var connectors = new[]
+        {
+            new Connector(source.Position, PortSide.Right, fuser.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>()),
+            new Connector(fuser.Position, PortSide.Right, target.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>())
+        };
+        var tick = new GameTick(components, mediator: null, connectors);
+
+        tick.Tick(0.2);
+
+        Assert.That(source.Count, Is.EqualTo(0));
+        Assert.That(target.Count, Is.EqualTo(1));
+        Assert.That(target.Items[0].Atoms.Count, Is.EqualTo(2));
+        Assert.That(target.Items[0].Bonds.Count, Is.EqualTo(1));
+    }
+
     private static Network CreateNetwork(int capacity = 50)
     {
         var emitter = new ElectronEmitter((-1, -2));
