@@ -32,6 +32,13 @@ function scale() {
 async function onPointerDown(px, py) {
     if (moved) return;
 
+    // Paste preview: the next click places the clipboard at that cell.
+    if (pastePreview) {
+        const cell = cellAt(px, py);
+        dotNet?.invokeMethodAsync("OnPasteAt", cell.x, cell.y);
+        return;
+    }
+
     // Click on a connector to select it (deselects any component).
     const port = portAt(px, py);
     if (port) {
@@ -104,6 +111,10 @@ function onPointerLeave() {
 }
 
 function updateCursor() {
+    if (pastePreview) {
+        canvas.style.cursor = "copy";
+        return;
+    }
     if (dragging && moved) {
         canvas.style.cursor = "grabbing";
         return;
@@ -337,6 +348,7 @@ function draw() {
     }
     drawSelectedConnectors(toScreen, BASE_CELL, Math.max(3, CONNECTOR_WIDTH * s * 1.5), SELECTION_COLOR);
     drawDragGhost(s, cell, w, h);
+    drawPastePreview(s, w, h);
     drawPortDots(ctx, connectors, toScreen, BASE_CELL, Math.max(2.5, 4 * s));
     drawFilterPortIndicators(ctx, components, connectors, toScreen, s);
     drawPortHighlights(toScreen, s);
@@ -471,6 +483,62 @@ function drawDragGhost(s, cell, w, h) {
 
     const source = components.find(c => c.x === from.x && c.y === from.y);
     if (source) drawTile(source, x, y, cell, 0.65);
+}
+
+function drawPastePreview(s, w, h) {
+    if (!pastePreview || !clipboard) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const anchor = hover ?? cellAt(rect.width / 2, rect.height / 2);
+    const ax = anchor.x;
+    const ay = anchor.y;
+    const toScreen = (wx, wy) => ({ x: (wx - camera.x) * s + w / 2, y: (wy - camera.y) * s + h / 2 });
+
+    // Connector ghosts first, under the component ghosts.
+    ctx.save();
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.75)";
+    ctx.lineWidth = Math.max(2, CONNECTOR_WIDTH * s * 0.5);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    for (const conn of clipboard.connectors || []) {
+        const from = { x: ax + conn.from.dx, y: ay + conn.from.dy, side: conn.from.side };
+        const to = { x: ax + conn.to.dx, y: ay + conn.to.dy, side: conn.to.side };
+        const cells = (conn.cells || []).map(cell => ({ x: ax + cell.dx, y: ay + cell.dy }));
+        const pts = connectorWorldPoints({ from, to, cells }, BASE_CELL).map(p => toScreen(p.x, p.y));
+        ctx.beginPath();
+        if (pts.length === 1) {
+            const extent = Math.max(4, 8 * s);
+            const horizontal = conn.from.side === 1 || conn.from.side === 3;
+            ctx.moveTo(pts[0].x - (horizontal ? extent : 0), pts[0].y - (horizontal ? 0 : extent));
+            ctx.lineTo(pts[0].x + (horizontal ? extent : 0), pts[0].y + (horizontal ? 0 : extent));
+        } else {
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        }
+        ctx.stroke();
+    }
+    ctx.restore();
+
+    // Component ghosts, red where the target cell is already occupied.
+    const cell = BASE_CELL * s;
+    for (const comp of clipboard.components || []) {
+        const cx = ax + comp.dx;
+        const cy = ay + comp.dy;
+        const x = (cx * BASE_CELL - camera.x) * s + w / 2;
+        const y = (cy * BASE_CELL - camera.y) * s + h / 2;
+        drawTile(comp, x, y, cell, 0.55);
+        if (components.some(c => c.x === cx && c.y === cy)) {
+            ctx.fillStyle = "rgba(239, 68, 68, 0.35)";
+            ctx.fillRect(x, y, cell, cell);
+        }
+    }
+
+    // Anchor cell outline.
+    const x = (ax * BASE_CELL - camera.x) * s + w / 2;
+    const y = (ay * BASE_CELL - camera.y) * s + h / 2;
+    ctx.strokeStyle = "rgba(34, 197, 94, 0.9)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, cell - 2, cell - 2);
 }
 
 function drawFilterPortIndicators(ctx, components, connectors, toScreen, s) {
@@ -649,6 +717,8 @@ let noticeUntil = 0;
 let flash = null;
 let raf = 0;
 let selected = null;
+let clipboard = null;          // Copied components and connectors pushed from .NET.
+let pastePreview = false;      // Whether the paste ghost follows the pointer.
 let pointerX = 0;
 let pointerY = 0;
 let startX = 0;
@@ -818,6 +888,22 @@ export function init(canvasElement, dotNetRef) {
 
     const onKeyDownEvent = (e) => {
         if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.isContentEditable)) return;
+
+        // Copy / paste shortcuts are handled before the general modifier guard.
+        if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+            const key = e.key.toLowerCase();
+            if (key === "c") {
+                dotNet?.invokeMethodAsync("OnCopySelection");
+                e.preventDefault();
+                return;
+            }
+            if (key === "v") {
+                dotNet?.invokeMethodAsync("OnStartPaste");
+                e.preventDefault();
+                return;
+            }
+        }
+
         if (e.ctrlKey || e.metaKey || e.altKey) return;
 
         if (e.key === "Delete" || e.key === "Backspace") {
@@ -832,7 +918,11 @@ export function init(canvasElement, dotNetRef) {
             }
             e.preventDefault();
         } else if (e.key === "Escape") {
-            dotNet?.invokeMethodAsync("OnCancelSelection");
+            if (pastePreview) {
+                dotNet?.invokeMethodAsync("OnCancelPaste");
+            } else {
+                dotNet?.invokeMethodAsync("OnCancelSelection");
+            }
         } else if (e.key === "s" || e.key === "S") {
             selectionMode = !selectionMode;
             dotNet?.invokeMethodAsync("OnSelectionModeToggled", selectionMode);
@@ -847,6 +937,10 @@ export function init(canvasElement, dotNetRef) {
 
     const onContextMenuEvent = (e) => {
         e.preventDefault();
+        if (pastePreview) {
+            dotNet?.invokeMethodAsync("OnCancelPaste");
+            return;
+        }
         const rect = canvas.getBoundingClientRect();
         const px = e.clientX - rect.left;
         const py = e.clientY - rect.top;
@@ -934,6 +1028,22 @@ export function setConnectors(connectorsData) {
 
 export function setPendingPort(port) {
     pendingPort = port;
+    requestDraw();
+}
+
+// Shows a paste ghost of the clipboard, anchored at the hovered cell.
+export function startPastePreview(data) {
+    clipboard = data || null;
+    pastePreview = !!clipboard && (clipboard.components || []).length > 0;
+    updateCursor();
+    requestDraw();
+}
+
+// Stops the paste preview and drops the clipboard payload.
+export function endPastePreview() {
+    pastePreview = false;
+    clipboard = null;
+    updateCursor();
     requestDraw();
 }
 

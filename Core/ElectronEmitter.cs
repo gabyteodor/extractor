@@ -60,6 +60,16 @@ public class ElectronEmitter : Component
     }
 
     /// <summary>
+    /// Restores a previously upgraded level when cloning an emitter.
+    /// </summary>
+    /// <param name="level">The upgrade level to restore (clamped to the valid range).</param>
+    internal void SetUpgradeLevel(int level)
+    {
+        UpgradeLevel = Math.Clamp(level, 1, MaximumUpgradeLevel);
+        ProductionRate = MaximumAtomCharge;
+    }
+
+    /// <summary>
     /// Marks the emitter active for compatibility with manual component updates.
     /// </summary>
     public void Update(double elapsedSeconds) => State = ComponentState.Processing;

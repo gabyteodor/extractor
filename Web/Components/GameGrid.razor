@@ -19,6 +19,10 @@
         <button class="grid-zoom-btn @(selectionMode ? "selected" : string.Empty)"
                 @onclick="ToggleSelectionMode"
                 title="Selection mode" aria-label="Toggle rectangle selection mode">&#9633;</button>
+        <button class="grid-zoom-btn" @onclick="OnCopySelection"
+                title="Copy selection (Ctrl+C)" aria-label="Copy selection">&#10697;</button>
+        <button class="grid-zoom-btn @(pastePreviewActive ? "selected" : string.Empty)" @onclick="OnStartPaste"
+                title="Paste (Ctrl+V)" aria-label="Paste clipboard">&#128203;</button>
     </div>
     <div class="grid-hint">@HintText</div>
 </div>
@@ -87,7 +91,9 @@
         }
     }
 
-    private string HintText => selectionMode && selectedInstances.Count > 0
+    private string HintText => pastePreviewActive
+        ? "Paste preview · Click a cell to place · Esc or right-click to cancel"
+        : selectionMode && selectedInstances.Count > 0
         ? $"{selectedInstances.Count} component(s) and {selectedConnectors.Count} connection(s) selected · Drag to re-select · Esc to clear"
         : selectionMode
             ? "Selection mode · Drag to select an area · Click a component to toggle · Esc to exit"
@@ -97,7 +103,9 @@
                     ? $"Click a cell to place {ComponentCatalog.Find(SelectedTypeId)?.Name} · Esc or right-click to cancel"
                     : selectedInstance is not null
                         ? "Drag to move · Delete to remove · Esc to deselect"
-                        : "Drag to pan · wheel to zoom · click ports to connect · right-click a line to remove";
+                        : copiedComponents is { Count: > 0 }
+                            ? $"Clipboard: {copiedComponents.Count} component(s) and {copiedConnectors?.Count ?? 0} connection(s) · Ctrl+V to paste"
+                            : "Drag to pan · wheel to zoom · click ports to connect · right-click a line to remove";
 
     protected override void OnInitialized() => GameState.Changed += OnGameStateChanged;
 
@@ -136,6 +144,7 @@
             if (selectionMode)
             {
                 // Leaving placement mode while selecting areas.
+                if (pastePreviewActive) _ = CancelPastePreview();
                 _ = SelectedTypeIdChanged.InvokeAsync(null);
                 if (selectedInstance is not null)
                 {
@@ -154,6 +163,7 @@
         // Selecting a toolbox component cancels a pending connector or instance selection.
         if (SelectedTypeId is not null)
         {
+            if (pastePreviewActive) _ = CancelPastePreview();
             if (pendingPort is not null)
             {
                 pendingPort = null;
@@ -318,6 +328,7 @@
     [JSInvokable]
     public async Task OnCancelSelection()
     {
+        await CancelPastePreview();
         pendingPort = null;
         pendingPortRole = null;
         selectedInstance = null;

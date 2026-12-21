@@ -933,6 +933,7 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 
 ### 21.5 Actions on Selection
 - **Delete / Backspace** removes every selected component and all connections touching them, then clears the selection. Locked components are skipped and remain on the grid.
+- **Ctrl+C** copies the selected components and the connections between them; **Ctrl+V** starts the paste preview (Section 23).
 - **Escape** clears the selection and exits selection mode.
 - Entering selection mode cancels any active component placement and deselects any single component or connector.
 - Selecting a toolbox component while in selection mode exits selection mode.
@@ -965,4 +966,31 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 
 ---
 
-**How to use this spec:** This document is the single source of truth for the design. For the actual .NET/Blazor stack and build commands, see `AGENTS.md`. When implementing, refer to Section 16 (data structures), Section 18 (milestones), Section 14 (MediatR & logging pipelines), and Sections 20–22 (coding standards and implemented features).
+## 23. Copy and Paste
+
+**Purpose:** Duplicate components and the connections between them without duplicating runtime state or stored contents.
+
+### 23.1 Copying
+- Press **`Ctrl+C`** or click the **⧉ copy** button in the grid controls to copy the current selection:
+  - In selection mode: every selected component plus every connection whose **both endpoints** are selected (Section 21.3).
+  - Otherwise: the single selected component, or both endpoints plus the connector when a connection is selected.
+- Copied components keep their **type, rotation and user configuration**: Core Stabilizer nucleus and output side, Electron/Nucleus Filter conditions, Rotator direction, and Electron Emitter upgrade level.
+- Runtime state is **not** copied: buffers, queues, processing progress, component state and the lock flag are reset.
+- Stored contents are **not** copied: a copied container pastes empty.
+- The clipboard is kept until another copy replaces it, so the same clipboard can be pasted multiple times.
+
+### 23.2 Pasting
+- Press **`Ctrl+V`** or click the **📋 paste** button to start the paste preview: a translucent ghost of the copied components and connections follows the pointer, anchored at the **top-left corner** of the copied area.
+- Target cells that are already occupied are highlighted red.
+- **Click a cell** to place the clipboard with its top-left corner at that cell; **`Escape`** or **right-click** cancels the preview.
+- Paste is **all-or-nothing**: if any target cell is occupied or crossed by a connector, or any copied connection cannot be recreated, nothing is pasted and an error is shown.
+- Connections are **re-routed** between the pasted components; a connection is pasted only when both of its endpoints are part of the clipboard.
+- Starting a paste cancels placement, a pending connector, single selection and selection mode. Selecting a toolbox component or entering selection mode cancels the paste preview.
+
+### 23.3 Fresh Instances
+- Every paste creates **new component instances**: the clipboard templates are never placed directly, and pasted instances start idle and unlocked.
+- Tech-derived values (container capacity, filter and accelerator time reduction) are applied to pasted components from the current tech tree.
+
+---
+
+**How to use this spec:** This document is the single source of truth for the design. For the actual .NET/Blazor stack and build commands, see `AGENTS.md`. When implementing, refer to Section 16 (data structures), Section 18 (milestones), Section 14 (MediatR & logging pipelines), and Sections 20–23 (coding standards and implemented features).
