@@ -1,5 +1,5 @@
 // File: FilterTests.cs
-// Purpose: Unit tests for all 7 filter component types.
+// Purpose: Unit tests for filter component types.
 // Spec: Section 4.3 & 4.9 - Filter Components
 // Part of: Elemental Synthesis - Game Specification
 
@@ -85,36 +85,51 @@ public class FilterTests
     }
 
     [Test]
-    public void CompoundNumberFilter_EvaluateCompound_ContainsTarget_ReturnsTrue()
+    public void CompoundNumberFilter_Evaluate_ContainsTarget_ReturnsTrue()
     {
-        // CompoundNumberFilter checks notation for nucleus number
-        // "*-*" doesn't contain any number, so it won't match target 5
-        var filter = new CompoundNumberFilter(5);
-        var compound = new Compound("*-*");
+        var filter = new CompoundNumberFilter((0, 0)) { Mode = "exact", Value = 7 };
 
-        var result = filter.Evaluate(compound);
-
-        Assert.That(result, Is.False);
-    }
-
-    [Test]
-    public void CompoundLengthFilter_EvaluateCompound_WithinThreshold_ReturnsTrue()
-    {
-        var filter = new CompoundLengthFilter(5);
-        var compound = new Compound("*-*"); // 2 atoms
-
-        var result = filter.Evaluate(compound);
+        var result = filter.Evaluate(HorizontalPair(3, 7));
 
         Assert.That(result, Is.True);
     }
 
     [Test]
-    public void CompoundLengthFilter_EvaluateCompound_ExceedsThreshold_ReturnsFalse()
+    public void CompoundNumberFilter_Evaluate_DoesNotContainTarget_ReturnsFalse()
     {
-        var filter = new CompoundLengthFilter(1);
-        var compound = new Compound("*-*"); // 2 atoms > 1
+        var filter = new CompoundNumberFilter((0, 0)) { Mode = "exact", Value = 7 };
 
-        var result = filter.Evaluate(compound);
+        var result = filter.Evaluate(HorizontalPair(3, 5));
+
+        Assert.That(result, Is.False);
+    }
+
+    [Test]
+    public void CompoundNumberFilter_Evaluate_LessCondition_ReturnsTrue()
+    {
+        var filter = new CompoundNumberFilter((0, 0)) { Mode = "less", Value = 5 };
+
+        var result = filter.Evaluate(HorizontalPair(3, 7));
+
+        Assert.That(result, Is.True);
+    }
+
+    [Test]
+    public void CompoundLengthFilter_Evaluate_MatchingCount_ReturnsTrue()
+    {
+        var filter = new CompoundLengthFilter((0, 0)) { Mode = "exact", Value = 2 };
+
+        var result = filter.Evaluate(HorizontalPair(1, 1));
+
+        Assert.That(result, Is.True);
+    }
+
+    [Test]
+    public void CompoundLengthFilter_Evaluate_ExceedsThreshold_ReturnsFalse()
+    {
+        var filter = new CompoundLengthFilter((0, 0)) { Mode = "less", Value = 2 };
+
+        var result = filter.Evaluate(HorizontalPair(1, 1));
 
         Assert.That(result, Is.False);
     }
@@ -122,80 +137,176 @@ public class FilterTests
     [Test]
     public void CompoundCyclicFilter_EvaluateLinearCompound_ReturnsFalse()
     {
-        var filter = new CompoundCyclicFilter();
-        var compound = new Compound("*-*");
+        var filter = new CompoundCyclicFilter((0, 0));
 
-        var result = filter.Evaluate(compound);
-
-        Assert.That(result, Is.False);
-    }
-
-    [Test]
-    public void CompoundBoundFilter_EvaluateAtom_WithinBound_ReturnsTrue()
-    {
-        var filter = new CompoundBoundFilter(4);
-        var atom = new Atom(1, 2, 3, 4, 5); // Total = 10, but bound is on max 4
-
-        // CBF.Evaluate(atom) checks atom.TotalElectrons <= MaxElectronBound
-        // TotalElectrons = 1+2+3+4 = 10, which is > 4
-        var result = filter.Evaluate(atom);
+        var result = filter.Evaluate(HorizontalPair(1, 1));
 
         Assert.That(result, Is.False);
     }
 
     [Test]
-    public void CompoundBoundFilter_EvaluateAtom_LowElectrons_ReturnsTrue()
+    public void CompoundCyclicFilter_EvaluateSquareCompound_ReturnsTrue()
     {
-        var filter = new CompoundBoundFilter(10);
-        var atom = new Atom(1, 2, 3, 4, 5); // TotalElectrons = 10
+        var filter = new CompoundCyclicFilter((0, 0));
 
-        var result = filter.Evaluate(atom);
+        var result = filter.Evaluate(Square());
 
         Assert.That(result, Is.True);
     }
 
     [Test]
-    public void CompoundShapeFilter_EvaluateCompound_HorizontalFootprint_ReturnsTrue()
+    public void CompoundBoundFilter_EvaluateSingleBond_ReturnsTrue()
     {
-        var filter = new CompoundShapeFilter(2, 1);
-        var compound = new Compound("*-*"); // width=2, height=1
+        var filter = new CompoundBoundFilter((0, 0)) { Mode = "exact", Value = 1 };
 
-        var result = filter.Evaluate(compound);
+        var result = filter.Evaluate(HorizontalPair(1, 1));
 
         Assert.That(result, Is.True);
     }
 
     [Test]
-    public void CompoundShapeFilter_EvaluateCompound_VerticalFootprint_ReturnsTrue()
+    public void CompoundBoundFilter_EvaluateSquare_MatchesFourBonds()
     {
-        var filter = new CompoundShapeFilter(1, 2);
-        var compound = new Compound("| |"); // width=1, height=2
+        var filter = new CompoundBoundFilter((0, 0)) { Mode = "exact", Value = 4 };
 
-        var result = filter.Evaluate(compound);
+        var result = filter.Evaluate(Square());
 
         Assert.That(result, Is.True);
     }
 
     [Test]
-    public void CompoundShapeFilter_EvaluateCompound_WrongFootprint_ReturnsFalse()
+    public void CompoundBoundFilter_EvaluateMoreThanBonds_ReturnsFalse()
     {
-        var filter = new CompoundShapeFilter(1, 1);
-        var compound = new Compound("*-*"); // width=2, height=1
+        var filter = new CompoundBoundFilter((0, 0)) { Mode = "more", Value = 1 };
 
-        var result = filter.Evaluate(compound);
+        var result = filter.Evaluate(HorizontalPair(1, 1));
 
         Assert.That(result, Is.False);
+    }
+
+    [Test]
+    public void CompoundShapeFilter_EvaluateHorizontalFootprint_ReturnsTrue()
+    {
+        var filter = new CompoundShapeFilter((0, 0)) { Width = 2, Height = 1 };
+
+        var result = filter.Evaluate(HorizontalPair(1, 1));
+
+        Assert.That(result, Is.True);
+    }
+
+    [Test]
+    public void CompoundShapeFilter_EvaluateVerticalFootprint_ReturnsTrue()
+    {
+        var filter = new CompoundShapeFilter((0, 0)) { Width = 1, Height = 2 };
+
+        var result = filter.Evaluate(VerticalPair());
+
+        Assert.That(result, Is.True);
+    }
+
+    [Test]
+    public void CompoundShapeFilter_EvaluateWrongFootprint_ReturnsFalse()
+    {
+        var filter = new CompoundShapeFilter((0, 0)) { Width = 1, Height = 1 };
+
+        var result = filter.Evaluate(HorizontalPair(1, 1));
+
+        Assert.That(result, Is.False);
+    }
+
+    [Test]
+    public void CompoundNumberFilter_Update_MatchingCompound_RoutesToSuccess()
+    {
+        var filter = new CompoundNumberFilter((0, 0)) { Mode = "exact", Value = 5 };
+        filter.EnqueueInput(new Compound(new Atom(0, 0, 0, 0, 5)));
+
+        filter.Update(CompoundFilterComponent.BaseProcessingTimeSeconds);
+
+        Assert.That(filter.TryTakeSuccess(out var matter), Is.True);
+        Assert.That(matter, Is.Not.Null);
+        Assert.That(filter.SuccessCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void CompoundNumberFilter_Update_NonMatchingCompound_RoutesToFail()
+    {
+        var filter = new CompoundNumberFilter((0, 0)) { Mode = "exact", Value = 5 };
+        filter.EnqueueInput(new Compound(new Atom(0, 0, 0, 0, 9)));
+
+        filter.Update(CompoundFilterComponent.BaseProcessingTimeSeconds);
+
+        Assert.That(filter.TryTakeFail(out var matter), Is.True);
+        Assert.That(matter, Is.Not.Null);
+    }
+
+    [Test]
+    public void CompoundNumberFilter_Update_BeforeProcessingTime_KeepsPending()
+    {
+        var filter = new CompoundNumberFilter((0, 0)) { Mode = "exact", Value = 5 };
+        filter.EnqueueInput(new Compound(new Atom(0, 0, 0, 0, 5)));
+
+        filter.Update(CompoundFilterComponent.BaseProcessingTimeSeconds - 0.1);
+
+        Assert.That(filter.SuccessCount, Is.EqualTo(0));
+        Assert.That(filter.FailCount, Is.EqualTo(0));
+        Assert.That(filter.PendingCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void CompoundFilter_ProcessingTime_TechReductionLowersTime()
+    {
+        var filter = new CompoundNumberFilter((0, 0)) { TimeReductionLevel = 50 };
+
+        Assert.That(filter.ProcessingTimeSeconds, Is.EqualTo(9.5).Within(1e-9));
     }
 
     [Test]
     public void FilterBase_DefaultEvaluate_ReturnsFalse()
     {
-        // Test through a concrete filter that uses defaults
-        var filter = new CompoundCyclicFilter();
+        var filter = new DefaultFilter();
         var atom = new Atom(0, 0, 0, 0, 1);
+        var compound = new Compound(atom);
 
-        var result = filter.Evaluate(atom);
+        Assert.That(filter.Evaluate(atom), Is.False);
+        Assert.That(filter.Evaluate(compound), Is.False);
+    }
 
-        Assert.That(result, Is.False);
+    private sealed class DefaultFilter : FilterBase
+    {
+        public DefaultFilter() : base(FilterType.ElectronFilter)
+        {
+        }
+    }
+
+    private static Compound HorizontalPair(int firstNucleus, int secondNucleus)
+    {
+        var compound = new Compound("*-*");
+        compound.Atoms.Add(new PositionedAtom(new Atom(1, 0, 0, 0, firstNucleus), 0, 0));
+        compound.Atoms.Add(new PositionedAtom(new Atom(0, 1, 0, 0, secondNucleus), 1, 0));
+        compound.Bonds.Add(new CompoundBond((0, 0), (1, 0), 1));
+        return compound;
+    }
+
+    private static Compound VerticalPair()
+    {
+        var compound = new Compound("| |");
+        compound.Atoms.Add(new PositionedAtom(new Atom(1, 0, 0, 0, 1), 0, 1));
+        compound.Atoms.Add(new PositionedAtom(new Atom(0, 0, 1, 0, 1), 0, 0));
+        compound.Bonds.Add(new CompoundBond((0, 0), (0, 1), 1));
+        return compound;
+    }
+
+    private static Compound Square()
+    {
+        var compound = new Compound("*-*");
+        compound.Atoms.Add(new PositionedAtom(new Atom(1, 0, 0, 0, 1), 0, 0));
+        compound.Atoms.Add(new PositionedAtom(new Atom(0, 1, 0, 0, 1), 1, 0));
+        compound.Atoms.Add(new PositionedAtom(new Atom(0, 0, 1, 0, 1), 1, 1));
+        compound.Atoms.Add(new PositionedAtom(new Atom(0, 0, 0, 1, 1), 0, 1));
+        compound.Bonds.Add(new CompoundBond((0, 0), (1, 0), 1));
+        compound.Bonds.Add(new CompoundBond((1, 0), (1, 1), 1));
+        compound.Bonds.Add(new CompoundBond((1, 1), (0, 1), 1));
+        compound.Bonds.Add(new CompoundBond((0, 1), (0, 0), 1));
+        return compound;
     }
 }

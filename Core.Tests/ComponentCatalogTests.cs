@@ -48,7 +48,7 @@ public class ComponentCatalogTests
     public void Catalog_UnimplementedEntries_AreLocked()
     {
         var tree = new TechTree();
-        string[] pending = { "CNF", "CLF", "CCF", "CBF", "CSF", "PM" };
+        string[] pending = { "PM" };
 
         foreach (var typeId in pending)
         {
@@ -63,7 +63,7 @@ public class ComponentCatalogTests
     public void Catalog_ImplementedEntries_AreAvailableAtStart()
     {
         var tree = new TechTree();
-        string[] pending = { "CNF", "CLF", "CCF", "CBF", "CSF", "PM" };
+        string[] pending = { "PM" };
 
         foreach (var entry in ComponentCatalog.All)
         {

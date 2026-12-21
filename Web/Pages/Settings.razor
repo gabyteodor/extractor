@@ -1,0 +1,19 @@
+@page "/settings"
+@inject GameSettings SettingsService
+
+<PageTitle>Settings - Elemental Synthesis</PageTitle>
+
+<div class="settings-page">
+    <div class="page-header">
+        <h1><span class="page-icon">⚙️</span>Settings</h1>
+        <p>Configure how the game is displayed.</p>
+    </div>
+
+    <label class="settings-toggle">
+        <input type="checkbox" @bind="SettingsService.ShowZeroElectrons" />
+        <span class="settings-toggle-text">
+            <strong>Show 0 in compound preview</strong>
+            <small>Draw zero electron counts on each atom side. When off, only non-zero counts are drawn.</small>
+        </span>
+    </label>
+</div>

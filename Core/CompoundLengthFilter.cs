@@ -1,89 +1,49 @@
 // File: CompoundLengthFilter.cs
-// Purpose: CLF (Length Filter) determines max atom count in compound.
+// Purpose: CLF (Length Filter) checks a compound's atom count.
 // Spec: Section 4.9 - Compound Filters
 // Part of: Elemental Synthesis - Game Specification
+
+using System;
 
 namespace ElementalSynthesis.Core;
 
 /// <summary>
-/// Compound Length Filter (CLF) determines max atom count in compound.
-/// CLF checks if the number of atoms in a compound is at or below a specified threshold.
+/// Compound Length Filter (CLF). Routes a compound to success when its atom count
+/// satisfies the configured condition.
 /// </summary>
-public class CompoundLengthFilter : FilterBase
+public class CompoundLengthFilter : CompoundFilterComponent
 {
     /// <summary>
-    /// The maximum allowed atom count in the compound.
+    /// Gets or sets the condition mode: "any", "exact", "less", "more".
     /// </summary>
-    public int MaxAtomCount { get; }
+    public string Mode { get; set; } = "any";
 
     /// <summary>
-    /// Creates a new CompoundLengthFilter.
+    /// Gets or sets the atom count used by exact/less/more modes.
     /// </summary>
-    /// <param name "maxAtomCount">The maximum allowed atom count.</param>
-    public CompoundLengthFilter(int maxAtomCount)
-        : base(FilterType.CompoundLengthFilter)
+    public int Value { get; set; } = 1;
+
+    /// <summary>
+    /// Creates a Compound Length Filter at a grid position.
+    /// </summary>
+    /// <param name="position">The grid position.</param>
+    /// <param name="rotation">The component rotation in degrees.</param>
+    public CompoundLengthFilter((int X, int Y) position, int rotation = 0)
+        : base("CLF", position, rotation)
     {
-        MaxAtomCount = maxAtomCount;
     }
 
     /// <summary>
-    /// Evaluates whether the filter condition is met for the given atom.
+    /// Evaluates whether the compound's atom count satisfies the condition.
     /// </summary>
-    /// <param name "atom">The atom to evaluate.</param>
-    /// <returns>true if the atom count condition is satisfied (always false for single atoms).</returns>
-    public override bool Evaluate(Atom atom)
-    {
-        // Length filter applies to compounds, not single atoms
-        return false;
-    }
-
-    /// <summary>
-    /// Evaluates whether the filter condition is met for the given compound.
-    /// </summary>
-    /// <param name "compound">The compound to evaluate.</param>
-    /// <returns>true if the atom count is at or below the threshold.</returns>
+    /// <param name="compound">The compound to evaluate.</param>
+    /// <returns>true when the atom count matches.</returns>
     public override bool Evaluate(Compound compound)
     {
-        // CLF determines the atom count in the compound.
-        // The compound notation (e.g., "*-*" for 2 atoms, "| |" for 2 atoms)
-        // and the atom positions determine the count.
-        // For a compound with notation *-* or | |, there are typically 2 atoms.
-        // We can estimate the atom count from the notation and structure.
-
-        // Based on the notation, determine the number of atoms:
-        // *-* or * *: 2 atoms connected horizontally
-        // | | or ||: 2 atoms connected vertically
-        // More complex compounds would have additional atoms
-
-        int atomCount = EstimateAtomCount(compound);
-
-        return atomCount <= MaxAtomCount;
+        ArgumentNullException.ThrowIfNull(compound);
+        return Matches(compound.Atoms.Count, Mode, Value);
     }
 
-    /// <summary>
-    /// Estimates the atom count in a compound based on its notation.
-    /// </summary>
-    /// <param name "compound">The compound.</param>
-    /// <returns>The estimated atom count.</returns>
-    private int EstimateAtomCount(Compound compound)
-    {
-        // Simple estimation based on notation
-        // *-* or * * typically = 2 atoms
-        // | | or || typically = 2 atoms
-        // A more sophisticated implementation would parse the full compound structure
-
-        var normalized = compound.Notation.Replace(" ", "").ToLowerInvariant();
-
-        // Check for multi-atom patterns
-        // For now, compounds with *-* or | | have 2 atoms
-        // Compounds could be extended for more complex structures
-
-        if (normalized == "*-*" || normalized == "* *" || normalized == "| |" || normalized == "||")
-        {
-            return 2;
-        }
-
-        // Default: assume at least 1 atom if we can parse the notation
-        return 1;
-    }
+    public override string ToString() =>
+        $"CompoundLengthFilter(Position=({Position.X},{Position.Y}), Mode={Mode}, Value={Value})";
 }

@@ -59,7 +59,7 @@ public class GameTick
             throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
         var byPosition = _components.ToDictionary(component => component.Position);
         ComponentsProcessed = _components.Count(component =>
-            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or AtomAcceleratorComponent or EnhancerComponent or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent);
+            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or AtomAcceleratorComponent or EnhancerComponent or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent);
         AtomsProduced = 0;
         _transferredByConnector.Clear();
 
@@ -416,15 +416,9 @@ public class GameTick
         foreach (var fuser in _components.OfType<AtomicFuser>())
         {
             var outputs = _connectors.Where(c => c.From == fuser.Position).ToList();
-            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target) &&
-                target is MatterContainer container)
+            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target))
             {
-                while (!container.IsFull && fuser.TryTakeOutput(out var matter) && matter is not null)
-                {
-                    if (!container.TryAdd(matter)) break;
-                    RecordTransfer(outputs[0]);
-                    transferred++;
-                }
+                transferred += RouteCompoundOutput(target, fuser.TryTakeOutput, outputs[0]);
             }
         }
 
@@ -453,15 +447,41 @@ public class GameTick
         foreach (var fuser in _components.OfType<CompoundFuser>())
         {
             var outputs = _connectors.Where(c => c.From == fuser.Position).ToList();
-            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target) &&
-                target is MatterContainer container)
+            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target))
             {
-                while (!container.IsFull && fuser.TryTakeOutput(out var matter) && matter is not null)
-                {
-                    if (!container.TryAdd(matter)) break;
-                    RecordTransfer(outputs[0]);
-                    transferred++;
-                }
+                transferred += RouteCompoundOutput(target, fuser.TryTakeOutput, outputs[0]);
+            }
+        }
+
+        // Compound Filters: enqueue from compound sources, process, then route success/fail.
+        foreach (var filter in _components.OfType<CompoundFilterComponent>())
+        {
+            foreach (var connector in _connectors.Where(c => c.To == filter.Position))
+            {
+                // Backpressure: accept one compound at a time.
+                if (filter.PendingCount > 0) break;
+                if (!byPosition.TryGetValue(connector.From, out var source)) continue;
+
+                var matter = TakeSingleCompound(source);
+                if (matter is null) continue;
+
+                filter.EnqueueInput(matter);
+                RecordTransfer(connector);
+                transferred++;
+            }
+            filter.Update(elapsedSeconds);
+        }
+
+        foreach (var filter in _components.OfType<CompoundFilterComponent>())
+        {
+            var outputs = _connectors.Where(c => c.From == filter.Position).ToList();
+            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var successTarget))
+            {
+                transferred += RouteCompoundOutput(successTarget, filter.TryTakeSuccess, outputs[0]);
+            }
+            if (outputs.Count > 1 && byPosition.TryGetValue(outputs[1].To, out var failTarget))
+            {
+                transferred += RouteCompoundOutput(failTarget, filter.TryTakeFail, outputs[1]);
             }
         }
 
@@ -556,10 +576,69 @@ public class GameTick
         return transferred;
     }
 
+    private delegate bool TryTakeMatter(out Compound? matter);
+
+    /// <summary>
+    /// Moves buffered compound matter from a source into a target while the target
+    /// can accept it.
+    /// </summary>
+    private int RouteCompoundOutput(Component target, TryTakeMatter take, Connector connector)
+    {
+        var routed = 0;
+        while (CanAcceptCompound(target) && take(out var matter) && matter is not null)
+        {
+            if (!DeliverCompound(target, matter)) break;
+            RecordTransfer(connector);
+            routed++;
+        }
+        return routed;
+    }
+
+    private static bool CanAcceptCompound(Component target) => target switch
+    {
+        MatterContainer container => !container.IsFull,
+        CompoundFuser fuser => fuser.IsIdle,
+        CompoundFilterComponent filter => filter.PendingCount == 0,
+        _ => false
+    };
+
+    private static bool DeliverCompound(Component target, Compound matter)
+    {
+        switch (target)
+        {
+            case MatterContainer container:
+                return container.TryAdd(matter);
+            case CompoundFuser fuser:
+                fuser.EnqueueInput(matter);
+                return true;
+            case CompoundFilterComponent filter:
+                filter.EnqueueInput(matter);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static Compound? TakeSingleCompound(Component source)
+    {
+        Compound? matter = null;
+        switch (source)
+        {
+            case CompoundFuser fuser:
+                fuser.TryTakeOutput(out matter);
+                break;
+            case AtomicFuser fuser:
+                fuser.TryTakeOutput(out matter);
+                break;
+        }
+        return matter;
+    }
+
     private static bool CanAcceptContainerOutput(Component target) => target switch
     {
         ElectronFilterComponent filter => filter.PendingCount == 0,
         NucleusFilterComponent filter => filter.PendingCount == 0,
+        CompoundFilterComponent filter => filter.PendingCount == 0,
         AtomAcceleratorComponent accelerator => accelerator.IsIdle,
         EnhancerComponent enhancer => enhancer.IsIdle,
         AtomicFuser fuser => fuser.IsIdle,
@@ -578,6 +657,9 @@ public class GameTick
                 filter.EnqueueInput(matter);
                 return true;
             case NucleusFilterComponent filter:
+                filter.EnqueueInput(matter);
+                return true;
+            case CompoundFilterComponent filter:
                 filter.EnqueueInput(matter);
                 return true;
             case AtomAcceleratorComponent accelerator:

@@ -371,6 +371,24 @@ recipe {
 ```
 Example: Transform `X(1,0,0,0)` via Rotator → `X(0,1,0,0)`, unlocks at start.
 
+### 4.9 Compound Filters
+
+Compound filters accept **compounds** (not single atoms) and route each compound to a **success** or **fail** output after a processing delay. The first output connector is the success port; the second is the fail port.
+
+| Component | ID | Success condition | Configuration |
+|-----------|----|-------------------|---------------|
+| **Compound Number Filter** | CNF | The compound contains an atom whose nucleus number satisfies the condition | any / exact / less / more, value 1–99 |
+| **Compound Length Filter** | CLF | The compound's atom count satisfies the condition | any / exact / less / more, value 1–99 |
+| **Compound Cyclic Filter** | CCF | The compound's bond graph contains a cycle | none |
+| **Compound Bound Filter** | CBF | The compound's bond count satisfies the condition | any / exact / less / more, value 1–4 |
+| **Compound Shape Filter** | CSF | The compound's bounding-box footprint equals width × height | width and height in cells |
+
+- Conditions use the same modes as EF/NF: `any` always matches, `exact` compares equality, `less` and `more` are strict comparisons.
+- A filter left on `any` routes every compound to success.
+- The Shape filter measures the bounding box of the atom positions: a horizontal pair is 2×1, a vertical pair is 1×2.
+- All five compound filters are available from game start.
+- Each filter takes **10 seconds** per compound. The **Compound Filter Time Reduction** tech lowers this by 0.01s per level (max 99 levels, minimum 0.01s).
+
 ---
 
 ## 5. Connections & Transformation
@@ -387,6 +405,7 @@ Example: Transform `X(1,0,0,0)` via Rotator → `X(0,1,0,0)`, unlocks at start.
 - A component's input port accepts only its declared atom type (or "any" for storage).
 - An output port emits only its declared atom type.
 - Rotation remaps which physical side (N/E/S/W) hosts which logical port.
+- Ports are selectable for connection only while their component is selected (or a connector is already pending), so ports never block selecting or moving an unselected component.
 
 ---
 
@@ -724,6 +743,7 @@ MediatR pipeline behaviors (`IPipelineBehavior<TRequest, TResponse>`) wrap every
 4. **Build Mode** — Select component from palette → click cell to place → click port to start connection → click target port to finish.
 5. **Tech Panel** — Show unlocked nodes, available unlocks, tech points, exploration sites found.
 6. **Pause / Save Menu** — Save, load, settings, return to main menu.
+7. **Settings** — Display preferences, such as whether zero electron counts are drawn in compound previews (default: off). Compound previews also offer a copy button for their notation so a compound can be reported or inspected.
 
 **UI testing:** Every Blazor component and page in the Web project is covered by tests in `Web.Tests` using NUnit (with `HtmlRenderer` where rendering is needed). UI is treated as a pure projection of server state; tests verify rendering, user interactions (place, rotate, connect), and that actions correctly delegate to the Application layer.
 

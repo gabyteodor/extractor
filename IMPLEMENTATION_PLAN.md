@@ -60,12 +60,13 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - EF (Electron Filter): routes based on per-side electron conditions
 - NF (Nucleus Filter): routes based on nucleus number match only
 
-**3.2 Compound Filters (Spec: Section 4.9 - New)**
-- CNF (Number Filter): detects nucleus number in compound
-- CLF (Length Filter): determines max atom count in compound
-- CCF (Cyclic Filter): detects cycles/loops in compound structure
-- CBF (Bound Filter): checks electron bound count (1-4)
-- CSF (Shape Filter): checks exact shape/grid footprint
+**3.2 Compound Filters (Spec: Section 4.9)** ✅ Implemented
+- CNF (Number Filter): nucleus number condition inside a compound
+- CLF (Length Filter): atom count condition
+- CCF (Cyclic Filter): cycle detection in the bond graph
+- CBF (Bound Filter): bond count condition (1-4)
+- CSF (Shape Filter): bounding-box footprint (width × height)
+- Timed (10s) with shared time-reduction tech, runtime components, UI configuration and success/fail routing
 - **Deliverable**: All 5 filter types, evaluation engine
 
 ### Phase 4: Inventory & Economy (Weeks 10-12)
@@ -148,13 +149,12 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - **Config file**: JSON with componentCosts mapping
 - **UI**: Web app can adjust these values (per user request)
 
-### E. Filter Evaluation (From Question 7 - Deferred)
-**To be implemented during Phase 3**:
-- CNF: compound.contains(nucleusNumber)
-- CLF: max(atomCount) ≥ threshold
-- CCF: has cycle in link graph
-- CBF: count of loose electron sides = target
-- CSF: shape matches grid footprint pattern
+### E. Filter Evaluation (Implemented)
+- CNF: any atom's nucleus number matches the configured condition
+- CLF: atom count matches the configured condition
+- CCF: union-find over the bond graph detects a cycle
+- CBF: bond count matches the configured condition (1-4)
+- CSF: bounding-box width × height equals the configured footprint
 
 ## Testing Plan
 

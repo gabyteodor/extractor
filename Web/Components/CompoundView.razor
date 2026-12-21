@@ -1,36 +1,60 @@
+@inject IJSRuntime JS
+@inject GameSettings Settings
+@implements IAsyncDisposable
+
 @if (Compound.Atoms.Count == 0)
 {
     <span class="compound-empty">No atom data</span>
 }
 else
 {
-    <div class="compound-view"
-         style="@GridStyle"
-         role="group"
-         aria-label="@Description"
-         title="@Description">
-        @foreach (var bond in Compound.Bonds)
-        {
-            <span class="compound-bond @BondClass(bond)"
-                  style="@BondStyle(bond)"
-                  aria-hidden="true"></span>
-        }
+    <div class="compound-preview">
+        <div class="compound-view"
+             style="@GridStyle"
+             role="group"
+             aria-label="@Description"
+             title="@Description">
+            @foreach (var bond in Compound.Bonds)
+            {
+                <span class="compound-bond @BondClass(bond)"
+                      style="@BondStyle(bond)"
+                      aria-hidden="true"></span>
+            }
 
-        @foreach (var positionedAtom in Compound.Atoms)
-        {
-            <div class="compound-atom atom-view"
-                 style="@AtomStyle(positionedAtom)"
-                 role="img"
-                 aria-label="@AtomDescription(positionedAtom)"
-                 title="@AtomDescription(positionedAtom)"
-                 @key="positionedAtom">
-                <span class="atom-electron atom-electron-top" aria-hidden="true">@positionedAtom.Atom.Top</span>
-                <span class="atom-electron atom-electron-left" aria-hidden="true">@positionedAtom.Atom.Left</span>
-                <span class="atom-nucleus" aria-hidden="true">@positionedAtom.Atom.NucleusNumber</span>
-                <span class="atom-electron atom-electron-right" aria-hidden="true">@positionedAtom.Atom.Right</span>
-                <span class="atom-electron atom-electron-bottom" aria-hidden="true">@positionedAtom.Atom.Bottom</span>
-            </div>
-        }
+            @foreach (var positionedAtom in Compound.Atoms)
+            {
+                <div class="compound-atom atom-view"
+                     style="@AtomStyle(positionedAtom)"
+                     role="img"
+                     aria-label="@AtomDescription(positionedAtom)"
+                     title="@AtomDescription(positionedAtom)"
+                     @key="positionedAtom">
+                    @if (ShowElectron(positionedAtom.Atom.Top))
+                    {
+                        <span class="atom-electron atom-electron-top" aria-hidden="true">@positionedAtom.Atom.Top</span>
+                    }
+                    @if (ShowElectron(positionedAtom.Atom.Left))
+                    {
+                        <span class="atom-electron atom-electron-left" aria-hidden="true">@positionedAtom.Atom.Left</span>
+                    }
+                    <span class="atom-nucleus" aria-hidden="true">@positionedAtom.Atom.NucleusNumber</span>
+                    @if (ShowElectron(positionedAtom.Atom.Right))
+                    {
+                        <span class="atom-electron atom-electron-right" aria-hidden="true">@positionedAtom.Atom.Right</span>
+                    }
+                    @if (ShowElectron(positionedAtom.Atom.Bottom))
+                    {
+                        <span class="atom-electron atom-electron-bottom" aria-hidden="true">@positionedAtom.Atom.Bottom</span>
+                    }
+                </div>
+            }
+        </div>
+        <button type="button"
+                class="compound-copy"
+                title="@CopyTitle"
+                aria-label="@CopyTitle"
+                data-notation="@NotationText"
+                @onclick="CopyNotationAsync">@(_copied ? "✓" : "📋")</button>
     </div>
 }
 
@@ -53,6 +77,14 @@ else
     [Parameter]
     public int BondLength { get; set; } = 16;
 
+    private IJSObjectReference? _clipboardModule;
+    private bool _copied;
+    private bool _disposed;
+    private CancellationTokenSource? _copyFeedback;
+    private Compound? _lastCompound;
+
+    private bool ShowElectron(int count) => count != 0 || Settings.ShowZeroElectrons;
+
     private int MinimumX => Compound.Atoms.Min(a => a.X);
     private int MinimumY => Compound.Atoms.Min(a => a.Y);
     private int MaximumY => Compound.Atoms.Max(a => a.Y);
@@ -68,6 +100,117 @@ else
     private string Description =>
         $"Compound with {Compound.Atoms.Count} {(Compound.Atoms.Count == 1 ? "atom" : "atoms")} " +
         $"and {Compound.Bonds.Count} {(Compound.Bonds.Count == 1 ? "bond" : "bonds")}.";
+
+    private string CopyTitle => _copied ? "Copied!" : "Copy compound notation";
+
+    /// <summary>
+    /// The text copied to the clipboard: the formal notation for compounds, or
+    /// nucleus[top,right,bottom,left] for a single atom.
+    /// </summary>
+    private string NotationText
+    {
+        get
+        {
+            if (Compound.Atoms.Count == 0) return string.Empty;
+
+            if (Compound.Atoms.Count == 1)
+            {
+                var atom = Compound.Atoms[0].Atom;
+                return $"{atom.NucleusNumber}[{atom.Top},{atom.Right},{atom.Bottom},{atom.Left}]";
+            }
+
+            try
+            {
+                return CompoundFormalNotation.ToNotation(Compound);
+            }
+            catch (InvalidOperationException)
+            {
+                // Malformed bond data: still expose the atoms so the compound can be reported.
+                return string.Join(" ", Compound.Atoms.Select(atom =>
+                    $"({atom.X},{atom.Y}) {atom.Atom.NucleusNumber} " +
+                    ElectronEncoding.Encode(atom.Atom.Top, atom.Atom.Right, atom.Atom.Bottom, atom.Atom.Left)));
+            }
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_lastCompound, Compound)) return;
+        _lastCompound = Compound;
+        _copied = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        try
+        {
+            _clipboardModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/clipboard.js");
+        }
+        catch (JSDisconnectedException)
+        {
+            // Circuit already disconnected; there is no browser to copy in.
+        }
+        catch (JSException)
+        {
+            // Clipboard support is unavailable; the button stays inert.
+        }
+    }
+
+    private async Task CopyNotationAsync()
+    {
+        if (_clipboardModule is null) return;
+
+        try
+        {
+            await _clipboardModule.InvokeVoidAsync("copyText", NotationText);
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
+        catch (JSException)
+        {
+            return;
+        }
+
+        _copied = true;
+        _copyFeedback?.Cancel();
+        _copyFeedback?.Dispose();
+        _copyFeedback = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(1500, _copyFeedback.Token);
+            if (_disposed) return;
+            _copied = false;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        _copyFeedback?.Cancel();
+        _copyFeedback?.Dispose();
+        _copyFeedback = null;
+
+        if (_clipboardModule is null) return;
+
+        try
+        {
+            await _clipboardModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+        }
+    }
 
     private static string AtomDescription(PositionedAtom positionedAtom)
     {

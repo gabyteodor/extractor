@@ -178,6 +178,67 @@ public partial class GameStateService
         };
 
     /// <summary>
+    /// Configures the mode/value condition of a CNF, CLF or CBF compound filter.
+    /// </summary>
+    public bool TryConfigureCompoundFilter((int X, int Y) position, string mode, int value, out string? error)
+    {
+        error = null;
+        lock (_syncRoot)
+        {
+            if (Grid.GetAt(position.X, position.Y) is not CompoundFilterComponent filter)
+            {
+                error = $"No Compound Filter at ({position.X}, {position.Y})";
+                return false;
+            }
+
+            var normalized = NormalizeNucleusMode(mode);
+            switch (filter)
+            {
+                case CompoundNumberFilter numberFilter:
+                    numberFilter.Mode = normalized;
+                    numberFilter.Value = Math.Clamp(value, 1, 99);
+                    break;
+                case CompoundLengthFilter lengthFilter:
+                    lengthFilter.Mode = normalized;
+                    lengthFilter.Value = Math.Clamp(value, 1, 99);
+                    break;
+                case CompoundBoundFilter boundFilter:
+                    boundFilter.Mode = normalized;
+                    boundFilter.Value = Math.Clamp(value, 1, 4);
+                    break;
+                default:
+                    error = $"{filter.TypeId} has no mode/value condition";
+                    return false;
+            }
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
+    /// Configures the expected footprint of a CSF compound filter.
+    /// </summary>
+    public bool TryConfigureCompoundShapeFilter((int X, int Y) position, int width, int height, out string? error)
+    {
+        error = null;
+        lock (_syncRoot)
+        {
+            if (Grid.GetAt(position.X, position.Y) is not CompoundShapeFilter filter)
+            {
+                error = $"No Compound Shape Filter at ({position.X}, {position.Y})";
+                return false;
+            }
+
+            filter.Width = Math.Clamp(width, 1, 99);
+            filter.Height = Math.Clamp(height, 1, 99);
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
     /// Upgrades the global Nucleus Filter processing-time reduction.
     /// </summary>
     public bool TryUpgradeNucleusFilterTime(out string? error)
@@ -196,6 +257,47 @@ public partial class GameStateService
             if (currentLevel >= 99)
             {
                 error = "Nucleus Filter time reduction is already at maximum level (99).";
+                return false;
+            }
+
+            var costMoney = 50 * (currentLevel + 1);
+
+            if (Money < costMoney)
+            {
+                error = $"Not enough money. Need {costMoney:F0} to upgrade to level {currentLevel + 1}.";
+                return false;
+            }
+
+            Money -= costMoney;
+            node.CurrentLevel++;
+            node.IsPurchased = true;
+            node.IsUnlocked = true;
+        }
+
+        ApplyPurchasedTechEffects();
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
+    /// Upgrades the global Compound Filter processing-time reduction.
+    /// </summary>
+    public bool TryUpgradeCompoundFilterTime(out string? error)
+    {
+        error = null;
+        lock (_syncRoot)
+        {
+            var node = TechTree.GetNode("cf_time_reduction");
+            if (node is null)
+            {
+                error = "Compound Filter time reduction tech node not found.";
+                return false;
+            }
+
+            var currentLevel = node.CurrentLevel;
+            if (currentLevel >= CompoundFilterComponent.MaximumTimeReductionLevel)
+            {
+                error = "Compound Filter time reduction is already at maximum level (99).";
                 return false;
             }
 

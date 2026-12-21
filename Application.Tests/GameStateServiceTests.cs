@@ -22,4 +22,76 @@ public class GameStateServiceTests
         Assert.That(state.Grid.Count, Is.EqualTo(0));
         Assert.That(state.StoredAtomCount, Is.EqualTo(0));
     }
+
+    [Test]
+    public void TryConfigureCompoundFilter_NumberFilter_SetsCondition()
+    {
+        var state = new GameStateService();
+        var filter = new CompoundNumberFilter((0, 0));
+        state.Grid.TryPlace(filter);
+
+        var success = state.TryConfigureCompoundFilter((0, 0), "exact", 42, out var error);
+
+        Assert.That(success, Is.True);
+        Assert.That(error, Is.Null);
+        Assert.That(filter.Mode, Is.EqualTo("exact"));
+        Assert.That(filter.Value, Is.EqualTo(42));
+    }
+
+    [Test]
+    public void TryConfigureCompoundFilter_BoundFilter_ClampsValueToFour()
+    {
+        var state = new GameStateService();
+        var filter = new CompoundBoundFilter((0, 0));
+        state.Grid.TryPlace(filter);
+
+        var success = state.TryConfigureCompoundFilter((0, 0), "more", 9, out _);
+
+        Assert.That(success, Is.True);
+        Assert.That(filter.Mode, Is.EqualTo("more"));
+        Assert.That(filter.Value, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void TryConfigureCompoundFilter_ShapeFilter_ReturnsFalse()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new CompoundShapeFilter((0, 0)));
+
+        var success = state.TryConfigureCompoundFilter((0, 0), "exact", 1, out var error);
+
+        Assert.That(success, Is.False);
+        Assert.That(error, Is.Not.Null);
+    }
+
+    [Test]
+    public void TryConfigureCompoundShapeFilter_SetsDimensions()
+    {
+        var state = new GameStateService();
+        var filter = new CompoundShapeFilter((0, 0));
+        state.Grid.TryPlace(filter);
+
+        var success = state.TryConfigureCompoundShapeFilter((0, 0), 3, 2, out var error);
+
+        Assert.That(success, Is.True);
+        Assert.That(error, Is.Null);
+        Assert.That(filter.Width, Is.EqualTo(3));
+        Assert.That(filter.Height, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void TryUpgradeCompoundFilterTime_WithMoney_IncreasesLevelAndAppliesToFilters()
+    {
+        var state = new GameStateService { Money = 100 };
+        var filter = new CompoundLengthFilter((0, 0));
+        state.Grid.TryPlace(filter);
+
+        var success = state.TryUpgradeCompoundFilterTime(out var error);
+
+        Assert.That(success, Is.True);
+        Assert.That(error, Is.Null);
+        Assert.That(state.Money, Is.EqualTo(50));
+        Assert.That(state.TechTree.GetNode("cf_time_reduction")!.CurrentLevel, Is.EqualTo(1));
+        Assert.That(filter.TimeReductionLevel, Is.EqualTo(1));
+    }
 }

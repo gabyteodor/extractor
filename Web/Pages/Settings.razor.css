@@ -1,0 +1,39 @@
+.settings-page {
+    max-width: 1280px;
+    margin: 0 auto;
+}
+
+.settings-toggle {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.9rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid #1e293b;
+    border-radius: 12px;
+    background: #111827;
+    color: #cbd5e1;
+    box-shadow: 0 4px 20px -6px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+}
+
+.settings-toggle input {
+    width: 1.15rem;
+    height: 1.15rem;
+    margin-top: 0.15rem;
+    accent-color: #6366f1;
+    cursor: pointer;
+}
+
+.settings-toggle-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.settings-toggle-text strong {
+    color: #f8fafc;
+}
+
+.settings-toggle-text small {
+    color: #94a3b8;
+}

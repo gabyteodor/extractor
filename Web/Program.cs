@@ -15,6 +15,9 @@ builder.Services.AddServerSideBlazor();
 builder.Services.AddSingleton(new GameStateService(includeStarterNetwork: true) { Money = 10000 });
 builder.Services.AddHostedService<ElementalSynthesis.Web.Services.GameLoopService>();
 
+// Shared UI settings (in-memory for now; defaults are all off).
+builder.Services.AddSingleton<ElementalSynthesis.Web.Services.GameSettings>();
+
 // Register MediatR with the Application assembly so handlers are discovered.
 builder.Services.AddMediatR(cfg =>
 {

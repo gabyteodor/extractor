@@ -67,15 +67,18 @@ public class ImplementedFeaturesTests
         var ef = new ElectronFilterComponent((0, 0));
         var nf = new NucleusFilterComponent((1, 0));
         var aa = new AtomAcceleratorComponent((2, 0));
+        var cnf = new CompoundNumberFilter((4, 0));
         var container = new MatterContainer((3, 0));
         state.Grid.TryPlace(ef);
         state.Grid.TryPlace(nf);
         state.Grid.TryPlace(aa);
+        state.Grid.TryPlace(cnf);
         state.Grid.TryPlace(container);
 
         state.TechTree.GetNode("ef_time_reduction")!.CurrentLevel = 3;
         state.TechTree.GetNode("nf_time_reduction")!.CurrentLevel = 2;
         state.TechTree.GetNode("aa_time_reduction")!.CurrentLevel = 1;
+        state.TechTree.GetNode("cf_time_reduction")!.CurrentLevel = 2;
         state.TechTree.GetNode("container_capacity")!.CurrentLevel = 2;
         state.TechTree.GetNode("inventory11")!.IsPurchased = true;
         state.TechTree.GetNode("inventory12")!.IsPurchased = true;
@@ -85,6 +88,7 @@ public class ImplementedFeaturesTests
         Assert.That(ef.TimeReductionLevel, Is.EqualTo(3));
         Assert.That(nf.TimeReductionLevel, Is.EqualTo(2));
         Assert.That(aa.TimeReductionLevel, Is.EqualTo(1));
+        Assert.That(cnf.TimeReductionLevel, Is.EqualTo(2));
         Assert.That(container.Capacity, Is.EqualTo(70));
         Assert.That(state.Inventory.Slots.Length, Is.EqualTo(12));
     }
@@ -114,5 +118,17 @@ public class ImplementedFeaturesTests
 
         Assert.That(response.Success, Is.True);
         Assert.That(((ElectronFilterComponent)state.Grid.GetAt(5, 5)!).TimeReductionLevel, Is.EqualTo(4));
+    }
+
+    [Test]
+    public async Task PlaceComponentHandler_CompoundFilter_CreatesRuntimeComponent()
+    {
+        var state = new GameStateService();
+        var handler = new PlaceComponentHandler(state);
+
+        var response = await handler.Handle(new PlaceComponentCommand("CNF", 5, 5), CancellationToken.None);
+
+        Assert.That(response.Success, Is.True);
+        Assert.That(state.Grid.GetAt(5, 5), Is.InstanceOf<CompoundNumberFilter>());
     }
 }

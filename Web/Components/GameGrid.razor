@@ -679,19 +679,29 @@
 
     private Task PushSelectedConnector()
     {
-        object? connector = selectedConnector is null
-            ? null
-            : new
-            {
-                fromX = selectedConnector.Value.FromX,
-                fromY = selectedConnector.Value.FromY,
-                fromSide = selectedConnector.Value.FromSide,
-                toX = selectedConnector.Value.ToX,
-                toY = selectedConnector.Value.ToY,
-                toSide = selectedConnector.Value.ToSide
-            };
+        if (module is null) return Task.CompletedTask;
 
-        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelectedConnector", connector).AsTask();
+        object? connector = null;
+        if (selectedConnector is { } selected)
+        {
+            // The canvas draws and deletes from { from, to, cells }, so push the
+            // same shape as PushConnectors and include the routed path.
+            var match = GameState.Connectors.FirstOrDefault(c =>
+                c.From == (selected.FromX, selected.FromY) &&
+                c.FromSide == (PortSide)selected.FromSide &&
+                c.To == (selected.ToX, selected.ToY) &&
+                c.ToSide == (PortSide)selected.ToSide);
+
+            connector = new
+            {
+                from = new { x = selected.FromX, y = selected.FromY, side = selected.FromSide },
+                to = new { x = selected.ToX, y = selected.ToY, side = selected.ToSide },
+                cells = match?.Cells.Select(cell => new { x = cell.X, y = cell.Y }).ToArray()
+                    ?? Array.Empty<object>()
+            };
+        }
+
+        return module.InvokeVoidAsync("setSelectedConnector", connector).AsTask();
     }
 
     private Task PushInstance()

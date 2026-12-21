@@ -252,6 +252,19 @@ public class TechTree
             MaxLevel = 99
         };
 
+        // Compound Filter time reduction: repeatable upgrade shared by all compound filters (CNF, CLF, CCF, CBF, CSF).
+        _nodes["cf_time_reduction"] = new TechNode(
+            "cf_time_reduction",
+            "Compound Filter Time Reduction",
+            "Reduces Compound Filter processing time by 0.01s per level (max 99).",
+            costAtoms: 0,
+            costMoney: 50)
+        {
+            IsUnlocked = true,
+            IsRepeatable = true,
+            MaxLevel = 99
+        };
+
         // Atom Accelerator time reduction: repeatable upgrade that reduces AA processing time by 0.01s per level.
         _nodes["aa_time_reduction"] = new TechNode(
             "aa_time_reduction",

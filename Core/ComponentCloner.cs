@@ -59,6 +59,28 @@ public static class ComponentCloner
                 target.Mode = filter.Mode;
                 target.Value = filter.Value;
                 break;
+            case CompoundFilterComponent filter when copy is CompoundFilterComponent target:
+                target.TimeReductionLevel = filter.TimeReductionLevel;
+                switch (filter)
+                {
+                    case CompoundNumberFilter numberFilter when target is CompoundNumberFilter numberTarget:
+                        numberTarget.Mode = numberFilter.Mode;
+                        numberTarget.Value = numberFilter.Value;
+                        break;
+                    case CompoundLengthFilter lengthFilter when target is CompoundLengthFilter lengthTarget:
+                        lengthTarget.Mode = lengthFilter.Mode;
+                        lengthTarget.Value = lengthFilter.Value;
+                        break;
+                    case CompoundBoundFilter boundFilter when target is CompoundBoundFilter boundTarget:
+                        boundTarget.Mode = boundFilter.Mode;
+                        boundTarget.Value = boundFilter.Value;
+                        break;
+                    case CompoundShapeFilter shapeFilter when target is CompoundShapeFilter shapeTarget:
+                        shapeTarget.Width = shapeFilter.Width;
+                        shapeTarget.Height = shapeFilter.Height;
+                        break;
+                }
+                break;
             case RotatorComponent rotator when copy is RotatorComponent target:
                 target.Direction = rotator.Direction;
                 break;

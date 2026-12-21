@@ -4,10 +4,12 @@
 
 using ElementalSynthesis.Core;
 using ElementalSynthesis.Web.Components;
+using ElementalSynthesis.Web.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
 using NUnit.Framework;
 
 namespace ElementalSynthesis.Web.Tests;
@@ -33,11 +35,24 @@ public class CompoundViewTests
     }
 
     [Test]
-    public async Task CompoundView_SingleAtomWithEmptySides_RendersZeroes()
+    public async Task CompoundView_SingleAtomWithEmptySides_HidesZeroesByDefault()
     {
         var compound = new Compound(new Atom(0, 0, 0, 0, 1));
 
         var html = await RenderCompound(compound);
+
+        Assert.That(html, Does.Not.Contain("atom-electron-top"));
+        Assert.That(html, Does.Not.Contain("atom-electron-right"));
+        Assert.That(html, Does.Not.Contain("atom-electron-bottom"));
+        Assert.That(html, Does.Not.Contain("atom-electron-left"));
+    }
+
+    [Test]
+    public async Task CompoundView_SingleAtomWithEmptySides_ShowZeroElectrons_RendersZeroes()
+    {
+        var compound = new Compound(new Atom(0, 0, 0, 0, 1));
+
+        var html = await RenderCompound(compound, showZeroElectrons: true);
 
         Assert.That(html, Does.Match("class=\"atom-electron atom-electron-top\"[^>]*>0</span>"));
         Assert.That(html, Does.Match("class=\"atom-electron atom-electron-right\"[^>]*>0</span>"));
@@ -82,17 +97,49 @@ public class CompoundViewTests
         Assert.That(html, Does.Match("grid-row: 3;\" role=\"img\" aria-label=\"Atom 4"));
     }
 
-    private static Task<string> RenderCompound(Compound compound) =>
-        RenderComponent<CompoundView>(new Dictionary<string, object?>
-        {
-            [nameof(CompoundView.Compound)] = compound
-        });
+    [Test]
+    public async Task CompoundView_SingleAtom_CopyButtonExposesAtomNotation()
+    {
+        var compound = new Compound(new Atom(1, 2, 3, 4, 17));
 
-    private static async Task<string> RenderComponent<TComponent>(Dictionary<string, object?> parameters)
+        var html = await RenderCompound(compound);
+
+        Assert.That(html, Does.Contain("data-notation=\"17[1,2,3,4]\""));
+        Assert.That(html, Does.Contain("Copy compound notation"));
+    }
+
+    [Test]
+    public async Task CompoundView_MultiAtom_CopyButtonExposesFormalNotation()
+    {
+        var compound = new Compound("*-*");
+        compound.Atoms.Add(new PositionedAtom(new Atom(1, 1, 1, 1, 7), 0, 0));
+        compound.Atoms.Add(new PositionedAtom(new Atom(0, 0, 3, 2, 12), 1, 0));
+        compound.Bonds.Add(new CompoundBond((0, 0), (1, 0), 1));
+
+        var html = await RenderCompound(compound);
+
+        Assert.That(html, Does.Contain("data-notation="));
+        Assert.That(html, Does.Contain("(0,0) 7 156"));
+        Assert.That(html, Does.Contain("(1,0) 12 17"));
+        Assert.That(html, Does.Contain("(1,2)"));
+    }
+
+    private static Task<string> RenderCompound(Compound compound, bool showZeroElectrons = false) =>
+        RenderComponent<CompoundView>(
+            new Dictionary<string, object?>
+            {
+                [nameof(CompoundView.Compound)] = compound
+            },
+            new GameSettings { ShowZeroElectrons = showZeroElectrons });
+
+    private static async Task<string> RenderComponent<TComponent>(
+        Dictionary<string, object?> parameters, GameSettings? settings = null)
         where TComponent : IComponent
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton<IJSRuntime>(new NoopJsRuntime());
+        services.AddSingleton(settings ?? new GameSettings());
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
 

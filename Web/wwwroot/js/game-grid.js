@@ -180,12 +180,20 @@ function distanceToSegment(px, py, a, b) {
 }
 
 function portAt(px, py) {
+    // Ports are only selectable for the component that is already selected.
+    // While a connector is pending, any port can be the other endpoint.
+    // Hit-testing every component made ports steal clicks from selection at low zoom.
+    if (selectionMode || (!pendingPort && !selectedInstance)) return null;
+
     const rect = canvas.getBoundingClientRect();
     const s = scale();
     const cell = BASE_CELL * s;
-    const tolerance = Math.max(8, cell * 0.18);
+    // Cap the tolerance below half a cell so the component centre stays draggable.
+    const tolerance = Math.max(2, Math.min(8, cell * 0.18));
 
     for (const c of components) {
+        if (!pendingPort && (c.x !== selectedInstance.x || c.y !== selectedInstance.y)) continue;
+
         for (let side = 0; side < 4; side++) {
             if (inputCapacity(c, side) <= 0 && outputCapacity(c, side) <= 0) continue;
 
@@ -544,7 +552,7 @@ function drawPastePreview(s, w, h) {
 function drawFilterPortIndicators(ctx, components, connectors, toScreen, s) {
     const radius = Math.max(6, 8 * s);
     for (const comp of components) {
-        if (comp.typeId !== "EF" && comp.typeId !== "NF") continue;
+        if (!["EF", "NF", "CNF", "CLF", "CCF", "CBF", "CSF"].includes(comp.typeId)) continue;
         const outs = connectors.filter(c => c.from.x === comp.x && c.from.y === comp.y);
         if (outs.length === 0) continue;
         // First output connector = success, second = fail (if present).
@@ -1012,7 +1020,18 @@ export function setSelectedConnectors(connectors) {
 }
 
 export function setSelectedConnector(connector) {
-    selectedConnector = connector;
+    if (!connector) {
+        selectedConnector = null;
+    } else if (connector.from) {
+        selectedConnector = connector;
+    } else {
+        // Accept the flat { fromX, fromY, ... } shape as well.
+        selectedConnector = {
+            from: { x: connector.fromX, y: connector.fromY, side: connector.fromSide },
+            to: { x: connector.toX, y: connector.toY, side: connector.toSide },
+            cells: connector.cells || []
+        };
+    }
     requestDraw();
 }
 

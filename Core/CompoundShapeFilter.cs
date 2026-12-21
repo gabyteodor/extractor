@@ -1,81 +1,54 @@
 // File: CompoundShapeFilter.cs
-// Purpose: CSF (Shape Filter) checks exact shape/grid footprint.
+// Purpose: CSF (Shape Filter) checks a compound's grid footprint.
 // Spec: Section 4.9 - Compound Filters
 // Part of: Elemental Synthesis - Game Specification
+
+using System;
+using System.Linq;
 
 namespace ElementalSynthesis.Core;
 
 /// <summary>
-/// Compound Shape Filter (CSF) checks exact shape/grid footprint.
-/// CSF checks if a compound matches a specific grid footprint pattern.
+/// Compound Shape Filter (CSF). Routes a compound to success when its bounding-box
+/// footprint (width × height) equals the configured dimensions.
 /// </summary>
-public class CompoundShapeFilter : FilterBase
+public class CompoundShapeFilter : CompoundFilterComponent
 {
     /// <summary>
-    /// The expected grid footprint pattern.
+    /// Gets or sets the expected footprint width in grid cells.
     /// </summary>
-    public (int Width, int Height) ExpectedFootprint { get; }
+    public int Width { get; set; } = 1;
 
     /// <summary>
-    /// Creates a new CompoundShapeFilter.
+    /// Gets or sets the expected footprint height in grid cells.
     /// </summary>
-    /// <param name "width">The expected width of the footprint.</param>
-    /// <param name "height">The expected height of the footprint.</param>
-    public CompoundShapeFilter(int width, int height)
-        : base(FilterType.CompoundShapeFilter)
+    public int Height { get; set; } = 1;
+
+    /// <summary>
+    /// Creates a Compound Shape Filter at a grid position.
+    /// </summary>
+    /// <param name="position">The grid position.</param>
+    /// <param name="rotation">The component rotation in degrees.</param>
+    public CompoundShapeFilter((int X, int Y) position, int rotation = 0)
+        : base("CSF", position, rotation)
     {
-        ExpectedFootprint = (width, height);
     }
 
     /// <summary>
-    /// Evaluates whether the filter condition is met for the given atom.
+    /// Evaluates whether the compound's bounding-box footprint matches the dimensions.
     /// </summary>
-    /// <param name "atom">The atom to evaluate.</param>
-    /// <returns>false - shape filter applies to compounds, not single atoms.</returns>
-    public override bool Evaluate(Atom atom)
-    {
-        return false;
-    }
-
-    /// <summary>
-    /// Evaluates whether the filter condition is met for the given compound.
-    /// </summary>
-    /// <param name "compound">The compound to evaluate.</param>
-    /// <returns>true if the compound's grid footprint matches the expected pattern.</returns>
+    /// <param name="compound">The compound to evaluate.</param>
+    /// <returns>true when the footprint matches.</returns>
     public override bool Evaluate(Compound compound)
     {
-        // CSF checks the exact shape/grid footprint of the compound.
-        // The grid footprint is determined by the compound's atom positions
-        // and link directions.
-        //
-        // For a compound with notation *-* (horizontal link) or | | (vertical link),
-        // the footprint can be estimated:
-        // *-* (horizontal): 2 atoms side-by-side, footprint width=2, height=1
-        // | | (vertical): 2 atoms stacked, footprint width=1, height=2
-        //
-        // A more sophisticated implementation would track the actual grid positions
-        // of all atoms in the compound.
+        ArgumentNullException.ThrowIfNull(compound);
+        if (compound.Atoms.Count == 0) return false;
 
-        var normalized = compound.Notation.Replace(" ", "").ToLowerInvariant();
-
-        // Estimate footprint based on notation
-        int width = 1;
-        int height = 1;
-
-        if (normalized == "*-*" || normalized == "* *")
-        {
-            // Horizontal compound: 2 atoms side-by-side
-            width = 2;
-            height = 1;
-        }
-        else if (normalized == "| |" || normalized == "||")
-        {
-            // Vertical compound: 2 atoms stacked
-            width = 1;
-            height = 2;
-        }
-
-        // Check if the estimated footprint matches the expected footprint
-        return width == ExpectedFootprint.Width && height == ExpectedFootprint.Height;
+        var width = compound.Atoms.Max(atom => atom.X) - compound.Atoms.Min(atom => atom.X) + 1;
+        var height = compound.Atoms.Max(atom => atom.Y) - compound.Atoms.Min(atom => atom.Y) + 1;
+        return width == Width && height == Height;
     }
+
+    public override string ToString() =>
+        $"CompoundShapeFilter(Position=({Position.X},{Position.Y}), Width={Width}, Height={Height})";
 }

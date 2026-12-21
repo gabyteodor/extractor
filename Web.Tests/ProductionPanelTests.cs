@@ -5,11 +5,13 @@
 using ElementalSynthesis.Application.Services;
 using ElementalSynthesis.Core;
 using ElementalSynthesis.Web.Components;
+using ElementalSynthesis.Web.Services;
 using MediatR;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
 using NUnit.Framework;
 
 namespace ElementalSynthesis.Web.Tests;
@@ -110,11 +112,38 @@ public class ProductionPanelTests
         Assert.That(html, Does.Contain("Atom 7."));
     }
 
+    [Test]
+    public async Task ProductionPanel_CompoundNumberFilter_RendersConditionControls()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new CompoundNumberFilter((0, 0)) { Mode = "exact", Value = 7 });
+
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Contain("Compound Number Filter"));
+        Assert.That(html, Does.Contain("Processing time"));
+        Assert.That(html, Does.Contain("Upgrade time reduction"));
+    }
+
+    [Test]
+    public async Task ProductionPanel_CompoundShapeFilter_RendersWidthAndHeightControls()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new CompoundShapeFilter((0, 0)));
+
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Contain("Width"));
+        Assert.That(html, Does.Contain("Height"));
+    }
+
     private static async Task<string> RenderPanel(GameStateService state, (int X, int Y)? selectedPosition = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(state);
+        services.AddSingleton<IJSRuntime>(new NoopJsRuntime());
+        services.AddSingleton(new GameSettings());
         services.AddMediatR(configuration => configuration.RegisterServicesFromAssembly(typeof(GameStateService).Assembly));
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());

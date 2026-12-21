@@ -4,12 +4,14 @@
 
 using ElementalSynthesis.Application.Services;
 using ElementalSynthesis.Core;
+using ElementalSynthesis.Web.Services;
 using MediatR;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
 using InventoryPage = ElementalSynthesis.Web.Pages.Inventory;
 
 namespace ElementalSynthesis.Web.Tests;
@@ -90,6 +92,8 @@ public class InventoryPageTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(state);
+        services.AddSingleton<IJSRuntime>(new NoopJsRuntime());
+        services.AddSingleton(new GameSettings());
         services.AddSingleton<NavigationManager>(new TestNavigationManager());
         services.AddMediatR(configuration => configuration.RegisterServicesFromAssembly(typeof(GameStateService).Assembly));
         await using var provider = services.BuildServiceProvider();

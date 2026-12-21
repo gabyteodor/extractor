@@ -43,15 +43,16 @@ TT=>reduce time (1-99) levels each level is -0.01s
 UI=>configured condition(s). Can select: any (default), exact, less than, more than. For exact, less than, more than a number 1-99 should be specified. 
 
 
-The following have not been yet specified
 Compound Filters (IMPLEMENTATION_PLAN.md §3.2)
 
+All compound filters take 1 compound input and have success/fail outputs. They are timed operations (10s per compound, reducible through the Compound Filter Time Reduction tech).
+
 Component	ID	Description
-Compound Number Filter	CNF	Detects if a compound contains an atom with a specific nucleus number
-Compound Length Filter	CLF	Determines the max atom count in a compound (threshold check)
-Compound Cyclic Filter	CCF	Detects cycles/loops in a compound’s link structure
-Compound Bound Filter	CBF	Checks electron bound count (1–4)
-Compound Shape Filter	CSF	Checks a compound’s grid footprint against a target shape
+Compound Number Filter	CNF	Routes to success when the compound contains an atom whose nucleus number satisfies the condition (any/exact/less/more, 1–99)
+Compound Length Filter	CLF	Routes to success when the compound’s atom count satisfies the condition (any/exact/less/more)
+Compound Cyclic Filter	CCF	Routes to success when the compound’s bond graph contains a cycle; no configuration
+Compound Bound Filter	CBF	Routes to success when the compound’s bond count satisfies the condition (any/exact/less/more, 1–4)
+Compound Shape Filter	CSF	Routes to success when the compound’s bounding-box footprint equals the configured width × height
 
 Enhancer (GAME_SPEC.md §4.4)
 

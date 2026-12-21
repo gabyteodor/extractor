@@ -69,6 +69,40 @@ public class ComponentClonerTests
     }
 
     [Test]
+    public void CreateFreshCopy_CompoundFilter_CopiesConditionButNotBuffers()
+    {
+        var source = new CompoundNumberFilter((0, 0))
+        {
+            Mode = "more",
+            Value = 12,
+            TimeReductionLevel = 7
+        };
+        source.EnqueueInput(new Compound(new Atom(0, 0, 0, 0, 12)));
+
+        var copy = ComponentCloner.CreateFreshCopy(source, (3, 3));
+
+        var filter = copy as CompoundNumberFilter;
+        Assert.That(filter, Is.Not.Null);
+        Assert.That(filter!.Mode, Is.EqualTo("more"));
+        Assert.That(filter.Value, Is.EqualTo(12));
+        Assert.That(filter.TimeReductionLevel, Is.EqualTo(7));
+        Assert.That(filter.PendingCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void CreateFreshCopy_CompoundShapeFilter_CopiesFootprint()
+    {
+        var source = new CompoundShapeFilter((0, 0)) { Width = 3, Height = 2 };
+
+        var copy = ComponentCloner.CreateFreshCopy(source, (0, 0));
+
+        var filter = copy as CompoundShapeFilter;
+        Assert.That(filter, Is.Not.Null);
+        Assert.That(filter!.Width, Is.EqualTo(3));
+        Assert.That(filter.Height, Is.EqualTo(2));
+    }
+
+    [Test]
     public void CreateFreshCopy_Rotator_CopiesDirectionButNotQueues()
     {
         var source = new RotatorComponent((0, 0)) { Direction = "counterclockwise" };

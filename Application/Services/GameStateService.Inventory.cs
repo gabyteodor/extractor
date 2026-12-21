@@ -280,11 +280,14 @@ public partial class GameStateService
             var efLevel = TechTree.GetNode("ef_time_reduction")?.CurrentLevel ?? 0;
             var nfLevel = TechTree.GetNode("nf_time_reduction")?.CurrentLevel ?? 0;
             var aaLevel = TechTree.GetNode("aa_time_reduction")?.CurrentLevel ?? 0;
+            var cfLevel = TechTree.GetNode("cf_time_reduction")?.CurrentLevel ?? 0;
 
             foreach (var filter in Grid.Components.OfType<ElectronFilterComponent>())
                 filter.TimeReductionLevel = efLevel;
             foreach (var filter in Grid.Components.OfType<NucleusFilterComponent>())
                 filter.TimeReductionLevel = nfLevel;
+            foreach (var filter in Grid.Components.OfType<CompoundFilterComponent>())
+                filter.TimeReductionLevel = cfLevel;
             foreach (var accelerator in Grid.Components.OfType<AtomAcceleratorComponent>())
                 accelerator.TimeReductionLevel = aaLevel;
 
