@@ -116,6 +116,20 @@ public class AtomicFuserTests
     }
 
     [Test]
+    public void FuseAtoms_TopBottomPair_NormalizesTopAtomToOrigin()
+    {
+        var fz = new AtomicFuser((0, 0));
+        var result = fz.FuseAtoms(
+            new Atom(1, 0, 0, 0, 5),   // first: only Top
+            new Atom(0, 0, 1, 0, 10)); // second: only Bottom
+        var compound = result.ResultCompound!;
+
+        Assert.That((compound.Atoms[0].X, compound.Atoms[0].Y), Is.EqualTo((0, 0)));
+        Assert.That(compound.Atoms[0].Atom.NucleusNumber, Is.EqualTo(10)); // second atom is on top
+        Assert.That((compound.Atoms[1].X, compound.Atoms[1].Y), Is.EqualTo((0, -1)));
+    }
+
+    [Test]
     public void EnqueueInput_TwoCompatibleAtoms_ProducesCompound()
     {
         var fz = new AtomicFuser((0, 0));

@@ -43,6 +43,8 @@ public class CompoundFuserTests
         Assert.That(result.ResultCompound.Bonds.Count, Is.EqualTo(1));
         Assert.That(result.BondStrength, Is.EqualTo(1));
         Assert.That(result.LinkDirection, Is.EqualTo(LinkDirection.Vertical));
+        Assert.That((result.ResultCompound.Atoms[0].X, result.ResultCompound.Atoms[0].Y), Is.EqualTo((0, 0)));
+        Assert.That((result.ResultCompound.Atoms[1].X, result.ResultCompound.Atoms[1].Y), Is.EqualTo((0, -1)));
     }
 
     [Test]

@@ -97,6 +97,30 @@ public class MatterContainerTests
     }
 
     [Test]
+    public void Container_GroupedItems_BondDirectionDiffers_Grouped()
+    {
+        var container = new MatterContainer((0, 0));
+
+        var first = new Compound("| |");
+        first.Atoms.Add(new PositionedAtom(new Atom(1, 1, 1, 1, 7), 0, 0));
+        first.Atoms.Add(new PositionedAtom(new Atom(1, 1, 1, 1, 7), 0, 1));
+        first.Bonds.Add(new CompoundBond((0, 0), (0, 1), 1));
+
+        var second = new Compound("| |");
+        second.Atoms.Add(new PositionedAtom(new Atom(1, 1, 1, 1, 7), 0, 0));
+        second.Atoms.Add(new PositionedAtom(new Atom(1, 1, 1, 1, 7), 0, 1));
+        second.Bonds.Add(new CompoundBond((0, 1), (0, 0), 1));
+
+        container.TryAdd(first);
+        container.TryAdd(second);
+
+        var groups = container.GroupedItems;
+
+        Assert.That(groups, Has.Count.EqualTo(1));
+        Assert.That(groups[0].Count, Is.EqualTo(2));
+    }
+
+    [Test]
     public void Container_GroupedItems_OrientationDiffers_KeptSeparate()
     {
         var container = new MatterContainer((0, 0));

@@ -277,12 +277,16 @@ public static class CompoundFormalNotation
             compound.Bonds.Add(new CompoundBond((posI.X, posI.Y), (posJ.X, posJ.Y), strength));
         }
 
+        compound.Normalize();
+
         return new FormalNotationParseResult { Success = true, Compound = compound };
     }
 
     /// <summary>
     /// Serializes a <see cref="Compound"/> to the formal notation string.
-    /// Coordinates are normalized (shifted so minX = 0, minY = 0) before serialization.
+    /// The top-left atom (highest Y, then lowest X) is the (0,0) origin and is
+    /// written first; atoms are ordered top-left first and links use the
+    /// substituted 1-based indices of that order.
     /// </summary>
     /// <param name="compound">The compound to serialize.</param>
     /// <returns>The formal notation string.</returns>
@@ -294,17 +298,27 @@ public static class CompoundFormalNotation
         if (compound.Atoms.Count < 2)
             throw new InvalidOperationException("A compound must have at least 2 atoms to be serialized.");
 
-        // Normalize coordinates: shift so minX = 0 and minY = 0
-        int minX = compound.Atoms.Min(a => a.X);
-        int minY = compound.Atoms.Min(a => a.Y);
+        // The top-left atom (highest Y, then lowest X) defines the (0,0) origin.
+        var origin = compound.Atoms
+            .OrderByDescending(a => a.Y)
+            .ThenBy(a => a.X)
+            .First();
 
         var normalized = compound.Atoms
+            .Select(a => new
+            {
+                X = a.X - origin.X,
+                Y = a.Y - origin.Y,
+                Atom = a.Atom
+            })
+            .OrderByDescending(a => a.Y)
+            .ThenBy(a => a.X)
             .Select((a, idx) => new
             {
-                Index = idx + 1, // 1-based
-                X = a.X - minX,
-                Y = a.Y - minY,
-                Atom = a.Atom
+                Index = idx + 1, // 1-based after top-left ordering
+                a.X,
+                a.Y,
+                a.Atom
             })
             .ToList();
 
@@ -320,13 +334,12 @@ public static class CompoundFormalNotation
             return $"({n.X},{n.Y}) {n.Atom.NucleusNumber} {encoded}";
         });
 
-        // Build links string
+        // Build links string using the substituted indices.
         var linkStrings = new List<string>();
         foreach (var bond in compound.Bonds)
         {
-            // Normalize bond positions the same way atoms were normalized
-            var fromNorm = (bond.From.X - minX, bond.From.Y - minY);
-            var toNorm = (bond.To.X - minX, bond.To.Y - minY);
+            var fromNorm = (bond.From.X - origin.X, bond.From.Y - origin.Y);
+            var toNorm = (bond.To.X - origin.X, bond.To.Y - origin.Y);
 
             if (!positionToIndex.TryGetValue(fromNorm, out int i) ||
                 !positionToIndex.TryGetValue(toNorm, out int j))

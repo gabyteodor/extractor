@@ -35,13 +35,18 @@ public class CompoundVisualTests
         Assert.That(result.Success, Is.True);
         Assert.That(result.ResultCompound.Atoms, Has.Count.EqualTo(2));
         Assert.That(result.ResultCompound.Bonds, Has.Count.EqualTo(1));
-        Assert.That(result.ResultCompound.Atoms[0].Atom, Is.SameAs(first));
-        Assert.That(result.ResultCompound.Atoms[1].Atom, Is.SameAs(second));
+
+        // Normalization orders the top atom first: second sits above first.
+        Assert.That(result.ResultCompound.Atoms[0].Atom, Is.SameAs(second));
+        Assert.That((result.ResultCompound.Atoms[0].X, result.ResultCompound.Atoms[0].Y), Is.EqualTo((0, 0)));
+        Assert.That(result.ResultCompound.Atoms[1].Atom, Is.SameAs(first));
+        Assert.That((result.ResultCompound.Atoms[1].X, result.ResultCompound.Atoms[1].Y), Is.EqualTo((0, -1)));
 
         var bond = result.ResultCompound.Bonds[0];
-        var secondPosition = result.ResultCompound.Atoms[1];
-        Assert.That(bond.From, Is.EqualTo((0, 0)));
-        Assert.That(bond.To, Is.EqualTo((secondPosition.X, secondPosition.Y)));
+        Assert.That(Math.Abs(bond.From.X - bond.To.X) + Math.Abs(bond.From.Y - bond.To.Y), Is.EqualTo(1));
+        Assert.That(
+            new[] { bond.From, bond.To },
+            Is.EquivalentTo(new[] { (0, 0), (0, -1) }));
     }
 
     [Test]

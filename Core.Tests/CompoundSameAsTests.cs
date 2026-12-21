@@ -96,6 +96,22 @@ public class CompoundSameAsTests
     }
 
     [Test]
+    public void Compound_SameAs_BondDirectionDoesNotMatter()
+    {
+        var first = new Compound("| |");
+        first.Atoms.Add(new PositionedAtom(new Atom(1, 1, 1, 1, 7), 0, 0));
+        first.Atoms.Add(new PositionedAtom(new Atom(1, 1, 1, 1, 7), 0, 1));
+        first.Bonds.Add(new CompoundBond((0, 0), (0, 1), 1));
+
+        var second = new Compound("| |");
+        second.Atoms.Add(new PositionedAtom(new Atom(1, 1, 1, 1, 7), 0, 0));
+        second.Atoms.Add(new PositionedAtom(new Atom(1, 1, 1, 1, 7), 0, 1));
+        second.Bonds.Add(new CompoundBond((0, 1), (0, 0), 1));
+
+        Assert.That(first.SameAs(second), Is.True);
+    }
+
+    [Test]
     public void Compound_SameAs_DifferentBondStrength_IsNotSame()
     {
         var first = new Compound("*-*");

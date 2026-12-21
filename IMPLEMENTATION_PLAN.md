@@ -15,6 +15,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 **1.2 Compound Notation (Spec: Section 2.4)**
 - Implement notation: `*-*` (horizontal), `| |` (vertical)
 - Rotations not equivalent, 90-degree links only
+- Normalize after every compound-producing operation: top-left atom is `(0,0)`, atoms ordered top-left first, bond endpoints canonicalized
 - **Deliverable**: Compound parser, notation validation
 
 **1.3 Basic Component Anatomy (Spec: Section 4.1)**

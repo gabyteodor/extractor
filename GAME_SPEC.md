@@ -148,6 +148,7 @@ Deserialization uses a static lookup table `ElectronMap[0..624]` → `[eTop, eRi
 #### 3.4.2 Coordinate system
 
 - Coordinates are **compound-local / normalized**. Translation does not change identity; the compound's bounding box is conceptually shifted so its top-leftmost atom defines the origin. World position, if needed, is stored separately outside the compound notation.
+- In the formal notation, atoms are listed **top-left first** (descending Y, then ascending X), so the origin atom is index 1. Link indices `(i, j)` refer to that order.
 - **Y increases upward** (math approach): `(x, y+1)` is above `(x, y)`.
 
 #### 3.4.3 Validity rules
@@ -186,13 +187,13 @@ Because positions are known, the linked side on each atom is derived from relati
 - Atom 2 at `(1,0)`, nucleus `1`, electrons encoded as `156` → same electron configuration.
 - Link `(1,2)`: atom 2 is right of atom 1 → atom 1 **Right** ↔ atom 2 **Left**, consuming `1` electron from each side (bond strength = 1).
 
-The same two atoms vertically bound:
+The same two atoms vertically bound (the top-left atom is the origin):
 
 ```
-{ ((0,0) 1 156, (0,1) 1 156), ((1,2)) }
+{ ((0,0) 1 156, (0,-1) 1 156), ((1,2)) }
 ```
 
-- Atom 2 is above atom 1 → atom 1 **Top** ↔ atom 2 **Bottom**.
+- Atom 1 at `(0,0)` is the top atom; atom 2 at `(0,-1)` is below it → atom 1 **Bottom** ↔ atom 2 **Top**.
 - This is a **different compound** from the horizontal one because orientation/disposition differs.
 
 #### 3.4.6 JSON serialization (save/load)

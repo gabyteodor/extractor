@@ -184,6 +184,50 @@ public class CompoundFormalNotationTests
     }
 
     [Test]
+    public void FormalNotation_Serialize_PutsTopLeftAtomFirstAndRemapsLink()
+    {
+        var compound = new Compound("| |");
+        // Bottom atom is listed first, but the top atom is the origin.
+        compound.Atoms.Add(new PositionedAtom(new Atom(1, 1, 1, 1, 7), 0, 0));
+        compound.Atoms.Add(new PositionedAtom(new Atom(1, 1, 1, 1, 7), 0, 1));
+        compound.Bonds.Add(new CompoundBond((0, 0), (0, 1), 1));
+
+        var notation = CompoundFormalNotation.ToNotation(compound);
+
+        Assert.That(notation, Is.EqualTo("{ ((0,0) 7 156, (0,-1) 7 156), ((1,2)) }"));
+    }
+
+    [Test]
+    public void FormalNotation_Serialize_RemapsLinkIndicesAfterOrdering()
+    {
+        var compound = new Compound("*");
+        compound.Atoms.Add(new PositionedAtom(new Atom(1, 1, 1, 1, 7), 0, 0)); // old 1, bottom
+        compound.Atoms.Add(new PositionedAtom(new Atom(1, 1, 1, 1, 7), 0, 1)); // old 2, origin
+        compound.Atoms.Add(new PositionedAtom(new Atom(1, 1, 1, 1, 7), 1, 1)); // old 3, top-right
+        compound.Bonds.Add(new CompoundBond((0, 0), (0, 1), 1)); // old (1,2)
+        compound.Bonds.Add(new CompoundBond((0, 1), (1, 1), 1)); // old (2,3)
+
+        var notation = CompoundFormalNotation.ToNotation(compound);
+
+        // New order: old 2 -> 1, old 3 -> 2, old 1 -> 3
+        Assert.That(notation, Is.EqualTo("{ ((0,0) 7 156, (1,0) 7 156, (0,-1) 7 156), ((1,3), (1,2)) }"));
+    }
+
+    [Test]
+    public void FormalNotation_Parse_NormalizesTopLeftOrigin()
+    {
+        // Top atom at (0,1) is the origin, so the bottom atom becomes (0,-1).
+        var notation = "{ ((0,0) 1 156, (0,1) 1 156), ((1,2)) }";
+
+        var result = CompoundFormalNotation.TryParse(notation);
+
+        Assert.That(result.Success, Is.True);
+        Assert.That(result.Compound, Is.Not.Null);
+        Assert.That((result.Compound!.Atoms[0].X, result.Compound.Atoms[0].Y), Is.EqualTo((0, 0)));
+        Assert.That((result.Compound.Atoms[1].X, result.Compound.Atoms[1].Y), Is.EqualTo((0, -1)));
+    }
+
+    [Test]
     public void FormalNotation_Serialize_SingleAtom_Throws()
     {
         var compound = new Compound(new Atom(1, 0, 0, 0, 7));

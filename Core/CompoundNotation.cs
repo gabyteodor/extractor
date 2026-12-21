@@ -161,6 +161,50 @@ public class Compound
     }
 
     /// <summary>
+    /// Normalizes this compound in place. The top-left atom (highest Y, then lowest X)
+    /// becomes the (0,0) origin, every other atom is shifted by the same delta,
+    /// bonds are shifted with their atoms, and atoms are reordered top-left first
+    /// (descending Y, then ascending X).
+    /// </summary>
+    public void Normalize()
+    {
+        if (Atoms.Count == 0) return;
+
+        var origin = Atoms
+            .OrderByDescending(a => a.Y)
+            .ThenBy(a => a.X)
+            .First();
+
+        int deltaX = -origin.X;
+        int deltaY = -origin.Y;
+
+        foreach (var atom in Atoms)
+        {
+            atom.X += deltaX;
+            atom.Y += deltaY;
+        }
+
+        var shiftedBonds = Bonds
+            .Select(b =>
+            {
+                var (from, to) = OrderBondEndpoints(
+                    (b.From.X + deltaX, b.From.Y + deltaY),
+                    (b.To.X + deltaX, b.To.Y + deltaY));
+                return new CompoundBond(from, to, b.Strength);
+            })
+            .ToList();
+        Bonds.Clear();
+        foreach (var bond in shiftedBonds) Bonds.Add(bond);
+
+        var orderedAtoms = Atoms
+            .OrderByDescending(a => a.Y)
+            .ThenBy(a => a.X)
+            .ToList();
+        Atoms.Clear();
+        foreach (var atom in orderedAtoms) Atoms.Add(atom);
+    }
+
+    /// <summary>
     /// Determines whether this compound is the same as another compound: same atoms,
     /// the same electron configuration, and the same orientation (relative positions
     /// and bonds). Absolute offset in the grid does not matter; rotation or mirroring
@@ -201,13 +245,32 @@ public class Compound
 
     /// <summary>
     /// Produces a sortable, offset-normalized signature for each bond:
-    /// "fromX,fromY|toX,toY|strength".
+    /// "fromX,fromY|toX,toY|strength". Bond endpoints are unordered, so they are
+    /// canonicalized before comparison.
     /// </summary>
     private static IList<string> BondSignatures(IList<CompoundBond> bonds, int minX, int minY)
     {
         return bonds
-            .Select(b => $"{b.From.X - minX},{b.From.Y - minY}|{b.To.X - minX},{b.To.Y - minY}|{b.Strength}")
+            .Select(b =>
+            {
+                var (from, to) = OrderBondEndpoints(
+                    (b.From.X - minX, b.From.Y - minY),
+                    (b.To.X - minX, b.To.Y - minY));
+                return $"{from.X},{from.Y}|{to.X},{to.Y}|{b.Strength}";
+            })
             .OrderBy(s => s)
             .ToList();
+    }
+
+    /// <summary>
+    /// Orders a bond's endpoints deterministically: by X, then Y. A bond is an
+    /// undirected link, so its endpoint order carries no meaning.
+    /// </summary>
+    private static ((int X, int Y) From, (int X, int Y) To) OrderBondEndpoints(
+        (int X, int Y) from, (int X, int Y) to)
+    {
+        return from.X < to.X || (from.X == to.X && from.Y <= to.Y)
+            ? (from, to)
+            : (to, from);
     }
 }

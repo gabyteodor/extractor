@@ -192,6 +192,7 @@ public class AtomicFuser : Component
         compound.Atoms.Add(new PositionedAtom(first, firstPosition.X, firstPosition.Y));
         compound.Atoms.Add(new PositionedAtom(second, secondPosition.X, secondPosition.Y));
         compound.Bonds.Add(new CompoundBond(firstPosition, secondPosition, strength));
+        compound.Normalize();
         return compound;
     }
 

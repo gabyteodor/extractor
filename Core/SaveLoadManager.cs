@@ -171,6 +171,7 @@ public static class SaveLoadManager
                 (bond.FromX, bond.FromY), (bond.ToX, bond.ToY), bond.Strength));
         }
 
+        matter.Normalize();
         return matter;
     }
 

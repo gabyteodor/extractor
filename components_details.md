@@ -61,8 +61,8 @@ Electron Enhancer	EH	Adds 1 electron to the Top area (10 identical atoms → 1 a
 Transformation (GAME_SPEC.md §4.5–4.7)
 
 Component	ID	Description
-Atomic Fuser	FZ	Fuses 2 atoms into 1 compound (random valid fusion direction)
-Compound Fuser	CF	Fuses 2 compounds using a 6-step fusion algorithm with overlap detection
+Atomic Fuser	FZ	Fuses 2 atoms into 1 compound (random valid fusion direction); output normalized (top-left atom at origin)
+Compound Fuser	CF	Fuses 2 compounds using a 6-step fusion algorithm with overlap detection; output normalized (top-left atom at origin)
 Rotator	ROT	Rotates electron areas: Top←Right, Right←Bottom, Bottom←Left, Left←Top (clockwise, default) or the reverse (counter-clockwise)
 Atom Mirror	MIR	Swaps Top↔Bottom and Left↔Right electrons
 Reverser	REV	Fully reverses all electron areas

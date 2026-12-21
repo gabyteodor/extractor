@@ -239,42 +239,38 @@ public class CompoundFuser : Component
     }
 
     /// <summary>
-    /// Merges both compounds at the chosen translation and adds the initiating bond.
-    /// All positions are normalized so the minimum coordinates are zero.
+    /// Merges both compounds at the chosen translation, adds the initiating bond,
+    /// and normalizes the result (top-left atom at the origin, atoms ordered top-left first).
     /// </summary>
     private static Compound Merge(Compound compoundA, Compound compoundB, FusionCandidate candidate, LinkDirection direction)
     {
-        var combined = new List<(Atom Atom, int X, int Y)>();
-        foreach (var atom in compoundA.Atoms) combined.Add((atom.Atom, atom.X, atom.Y));
-        foreach (var atom in compoundB.Atoms)
-            combined.Add((atom.Atom, atom.X + candidate.Translation.X, atom.Y + candidate.Translation.Y));
-
-        var minX = combined.Min(entry => entry.X);
-        var minY = combined.Min(entry => entry.Y);
-
         var compound = new Compound(CompoundNotationParser.ToNotation(direction));
-        foreach (var (atom, x, y) in combined)
-            compound.Atoms.Add(new PositionedAtom(atom, x - minX, y - minY));
+
+        foreach (var atom in compoundA.Atoms)
+            compound.Atoms.Add(new PositionedAtom(atom.Atom, atom.X, atom.Y));
+        foreach (var atom in compoundB.Atoms)
+            compound.Atoms.Add(new PositionedAtom(
+                atom.Atom,
+                atom.X + candidate.Translation.X,
+                atom.Y + candidate.Translation.Y));
 
         foreach (var bond in compoundA.Bonds)
-            compound.Bonds.Add(new CompoundBond(
-                (bond.From.X - minX, bond.From.Y - minY),
-                (bond.To.X - minX, bond.To.Y - minY),
-                bond.Strength));
+            compound.Bonds.Add(new CompoundBond(bond.From, bond.To, bond.Strength));
 
         foreach (var bond in compoundB.Bonds)
             compound.Bonds.Add(new CompoundBond(
-                (bond.From.X + candidate.Translation.X - minX, bond.From.Y + candidate.Translation.Y - minY),
-                (bond.To.X + candidate.Translation.X - minX, bond.To.Y + candidate.Translation.Y - minY),
+                (bond.From.X + candidate.Translation.X, bond.From.Y + candidate.Translation.Y),
+                (bond.To.X + candidate.Translation.X, bond.To.Y + candidate.Translation.Y),
                 bond.Strength));
 
         var atomA = compoundA.Atoms[candidate.IndexA];
         var atomB = compoundB.Atoms[candidate.IndexB];
         compound.Bonds.Add(new CompoundBond(
-            (atomA.X - minX, atomA.Y - minY),
-            (atomB.X + candidate.Translation.X - minX, atomB.Y + candidate.Translation.Y - minY),
+            (atomA.X, atomA.Y),
+            (atomB.X + candidate.Translation.X, atomB.Y + candidate.Translation.Y),
             candidate.Strength));
 
+        compound.Normalize();
         return compound;
     }
 
