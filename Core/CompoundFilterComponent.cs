@@ -20,9 +20,9 @@ public abstract class CompoundFilterComponent : Component
     public const double BaseProcessingTimeSeconds = 10.0;
 
     /// <summary>
-    /// Maximum tech reduction level (1..99, each level reduces time by 0.01s).
+    /// Maximum tech reduction level (0..300, each level reduces time by 0.03s).
     /// </summary>
-    public const int MaximumTimeReductionLevel = 99;
+    public const int MaximumTimeReductionLevel = FilterTimeReduction.MaximumLevel;
 
     private readonly Queue<Compound> _inputQueue = new();
     private readonly Queue<Compound> _successQueue = new();
@@ -39,7 +39,7 @@ public abstract class CompoundFilterComponent : Component
     /// Gets the effective processing time for one compound.
     /// </summary>
     public double ProcessingTimeSeconds =>
-        Math.Max(0.01, BaseProcessingTimeSeconds - 0.01 * TimeReductionLevel);
+        FilterTimeReduction.Apply(BaseProcessingTimeSeconds, TimeReductionLevel);
 
     /// <summary>
     /// Gets the number of compounds waiting to be processed.

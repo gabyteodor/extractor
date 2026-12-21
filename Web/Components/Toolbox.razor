@@ -1,9 +1,52 @@
 @inject GameStateService GameState
+@inject BlueprintLibrary Blueprints
+@implements IDisposable
 
 <aside class="toolbox">
     <div class="toolbox-header">
         <h2>Toolbox</h2>
-        <p>@(SelectedTypeId is null ? "Select a component to build" : $"Selected: {ComponentCatalog.Find(SelectedTypeId)?.Name}")</p>
+        <p>
+            @(SelectedBlueprintName is not null
+                ? $"Selected blueprint: {SelectedBlueprintName}"
+                : SelectedTypeId is null
+                    ? "Select a component to build"
+                    : $"Selected: {ComponentCatalog.Find(SelectedTypeId)?.Name}")
+        </p>
+    </div>
+
+    <div class="toolbox-category">
+        <h3>Blueprints</h3>
+        @if (BlueprintList.Count == 0)
+        {
+            <p class="toolbox-empty">
+                Select components on the grid and press the save button to create a blueprint.
+            </p>
+        }
+        else
+        {
+            <ul class="toolbox-list">
+                @foreach (var blueprint in BlueprintList)
+                {
+                    <li>
+                        <button class="toolbox-entry @(blueprint.Name == SelectedBlueprintName ? "selected" : "")"
+                                title="@($"{blueprint.Components.Count} component(s), {blueprint.Connectors.Count} connection(s)")"
+                                @onclick="() => SelectBlueprint(blueprint)">
+                            <span class="toolbox-icon">&#128230;</span>
+                            <span class="toolbox-text">
+                                <span class="toolbox-name">@blueprint.Name</span>
+                                <span class="toolbox-lock">
+                                    @blueprint.Components.Count component(s) &middot; @blueprint.Connectors.Count connection(s)
+                                </span>
+                            </span>
+                            @if (blueprint.Name == SelectedBlueprintName)
+                            {
+                                <span class="toolbox-check">&#10003;</span>
+                            }
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
     </div>
 
     @foreach (var category in Categories)
@@ -44,6 +87,8 @@
     private static readonly ComponentCategory[] Categories =
         (ComponentCategory[])Enum.GetValues(typeof(ComponentCategory));
 
+    private IReadOnlyList<Blueprint> BlueprintList = Array.Empty<Blueprint>();
+
     /// <summary>
     /// The currently selected component type id, or null when nothing is selected.
     /// </summary>
@@ -56,8 +101,41 @@
     [Parameter]
     public EventCallback<string?> SelectedTypeIdChanged { get; set; }
 
+    /// <summary>
+    /// The name of the blueprint currently being placed, or null.
+    /// </summary>
+    [Parameter]
+    public string? SelectedBlueprintName { get; set; }
+
+    /// <summary>
+    /// Raised when a blueprint is picked in the toolbox; null deselects.
+    /// </summary>
+    [Parameter]
+    public EventCallback<Blueprint?> BlueprintSelected { get; set; }
+
+    protected override void OnInitialized()
+    {
+        BlueprintList = Blueprints.Blueprints;
+        Blueprints.Changed += OnBlueprintsChanged;
+    }
+
+    private void OnBlueprintsChanged(object? sender, EventArgs args) =>
+        _ = InvokeAsync(() =>
+        {
+            BlueprintList = Blueprints.Blueprints;
+            StateHasChanged();
+        });
+
     private Task Select(ComponentCatalogEntry entry)
     {
         return SelectedTypeIdChanged.InvokeAsync(entry.TypeId == SelectedTypeId ? null : entry.TypeId);
     }
+
+    private Task SelectBlueprint(Blueprint blueprint)
+    {
+        var next = blueprint.Name == SelectedBlueprintName ? null : blueprint;
+        return BlueprintSelected.InvokeAsync(next);
+    }
+
+    public void Dispose() => Blueprints.Changed -= OnBlueprintsChanged;
 }

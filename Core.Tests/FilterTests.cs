@@ -257,7 +257,29 @@ public class FilterTests
     {
         var filter = new CompoundNumberFilter((0, 0)) { TimeReductionLevel = 50 };
 
-        Assert.That(filter.ProcessingTimeSeconds, Is.EqualTo(9.5).Within(1e-9));
+        Assert.That(filter.ProcessingTimeSeconds, Is.EqualTo(8.5).Within(1e-9));
+    }
+
+    [Test]
+    public void CompoundFilter_ProcessingTime_MaximumLevel_LeavesOneSecond()
+    {
+        var filter = new CompoundNumberFilter((0, 0))
+        {
+            TimeReductionLevel = FilterTimeReduction.MaximumLevel
+        };
+
+        Assert.That(filter.ProcessingTimeSeconds, Is.EqualTo(1.0).Within(1e-9));
+    }
+
+    [Test]
+    public void CompoundFilter_ProcessingTime_LevelAboveMaximum_IsClampedToOneSecond()
+    {
+        var filter = new CompoundNumberFilter((0, 0))
+        {
+            TimeReductionLevel = FilterTimeReduction.MaximumLevel + 100
+        };
+
+        Assert.That(filter.ProcessingTimeSeconds, Is.EqualTo(1.0).Within(1e-9));
     }
 
     [Test]

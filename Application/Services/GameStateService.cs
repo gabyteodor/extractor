@@ -254,9 +254,9 @@ public partial class GameStateService
             }
 
             var currentLevel = node.CurrentLevel;
-            if (currentLevel >= 99)
+            if (currentLevel >= node.MaxLevel)
             {
-                error = "Nucleus Filter time reduction is already at maximum level (99).";
+                error = $"Nucleus Filter time reduction is already at maximum level ({node.MaxLevel}).";
                 return false;
             }
 
@@ -295,9 +295,9 @@ public partial class GameStateService
             }
 
             var currentLevel = node.CurrentLevel;
-            if (currentLevel >= CompoundFilterComponent.MaximumTimeReductionLevel)
+            if (currentLevel >= node.MaxLevel)
             {
-                error = "Compound Filter time reduction is already at maximum level (99).";
+                error = $"Compound Filter time reduction is already at maximum level ({node.MaxLevel}).";
                 return false;
             }
 
@@ -438,9 +438,9 @@ public partial class GameStateService
             }
 
             var currentLevel = node.CurrentLevel;
-            if (currentLevel >= 99)
+            if (currentLevel >= node.MaxLevel)
             {
-                error = "Electron Filter time reduction is already at maximum level (99).";
+                error = $"Electron Filter time reduction is already at maximum level ({node.MaxLevel}).";
                 return false;
             }
 

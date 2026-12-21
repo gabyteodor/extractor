@@ -18,6 +18,10 @@ builder.Services.AddHostedService<ElementalSynthesis.Web.Services.GameLoopServic
 // Shared UI settings (in-memory for now; defaults are all off).
 builder.Services.AddSingleton<ElementalSynthesis.Web.Services.GameSettings>();
 
+// Saved blueprints persist on the server file system across restarts.
+builder.Services.AddSingleton(new BlueprintLibrary(
+    Path.Combine(builder.Environment.ContentRootPath, "blueprints.json")));
+
 // Register MediatR with the Application assembly so handlers are discovered.
 builder.Services.AddMediatR(cfg =>
 {

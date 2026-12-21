@@ -32,20 +32,20 @@ Component	ID	Description
 Electron Filter	EF	Routes to success if per-side electron conditions are met
 This is a timed operation. each filter takes 10s
 UPG=>none
-TT=>reduce time (1-99) levels each level is -0.01s
+TT=>reduce time (0-300) levels each level is -0.03s
 UI=>configured condition(s). For each side the following conditions can be selected: any (default), exact, less than, more than. For exact, less than, more than a number 0-4 should be specified. You can configure conditions for all sides. They are treated with AND.
 
 
 Nucleus Filter	NF	Routes to success if the nucleus number matches (electrons ignored)
 This is a timed operation. each filter takes 10s
 UPG=>none
-TT=>reduce time (1-99) levels each level is -0.01s
+TT=>reduce time (0-300) levels each level is -0.03s
 UI=>configured condition(s). Can select: any (default), exact, less than, more than. For exact, less than, more than a number 1-99 should be specified. 
 
 
 Compound Filters (IMPLEMENTATION_PLAN.md §3.2)
 
-All compound filters take 1 compound input and have success/fail outputs. They are timed operations (10s per compound, reducible through the Compound Filter Time Reduction tech).
+All compound filters take 1 compound input and have success/fail outputs. They are timed operations (10s per compound, reducible through the Compound Filter Time Reduction tech: 0.03s per level, max 300 levels).
 
 Component	ID	Description
 Compound Number Filter	CNF	Routes to success when the compound contains an atom whose nucleus number satisfies the condition (any/exact/less/more, 1–99)
@@ -73,3 +73,7 @@ Win Condition / Other (mentioned in GAME_SPEC.md)
 Component	ID	Description
 Pattern Match	PM	Win-condition component; checks a compound against a target pattern (nucleus, electron, shape, cyclic, bound)
 Container	CON	Stores atoms/compounds (1 input + 1 output, any sides)
+
+Toolbox (GAME_SPEC.md §24)
+
+The Blueprints section lists saved groups of components. A blueprint keeps each component's configuration/upgrades and the connectors between them; placing it recreates fresh instances through the same path as paste.

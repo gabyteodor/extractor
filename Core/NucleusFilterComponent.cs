@@ -15,12 +15,12 @@ namespace ElementalSynthesis.Core;
 public class NucleusFilterComponent : Component
 {
     public const double BaseProcessingTimeSeconds = 10.0;
-    public const int MaximumTimeReductionLevel = 99;
+    public const int MaximumTimeReductionLevel = FilterTimeReduction.MaximumLevel;
 
     public int TimeReductionLevel { get; set; }
 
     public double ProcessingTimeSeconds =>
-        Math.Max(0.01, BaseProcessingTimeSeconds - 0.01 * TimeReductionLevel);
+        FilterTimeReduction.Apply(BaseProcessingTimeSeconds, TimeReductionLevel);
 
     /// <summary>
     /// Condition mode: "any", "exact", "less", "more".

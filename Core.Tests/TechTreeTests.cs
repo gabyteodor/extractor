@@ -236,6 +236,18 @@ public class TechTreeTests
     }
 
     [Test]
+    public void TechTree_FilterTimeReduction_MaxLevelIs300()
+    {
+        var tree = new TechTree();
+
+        Assert.That(tree.GetNode("ef_time_reduction")!.MaxLevel, Is.EqualTo(300));
+        Assert.That(tree.GetNode("nf_time_reduction")!.MaxLevel, Is.EqualTo(300));
+        Assert.That(tree.GetNode("cf_time_reduction")!.MaxLevel, Is.EqualTo(300));
+        // The Atom Accelerator has its own, unchanged reduction.
+        Assert.That(tree.GetNode("aa_time_reduction")!.MaxLevel, Is.EqualTo(99));
+    }
+
+    [Test]
     public void TechTree_GetNode_UnknownId_ReturnsNull()
     {
         var tree = new TechTree();

@@ -10,12 +10,17 @@
         <GameGrid SelectedTypeId="@selectedTypeId"
                   SelectedTypeIdChanged="@OnSelectionChanged"
                   SelectedPosition="@selectedComponentPosition"
-                  SelectedPositionChanged="@OnComponentSelectionChanged" />
+                  SelectedPositionChanged="@OnComponentSelectionChanged"
+                  SelectedBlueprint="@selectedBlueprint"
+                  SelectedBlueprintChanged="@OnBlueprintChanged" />
         <div class="game-side">
             <InfoPanel />
             <ProductionPanel SelectedPosition="@selectedComponentPosition"
                              SelectedPositionChanged="@OnComponentSelectionChanged" />
-            <Toolbox SelectedTypeId="@selectedTypeId" SelectedTypeIdChanged="@OnSelectionChanged" />
+            <Toolbox SelectedTypeId="@selectedTypeId"
+                     SelectedTypeIdChanged="@OnSelectionChanged"
+                     SelectedBlueprintName="@selectedBlueprint?.Name"
+                     BlueprintSelected="@OnBlueprintSelected" />
         </div>
     </div>
 </div>
@@ -23,6 +28,7 @@
 @code {
     private string? selectedTypeId;
     private (int X, int Y)? selectedComponentPosition;
+    private Blueprint? selectedBlueprint;
 
     protected override void OnInitialized()
     {
@@ -33,10 +39,22 @@
     private void OnSelectionChanged(string? typeId)
     {
         selectedTypeId = typeId;
+        if (typeId is not null) selectedBlueprint = null;
     }
 
     private void OnComponentSelectionChanged((int X, int Y)? position)
     {
         selectedComponentPosition = position;
+    }
+
+    private void OnBlueprintSelected(Blueprint? blueprint)
+    {
+        selectedBlueprint = blueprint;
+        if (blueprint is not null) selectedTypeId = null;
+    }
+
+    private void OnBlueprintChanged(Blueprint? blueprint)
+    {
+        selectedBlueprint = blueprint;
     }
 }

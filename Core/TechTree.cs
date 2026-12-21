@@ -224,45 +224,45 @@ public class TechTree
             MaxLevel = 98
         };
 
-        // Electron Filter time reduction: repeatable upgrade that reduces EF processing time by 0.01s per level.
+        // Electron Filter time reduction: repeatable upgrade that reduces EF processing time by 0.03s per level.
         _nodes["ef_time_reduction"] = new TechNode(
             "ef_time_reduction",
             "EF Time Reduction",
-            "Reduces Electron Filter processing time by 0.01s per level (max 99).",
+            "Reduces Electron Filter processing time by 0.03s per level (max 300).",
             costAtoms: 0,
             costMoney: 50,
             prerequisites: null)
         {
             IsUnlocked = true,
             IsRepeatable = true,
-            MaxLevel = 99
+            MaxLevel = FilterTimeReduction.MaximumLevel
         };
 
-        // Nucleus Filter time reduction: repeatable upgrade that reduces NF processing time by 0.01s per level.
+        // Nucleus Filter time reduction: repeatable upgrade that reduces NF processing time by 0.03s per level.
         _nodes["nf_time_reduction"] = new TechNode(
             "nf_time_reduction",
             "NF Time Reduction",
-            "Reduces Nucleus Filter processing time by 0.01s per level (max 99).",
+            "Reduces Nucleus Filter processing time by 0.03s per level (max 300).",
             costAtoms: 0,
             costMoney: 50,
             prerequisites: null)
         {
             IsUnlocked = true,
             IsRepeatable = true,
-            MaxLevel = 99
+            MaxLevel = FilterTimeReduction.MaximumLevel
         };
 
         // Compound Filter time reduction: repeatable upgrade shared by all compound filters (CNF, CLF, CCF, CBF, CSF).
         _nodes["cf_time_reduction"] = new TechNode(
             "cf_time_reduction",
             "Compound Filter Time Reduction",
-            "Reduces Compound Filter processing time by 0.01s per level (max 99).",
+            "Reduces Compound Filter processing time by 0.03s per level (max 300).",
             costAtoms: 0,
             costMoney: 50)
         {
             IsUnlocked = true,
             IsRepeatable = true,
-            MaxLevel = 99
+            MaxLevel = FilterTimeReduction.MaximumLevel
         };
 
         // Atom Accelerator time reduction: repeatable upgrade that reduces AA processing time by 0.01s per level.

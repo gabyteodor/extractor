@@ -1,0 +1,242 @@
+// File: BlueprintComponentSerializer.cs
+// Purpose: Captures and restores the user configuration of components in blueprints.
+// Part of: Elemental Synthesis - Game Specification
+
+using System;
+
+namespace ElementalSynthesis.Core;
+
+/// <summary>
+/// Converts component templates to and from the configuration data stored in a
+/// blueprint file. Only user configuration and upgrades are kept: runtime
+/// state, buffers, stored contents and the lock flag are never saved.
+/// </summary>
+internal static class BlueprintComponentSerializer
+{
+    /// <summary>
+    /// The saved configuration of one blueprint component.
+    /// </summary>
+    internal sealed class ComponentData
+    {
+        public string TypeId { get; set; } = string.Empty;
+        public int OffsetX { get; set; }
+        public int OffsetY { get; set; }
+        public int Rotation { get; set; }
+        public int Tier { get; set; }
+        public int MaxConnectors { get; set; }
+        public PortData Inputs { get; set; } = new();
+        public PortData Outputs { get; set; } = new();
+
+        // Electron Emitter.
+        public int UpgradeLevel { get; set; } = 1;
+
+        // Core Stabilizer.
+        public int ElementType { get; set; } = 1;
+        public int OutputSide { get; set; }
+
+        // Timed components.
+        public int TimeReductionLevel { get; set; }
+
+        // Filters.
+        public string Mode { get; set; } = "any";
+        public int Value { get; set; }
+        public int Width { get; set; } = 1;
+        public int Height { get; set; } = 1;
+        public string TopMode { get; set; } = "any";
+        public string RightMode { get; set; } = "any";
+        public string BottomMode { get; set; } = "any";
+        public string LeftMode { get; set; } = "any";
+        public int TopValue { get; set; }
+        public int RightValue { get; set; }
+        public int BottomValue { get; set; }
+        public int LeftValue { get; set; }
+
+        // Rotator.
+        public string Direction { get; set; } = "clockwise";
+
+        // Matter Container.
+        public int Capacity { get; set; } = 50;
+    }
+
+    /// <summary>
+    /// Per-side port counts.
+    /// </summary>
+    internal sealed class PortData
+    {
+        public int Top { get; set; }
+        public int Right { get; set; }
+        public int Bottom { get; set; }
+        public int Left { get; set; }
+    }
+
+    /// <summary>
+    /// Captures a component template and its offset.
+    /// </summary>
+    internal static ComponentData Capture(Component component, int offsetX, int offsetY)
+    {
+        ArgumentNullException.ThrowIfNull(component);
+
+        var data = new ComponentData
+        {
+            TypeId = component.TypeId,
+            OffsetX = offsetX,
+            OffsetY = offsetY,
+            Rotation = component.Rotation,
+            Tier = component.Tier,
+            MaxConnectors = component.MaxConnectors,
+            Inputs = CapturePorts(component.Inputs),
+            Outputs = CapturePorts(component.Outputs)
+        };
+
+        switch (component)
+        {
+            case CoreStabilizer stabilizer:
+                data.ElementType = stabilizer.ElementType;
+                data.OutputSide = (int)stabilizer.OutputSide;
+                break;
+            case ElectronEmitter emitter:
+                data.UpgradeLevel = emitter.UpgradeLevel;
+                break;
+            case AtomAcceleratorComponent accelerator:
+                data.TimeReductionLevel = accelerator.TimeReductionLevel;
+                break;
+            case ElectronFilterComponent filter:
+                data.TimeReductionLevel = filter.TimeReductionLevel;
+                data.TopMode = filter.TopMode;
+                data.TopValue = filter.TopValue;
+                data.RightMode = filter.RightMode;
+                data.RightValue = filter.RightValue;
+                data.BottomMode = filter.BottomMode;
+                data.BottomValue = filter.BottomValue;
+                data.LeftMode = filter.LeftMode;
+                data.LeftValue = filter.LeftValue;
+                break;
+            case NucleusFilterComponent filter:
+                data.TimeReductionLevel = filter.TimeReductionLevel;
+                data.Mode = filter.Mode;
+                data.Value = filter.Value;
+                break;
+            case CompoundFilterComponent filter:
+                data.TimeReductionLevel = filter.TimeReductionLevel;
+                switch (filter)
+                {
+                    case CompoundNumberFilter numberFilter:
+                        data.Mode = numberFilter.Mode;
+                        data.Value = numberFilter.Value;
+                        break;
+                    case CompoundLengthFilter lengthFilter:
+                        data.Mode = lengthFilter.Mode;
+                        data.Value = lengthFilter.Value;
+                        break;
+                    case CompoundBoundFilter boundFilter:
+                        data.Mode = boundFilter.Mode;
+                        data.Value = boundFilter.Value;
+                        break;
+                    case CompoundShapeFilter shapeFilter:
+                        data.Width = shapeFilter.Width;
+                        data.Height = shapeFilter.Height;
+                        break;
+                }
+                break;
+            case RotatorComponent rotator:
+                data.Direction = rotator.Direction;
+                break;
+            case MatterContainer container:
+                data.Capacity = container.Capacity;
+                break;
+        }
+
+        return data;
+    }
+
+    /// <summary>
+    /// Recreates a clean, configured component from saved data.
+    /// </summary>
+    internal static Component Restore(ComponentData data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+
+        var entry = ComponentCatalog.Find(data.TypeId)
+            ?? throw new ArgumentException($"Unknown component type: {data.TypeId}", nameof(data));
+
+        var component = ComponentFactory.Create(entry, (0, 0), data.Rotation);
+        component.Tier = data.Tier;
+        component.MaxConnectors = data.MaxConnectors;
+
+        switch (component)
+        {
+            case CoreStabilizer stabilizer:
+                stabilizer.ElementType = Math.Clamp(data.ElementType, 1, 99);
+                stabilizer.SetOutputSide((PortSide)Math.Clamp(data.OutputSide, 0, 3));
+                break;
+            case ElectronEmitter emitter:
+                emitter.SetUpgradeLevel(data.UpgradeLevel);
+                break;
+            case AtomAcceleratorComponent accelerator:
+                accelerator.TimeReductionLevel = data.TimeReductionLevel;
+                break;
+            case ElectronFilterComponent filter:
+                filter.TimeReductionLevel = data.TimeReductionLevel;
+                filter.TopMode = data.TopMode;
+                filter.TopValue = data.TopValue;
+                filter.RightMode = data.RightMode;
+                filter.RightValue = data.RightValue;
+                filter.BottomMode = data.BottomMode;
+                filter.BottomValue = data.BottomValue;
+                filter.LeftMode = data.LeftMode;
+                filter.LeftValue = data.LeftValue;
+                break;
+            case NucleusFilterComponent filter:
+                filter.TimeReductionLevel = data.TimeReductionLevel;
+                filter.Mode = data.Mode;
+                filter.Value = data.Value;
+                break;
+            case CompoundFilterComponent filter:
+                filter.TimeReductionLevel = data.TimeReductionLevel;
+                switch (filter)
+                {
+                    case CompoundNumberFilter numberFilter:
+                        numberFilter.Mode = data.Mode;
+                        numberFilter.Value = data.Value;
+                        break;
+                    case CompoundLengthFilter lengthFilter:
+                        lengthFilter.Mode = data.Mode;
+                        lengthFilter.Value = data.Value;
+                        break;
+                    case CompoundBoundFilter boundFilter:
+                        boundFilter.Mode = data.Mode;
+                        boundFilter.Value = data.Value;
+                        break;
+                    case CompoundShapeFilter shapeFilter:
+                        shapeFilter.Width = data.Width;
+                        shapeFilter.Height = data.Height;
+                        break;
+                }
+                break;
+            case RotatorComponent rotator:
+                rotator.Direction = string.IsNullOrWhiteSpace(data.Direction) ? "clockwise" : data.Direction;
+                break;
+            case MatterContainer container when data.Capacity > 0:
+                container.SetCapacity(data.Capacity);
+                break;
+        }
+
+        // Preserve the exact port layout; rotation may have remapped the sides.
+        // A Core Stabilizer derives its ports from the configured output side.
+        if (component is not CoreStabilizer)
+        {
+            component.Inputs = (data.Inputs.Top, data.Inputs.Right, data.Inputs.Bottom, data.Inputs.Left);
+            component.Outputs = (data.Outputs.Top, data.Outputs.Right, data.Outputs.Bottom, data.Outputs.Left);
+        }
+
+        return component;
+    }
+
+    private static PortData CapturePorts((int Top, int Right, int Bottom, int Left) ports) => new()
+    {
+        Top = ports.Top,
+        Right = ports.Right,
+        Bottom = ports.Bottom,
+        Left = ports.Left
+    };
+}

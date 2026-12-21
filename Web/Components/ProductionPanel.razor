@@ -78,7 +78,7 @@
     {
         <div class="production-summary">
             <div><span>Processing time</span><strong>@efFilter.ProcessingTimeSeconds.ToString("0.00") s</strong></div>
-            <div><span>Time reduction</span><strong>@efFilter.TimeReductionLevel / 99</strong></div>
+            <div><span>Time reduction</span><strong>@efFilter.TimeReductionLevel / @ElectronFilterComponent.MaximumTimeReductionLevel</strong></div>
             <div><span>In flight / Success queued / Fail queued</span><strong>@efFilter.PendingCount / @efFilter.SuccessCount / @efFilter.FailCount</strong></div>
         </div>
         <div class="ef-side-grid">
@@ -156,15 +156,15 @@
                 }
             </div>
         </div>
-        <button class="production-action" disabled="@(efFilter.TimeReductionLevel >= 99)" @onclick="UpgradeFilterTime">
-            @(efFilter.TimeReductionLevel >= 99 ? "Maximum reduction" : $"Upgrade time reduction — {50 * (efFilter.TimeReductionLevel + 1):F0} money")
+        <button class="production-action" disabled="@(efFilter.TimeReductionLevel >= ElectronFilterComponent.MaximumTimeReductionLevel)" @onclick="UpgradeFilterTime">
+            @(efFilter.TimeReductionLevel >= ElectronFilterComponent.MaximumTimeReductionLevel ? "Maximum reduction" : $"Upgrade time reduction — {50 * (efFilter.TimeReductionLevel + 1):F0} money")
         </button>
     }
     else if (SelectedComponent is NucleusFilterComponent nfFilter)
     {
         <div class="production-summary">
             <div><span>Processing time</span><strong>@nfFilter.ProcessingTimeSeconds.ToString("0.00") s</strong></div>
-            <div><span>Time reduction</span><strong>@nfFilter.TimeReductionLevel / 99</strong></div>
+            <div><span>Time reduction</span><strong>@nfFilter.TimeReductionLevel / @NucleusFilterComponent.MaximumTimeReductionLevel</strong></div>
             <div><span>In flight / Success queued / Fail queued</span><strong>@nfFilter.PendingCount / @nfFilter.SuccessCount / @nfFilter.FailCount</strong></div>
         </div>
         <div class="ef-side-grid">
@@ -190,8 +190,8 @@
             <div class="ef-side ef-right"></div>
             <div class="ef-side ef-bottom"></div>
         </div>
-        <button class="production-action" disabled="@(nfFilter.TimeReductionLevel >= 99)" @onclick="UpgradeNucleusFilterTime">
-            @(nfFilter.TimeReductionLevel >= 99 ? "Maximum reduction" : $"Upgrade time reduction — {50 * (nfFilter.TimeReductionLevel + 1):F0} money")
+        <button class="production-action" disabled="@(nfFilter.TimeReductionLevel >= NucleusFilterComponent.MaximumTimeReductionLevel)" @onclick="UpgradeNucleusFilterTime">
+            @(nfFilter.TimeReductionLevel >= NucleusFilterComponent.MaximumTimeReductionLevel ? "Maximum reduction" : $"Upgrade time reduction — {50 * (nfFilter.TimeReductionLevel + 1):F0} money")
         </button>
     }
     else if (SelectedComponent is CompoundFilterComponent compoundFilter)

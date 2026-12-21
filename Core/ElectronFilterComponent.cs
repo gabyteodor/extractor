@@ -22,9 +22,9 @@ public class ElectronFilterComponent : Component
     public const double BaseProcessingTimeSeconds = 10.0;
 
     /// <summary>
-    /// Maximum tech reduction level (1..99, each level reduces time by 0.01s).
+    /// Maximum tech reduction level (0..300, each level reduces time by 0.03s).
     /// </summary>
-    public const int MaximumTimeReductionLevel = 99;
+    public const int MaximumTimeReductionLevel = FilterTimeReduction.MaximumLevel;
 
     /// <summary>
     /// Gets or sets the tech reduction level applied to the processing time.
@@ -132,7 +132,7 @@ public class ElectronFilterComponent : Component
     /// Gets the effective processing time for one atom.
     /// </summary>
     public double ProcessingTimeSeconds =>
-        Math.Max(0.01, BaseProcessingTimeSeconds - 0.01 * TimeReductionLevel);
+        FilterTimeReduction.Apply(BaseProcessingTimeSeconds, TimeReductionLevel);
 
     /// <summary>
     /// Per-side condition modes: "any", "exact", "less", "more".

@@ -387,7 +387,7 @@ Compound filters accept **compounds** (not single atoms) and route each compound
 - A filter left on `any` routes every compound to success.
 - The Shape filter measures the bounding box of the atom positions: a horizontal pair is 2×1, a vertical pair is 1×2.
 - All five compound filters are available from game start.
-- Each filter takes **10 seconds** per compound. The **Compound Filter Time Reduction** tech lowers this by 0.01s per level (max 99 levels, minimum 0.01s).
+- Each filter takes **10 seconds** per compound. The **Compound Filter Time Reduction** tech lowers this by 0.03s per level (max 300 levels, leaving 1 second at maximum).
 
 ---
 
@@ -1013,4 +1013,27 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 
 ---
 
-**How to use this spec:** This document is the single source of truth for the design. For the actual .NET/Blazor stack and build commands, see `AGENTS.md`. When implementing, refer to Section 16 (data structures), Section 18 (milestones), Section 14 (MediatR & logging pipelines), and Sections 20–23 (coding standards and implemented features).
+## 24. Blueprints
+
+**Purpose:** Save a configured group of components and connections so it can be placed again later.
+
+### 24.1 Saving
+- With a component, connection or area selection active, the grid controls show a **💾 save blueprint** button.
+- Pressing it opens a dialog with a name input. **OK** saves the blueprint; **Enter** also confirms, and **Escape** or **Cancel** closes the dialog.
+- Names are unique (case-insensitive): saving with an existing name is rejected with an error and nothing is overwritten.
+- A blueprint stores every selected component's **type, rotation, port layout and user configuration/upgrades** (Core Stabilizer nucleus and output side, filter conditions and time reduction, Atom Accelerator time reduction, Rotator direction, Electron Emitter upgrade level), plus every connection whose **both endpoints** are selected.
+- Runtime state, buffers, stored container contents and the lock flag are **not** saved.
+- Blueprints are stored on the server file system (`blueprints.json`) and survive restarts.
+
+### 24.2 Toolbox
+- The toolbox has a **Blueprints** section listing every saved blueprint with its component and connection counts.
+- Clicking a blueprint starts its placement preview; clicking it again deselects it.
+
+### 24.3 Placing
+- The preview draws a translucent ghost of the blueprint's components and connections, anchored at the blueprint's top-left corner, and follows the pointer (the same preview as copy/paste, Section 23.2).
+- **Click a cell** to place the blueprint with its top-left corner at that cell; **`Escape`** or **right-click** cancels the preview.
+- Placement is **all-or-nothing** and creates **fresh instances** exactly like a paste: connections are re-routed, and tech-derived values are applied from the current tech tree.
+
+---
+
+**How to use this spec:** This document is the single source of truth for the design. For the actual .NET/Blazor stack and build commands, see `AGENTS.md`. When implementing, refer to Section 16 (data structures), Section 18 (milestones), Section 14 (MediatR & logging pipelines), and Sections 20–24 (coding standards and implemented features).

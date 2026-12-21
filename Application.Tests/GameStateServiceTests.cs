@@ -94,4 +94,32 @@ public class GameStateServiceTests
         Assert.That(state.TechTree.GetNode("cf_time_reduction")!.CurrentLevel, Is.EqualTo(1));
         Assert.That(filter.TimeReductionLevel, Is.EqualTo(1));
     }
+
+    [Test]
+    public void TryUpgradeCompoundFilterTime_AtMaximumLevel_ReturnsFalse()
+    {
+        var state = new GameStateService { Money = double.MaxValue };
+        var node = state.TechTree.GetNode("cf_time_reduction")!;
+        node.CurrentLevel = node.MaxLevel;
+
+        var success = state.TryUpgradeCompoundFilterTime(out var error);
+
+        Assert.That(success, Is.False);
+        Assert.That(error, Does.Contain("maximum level"));
+        Assert.That(node.CurrentLevel, Is.EqualTo(node.MaxLevel));
+    }
+
+    [Test]
+    public void TryUpgradeElectronFilterTime_AtMaximumLevel_ReturnsFalse()
+    {
+        var state = new GameStateService { Money = double.MaxValue };
+        var node = state.TechTree.GetNode("ef_time_reduction")!;
+        node.CurrentLevel = node.MaxLevel;
+
+        var success = state.TryUpgradeElectronFilterTime(out var error);
+
+        Assert.That(success, Is.False);
+        Assert.That(error, Does.Contain("maximum level"));
+        Assert.That(node.CurrentLevel, Is.EqualTo(node.MaxLevel));
+    }
 }

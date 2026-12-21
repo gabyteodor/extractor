@@ -104,6 +104,12 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - 90-degree links only
 - **Deliverable**: Canvas 2D rendering, grid system
 
+**5.4 Blueprints (Implemented)**
+- Save a grid selection (component, connector or area) as a named blueprint from the grid controls
+- Blueprint library in the toolbox with a paste-style placement preview
+- Configuration and upgrades preserved; connectors recreated on placement
+- Persisted to `blueprints.json` on the server file system
+
 ## Detailed Implementation by Area
 
 ### A. Probability & Statistics (From Question 1)

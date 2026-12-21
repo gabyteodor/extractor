@@ -652,6 +652,111 @@ a.active::before {
     flex-shrink: 0;
 }
 
+.toolbox-empty {
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    color: #64748b;
+}
+
+/* Blueprint save dialog (inside the grid canvas area) */
+.blueprint-dialog-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba(2, 6, 23, 0.65);
+    backdrop-filter: blur(2px);
+}
+
+.blueprint-dialog {
+    width: min(340px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem;
+    background: linear-gradient(180deg, #172131 0%, #0f172a 100%);
+    border: 1px solid #334155;
+    border-radius: 12px;
+    box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+}
+
+.blueprint-dialog h3 {
+    margin: 0;
+    font-size: 1rem;
+    color: #f8fafc;
+}
+
+.blueprint-dialog-caption {
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    color: #94a3b8;
+}
+
+.blueprint-name-input {
+    padding: 0.5rem 0.625rem;
+    border-radius: 8px;
+    border: 1px solid #334155;
+    background: #0b0f19;
+    color: #e2e8f0;
+    font-size: 0.9rem;
+}
+
+.blueprint-name-input:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+}
+
+.blueprint-error {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #fca5a5;
+}
+
+.blueprint-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.blueprint-action-btn {
+    padding: 0.4rem 0.85rem;
+    border-radius: 8px;
+    border: 1px solid #334155;
+    background: #111827;
+    color: #e2e8f0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.blueprint-action-btn:hover:not(:disabled) {
+    background: #1e293b;
+    border-color: #475569;
+}
+
+.blueprint-action-btn.primary {
+    background: #2563eb;
+    border-color: #3b82f6;
+    color: #ffffff;
+}
+
+.blueprint-action-btn.primary:hover:not(:disabled) {
+    background: #1d4ed8;
+}
+
+.blueprint-action-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+
 /* ========================================
    Responsive
    ======================================== */

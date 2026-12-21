@@ -4,6 +4,7 @@
 
 using ElementalSynthesis.Application.Handlers;
 using ElementalSynthesis.Core;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 
 namespace ElementalSynthesis.Web.Components;
@@ -13,6 +14,13 @@ public partial class GameGrid
     private List<CopiedComponent>? copiedComponents;
     private List<CopiedConnector>? copiedConnectors;
     private bool pastePreviewActive;
+    private List<CopiedComponent>? placementComponents;
+    private List<CopiedConnector>? placementConnectors;
+    private bool blueprintPreviewActive;
+    private Blueprint? startedBlueprint;
+    private bool blueprintDialogOpen;
+    private string blueprintName = string.Empty;
+    private string? blueprintError;
 
     /// <summary>
     /// Copies the current selection into the clipboard. In selection mode the
@@ -23,8 +31,112 @@ public partial class GameGrid
     [JSInvokable]
     public async Task OnCopySelection()
     {
-        var positions = new List<(int X, int Y)>();
+        if (!TryCaptureSelection(out var components, out var connectors, out var error))
+        {
+            notice = error;
+            SafeStateHasChanged();
+            return;
+        }
 
+        await CancelPastePreview();
+
+        copiedComponents = components;
+        copiedConnectors = connectors;
+        notice = null;
+        SafeStateHasChanged();
+    }
+
+    /// <summary>
+    /// Whether a component, connector or area is selected and can be saved as a blueprint.
+    /// </summary>
+    private bool HasSavableSelection =>
+        selectedInstances.Count > 0 || selectedConnector is not null || selectedInstance is not null;
+
+    /// <summary>
+    /// Opens the blueprint name dialog for the current selection.
+    /// </summary>
+    private void OpenBlueprintDialog()
+    {
+        if (!HasSavableSelection) return;
+
+        blueprintName = string.Empty;
+        blueprintError = null;
+        blueprintDialogOpen = true;
+        SafeStateHasChanged();
+    }
+
+    /// <summary>
+    /// Closes the blueprint dialog without saving.
+    /// </summary>
+    private void CancelBlueprintDialog()
+    {
+        blueprintDialogOpen = false;
+        blueprintName = string.Empty;
+        blueprintError = null;
+        SafeStateHasChanged();
+    }
+
+    /// <summary>
+    /// Saves the current selection as a named blueprint.
+    /// </summary>
+    private void ConfirmBlueprintSave()
+    {
+        var name = blueprintName.Trim();
+        if (name.Length == 0)
+        {
+            blueprintError = "Enter a name for the blueprint.";
+            return;
+        }
+
+        if (!TryCaptureSelection(out var components, out var connectors, out var error))
+        {
+            blueprintError = error;
+            return;
+        }
+
+        var blueprint = new Blueprint(
+            name,
+            components.Select(component =>
+                new BlueprintComponent(component.Template, component.OffsetX, component.OffsetY)).ToArray(),
+            connectors.Select(connector => new BlueprintConnector(
+                connector.FromOffsetX, connector.FromOffsetY, connector.FromSide,
+                connector.ToOffsetX, connector.ToOffsetY, connector.ToSide,
+                connector.Cells)).ToArray());
+
+        if (!Blueprints.TrySave(blueprint, out var saveError))
+        {
+            blueprintError = saveError;
+            return;
+        }
+
+        blueprintDialogOpen = false;
+        blueprintName = string.Empty;
+        blueprintError = null;
+        notice = $"Blueprint '{name}' saved";
+        SafeStateHasChanged();
+    }
+
+    private void OnBlueprintNameKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") ConfirmBlueprintSave();
+        else if (args.Key == "Escape") CancelBlueprintDialog();
+    }
+
+    /// <summary>
+    /// Captures the current selection as fresh component templates and the
+    /// connectors whose endpoints are both selected, with offsets from the
+    /// selection's top-left corner.
+    /// </summary>
+    private bool TryCaptureSelection(
+        out List<CopiedComponent> components,
+        out List<CopiedConnector> connectors,
+        out string? error)
+    {
+        components = new List<CopiedComponent>();
+        connectors = new List<CopiedConnector>();
+        error = null;
+
+        var positions = new List<(int X, int Y)>();
         if (selectionMode && selectedInstances.Count > 0)
         {
             positions.AddRange(selectedInstances);
@@ -42,35 +154,30 @@ public partial class GameGrid
 
         if (positions.Count == 0)
         {
-            notice = "Select a component, connector or area before copying";
-            SafeStateHasChanged();
-            return;
+            error = "Select a component, connector or area first";
+            return false;
         }
-
-        await CancelPastePreview();
 
         var originX = positions.Min(position => position.X);
         var originY = positions.Min(position => position.Y);
 
-        copiedComponents = new List<CopiedComponent>();
         foreach (var position in positions)
         {
             var component = GameState.Grid.GetAt(position.X, position.Y);
             if (component is null) continue;
-            copiedComponents.Add(new CopiedComponent(
+            components.Add(new CopiedComponent(
                 ComponentCloner.CreateFreshCopy(component, (0, 0)),
                 position.X - originX, position.Y - originY));
         }
 
-        if (copiedComponents.Count == 0)
+        if (components.Count == 0)
         {
-            notice = "The selection no longer contains placed components";
-            SafeStateHasChanged();
-            return;
+            error = "The selection no longer contains placed components";
+            return false;
         }
 
         var positionSet = positions.ToHashSet();
-        copiedConnectors = GameState.Connectors
+        connectors = GameState.Connectors
             .Where(connector => positionSet.Contains(connector.From) && positionSet.Contains(connector.To))
             .Select(connector => new CopiedConnector(
                 connector.From.X - originX, connector.From.Y - originY, connector.FromSide,
@@ -78,8 +185,7 @@ public partial class GameGrid
                 connector.Cells.Select(cell => (cell.X - originX, cell.Y - originY)).ToArray()))
             .ToList();
 
-        notice = null;
-        SafeStateHasChanged();
+        return true;
     }
 
     /// <summary>
@@ -96,6 +202,8 @@ public partial class GameGrid
             return;
         }
 
+        await CancelPastePreview();
+
         pendingPort = null;
         pendingPortRole = null;
         selectedInstance = null;
@@ -104,7 +212,10 @@ public partial class GameGrid
         selectedConnectors.Clear();
         selectionMode = false;
         notice = null;
+        placementComponents = copiedComponents;
+        placementConnectors = copiedConnectors;
         pastePreviewActive = true;
+        blueprintPreviewActive = false;
 
         await PushPending();
         await PushInstance();
@@ -118,7 +229,62 @@ public partial class GameGrid
 
         if (module is not null)
         {
-            await module.InvokeVoidAsync("startPastePreview", BuildClipboardPayload());
+            await module.InvokeVoidAsync("startPastePreview",
+                BuildClipboardPayload(placementComponents, placementConnectors));
+        }
+
+        SafeStateHasChanged();
+    }
+
+    /// <summary>
+    /// Starts the placement preview for a saved blueprint: its ghost follows
+    /// the pointer and the next click places it. Cancels any other active mode.
+    /// </summary>
+    /// <param name="blueprint">The blueprint to preview.</param>
+    private async Task StartBlueprintPreview(Blueprint blueprint)
+    {
+        if (blueprint.Components.Count == 0)
+        {
+            notice = "This blueprint has no components";
+            await SelectedBlueprintChanged.InvokeAsync(null);
+            SafeStateHasChanged();
+            return;
+        }
+
+        pendingPort = null;
+        pendingPortRole = null;
+        selectedInstance = null;
+        selectedConnector = null;
+        selectedInstances.Clear();
+        selectedConnectors.Clear();
+        selectionMode = false;
+        notice = null;
+        placementComponents = blueprint.Components
+            .Select(component => new CopiedComponent(component.Template, component.OffsetX, component.OffsetY))
+            .ToList();
+        placementConnectors = blueprint.Connectors
+            .Select(connector => new CopiedConnector(
+                connector.FromOffsetX, connector.FromOffsetY, connector.FromSide,
+                connector.ToOffsetX, connector.ToOffsetY, connector.ToSide,
+                connector.Cells))
+            .ToList();
+        pastePreviewActive = true;
+        blueprintPreviewActive = true;
+
+        await PushPending();
+        await PushInstance();
+        await PushSelectedConnector();
+        await PushSelectedInstances();
+        await PushSelectedConnectors();
+        await PushSelectionMode(false);
+        await SelectedPositionChanged.InvokeAsync(null);
+        await SelectionModeChanged.InvokeAsync(false);
+        await SelectedTypeIdChanged.InvokeAsync(null);
+
+        if (module is not null)
+        {
+            await module.InvokeVoidAsync("startPastePreview",
+                BuildClipboardPayload(placementComponents, placementConnectors));
         }
 
         SafeStateHasChanged();
@@ -133,13 +299,15 @@ public partial class GameGrid
     [JSInvokable]
     public async Task<bool> OnPasteAt(int x, int y)
     {
-        if (copiedComponents is null || copiedComponents.Count == 0) return false;
+        var components = placementComponents ?? copiedComponents;
+        var connectors = placementConnectors ?? copiedConnectors;
+        if (components is null || components.Count == 0) return false;
 
         var command = new PasteComponentsCommand(
             x, y,
-            copiedComponents.Select(component =>
+            components.Select(component =>
                 new ClipboardComponent(component.Template, component.OffsetX, component.OffsetY)).ToArray(),
-            (copiedConnectors ?? new List<CopiedConnector>())
+            (connectors ?? new List<CopiedConnector>())
                 .Select(connector => new ClipboardConnector(
                     connector.FromOffsetX, connector.FromOffsetY, connector.FromSide,
                     connector.ToOffsetX, connector.ToOffsetY, connector.ToSide))
@@ -149,10 +317,15 @@ public partial class GameGrid
         if (response.Success)
         {
             notice = null;
+            var wasBlueprint = blueprintPreviewActive;
             pastePreviewActive = false;
+            blueprintPreviewActive = false;
+            placementComponents = null;
+            placementConnectors = null;
             if (module is not null) await module.InvokeVoidAsync("endPastePreview");
             await PushComponents();
             await PushConnectors();
+            if (wasBlueprint) await SelectedBlueprintChanged.InvokeAsync(null);
         }
         else
         {
@@ -175,14 +348,24 @@ public partial class GameGrid
 
     private async Task CancelPastePreview()
     {
-        if (!pastePreviewActive) return;
-        pastePreviewActive = false;
-        if (module is not null) await module.InvokeVoidAsync("endPastePreview");
+        var wasBlueprint = blueprintPreviewActive;
+        placementComponents = null;
+        placementConnectors = null;
+        blueprintPreviewActive = false;
+
+        if (pastePreviewActive)
+        {
+            pastePreviewActive = false;
+            if (module is not null) await module.InvokeVoidAsync("endPastePreview");
+        }
+
+        if (wasBlueprint) await SelectedBlueprintChanged.InvokeAsync(null);
     }
 
-    private object BuildClipboardPayload()
+    private object BuildClipboardPayload(
+        List<CopiedComponent>? components, List<CopiedConnector>? connectors)
     {
-        var components = (copiedComponents ?? new List<CopiedComponent>())
+        var componentPayload = (components ?? new List<CopiedComponent>())
             .Select(component => new
             {
                 dx = component.OffsetX,
@@ -192,7 +375,7 @@ public partial class GameGrid
             })
             .ToArray();
 
-        var connectors = (copiedConnectors ?? new List<CopiedConnector>())
+        var connectorPayload = (connectors ?? new List<CopiedConnector>())
             .Select(connector => new
             {
                 from = new { dx = connector.FromOffsetX, dy = connector.FromOffsetY, side = (int)connector.FromSide },
@@ -201,7 +384,7 @@ public partial class GameGrid
             })
             .ToArray();
 
-        return new { components, connectors };
+        return new { components = componentPayload, connectors = connectorPayload };
     }
 
     private sealed record CopiedComponent(Component Template, int OffsetX, int OffsetY);

@@ -1,6 +1,7 @@
 @inject IJSRuntime JS
 @inject IMediator Mediator
 @inject GameStateService GameState
+@inject BlueprintLibrary Blueprints
 @implements IAsyncDisposable
 
 <div class="game-grid">
@@ -23,8 +24,35 @@
                 title="Copy selection (Ctrl+C)" aria-label="Copy selection">&#10697;</button>
         <button class="grid-zoom-btn @(pastePreviewActive ? "selected" : string.Empty)" @onclick="OnStartPaste"
                 title="Paste (Ctrl+V)" aria-label="Paste clipboard">&#128203;</button>
+        @if (HasSavableSelection)
+        {
+            <button class="grid-zoom-btn" @onclick="OpenBlueprintDialog"
+                    title="Save selection as blueprint" aria-label="Save selection as blueprint">&#128190;</button>
+        }
     </div>
     <div class="grid-hint">@HintText</div>
+    @if (blueprintDialogOpen)
+    {
+        <div class="blueprint-dialog-backdrop">
+            <div class="blueprint-dialog" role="dialog" aria-modal="true" aria-labelledby="blueprint-dialog-title">
+                <h3 id="blueprint-dialog-title">Save blueprint</h3>
+                <p class="blueprint-dialog-caption">
+                    Saves the selected components and the connections between them, including their configuration and upgrades.
+                </p>
+                <input class="blueprint-name-input" @bind="blueprintName" @bind:event="oninput"
+                       placeholder="Blueprint name" maxlength="60" autofocus @onkeydown="OnBlueprintNameKeyDown" />
+                @if (blueprintError is not null)
+                {
+                    <p class="blueprint-error">@blueprintError</p>
+                }
+                <div class="blueprint-dialog-actions">
+                    <button class="blueprint-action-btn" @onclick="CancelBlueprintDialog">Cancel</button>
+                    <button class="blueprint-action-btn primary" @onclick="ConfirmBlueprintSave"
+                            disabled="@string.IsNullOrWhiteSpace(blueprintName)">OK</button>
+                </div>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
@@ -79,6 +107,18 @@
     [Parameter]
     public EventCallback<bool> SelectionModeChanged { get; set; }
 
+    /// <summary>
+    /// The blueprint selected in the toolbox to preview and place, or null.
+    /// </summary>
+    [Parameter]
+    public Blueprint? SelectedBlueprint { get; set; }
+
+    /// <summary>
+    /// Raised when the blueprint preview is placed or canceled.
+    /// </summary>
+    [Parameter]
+    public EventCallback<Blueprint?> SelectedBlueprintChanged { get; set; }
+
     private string GridAccessibilityLabel
     {
         get
@@ -92,7 +132,9 @@
     }
 
     private string HintText => pastePreviewActive
-        ? "Paste preview · Click a cell to place · Esc or right-click to cancel"
+        ? blueprintPreviewActive
+            ? "Blueprint preview · Click a cell to place · Esc or right-click to cancel"
+            : "Paste preview · Click a cell to place · Esc or right-click to cancel"
         : selectionMode && selectedInstances.Count > 0
         ? $"{selectedInstances.Count} component(s) and {selectedConnectors.Count} connection(s) selected · Drag to re-select · Esc to clear"
         : selectionMode
@@ -136,6 +178,17 @@
 
     protected override void OnParametersSet()
     {
+        // A blueprint selected in the toolbox starts its placement preview.
+        if (SelectedBlueprint is null)
+        {
+            startedBlueprint = null;
+        }
+        else if (!ReferenceEquals(SelectedBlueprint, startedBlueprint))
+        {
+            startedBlueprint = SelectedBlueprint;
+            _ = StartBlueprintPreview(SelectedBlueprint);
+        }
+
         // Sync externally-driven selection mode and push it to the canvas.
         if (SelectionMode != selectionMode)
         {
