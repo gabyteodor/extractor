@@ -1,0 +1,12 @@
+@page
+@{
+    ViewData["Title"] = "Access denied";
+    Layout = "_AuthLayout";
+}
+
+<h1>Access denied</h1>
+<p class="auth-subtitle">Your account cannot open this page.</p>
+
+<div class="auth-links">
+    <a asp-page="/Account/Login">Back to sign in</a>
+</div>

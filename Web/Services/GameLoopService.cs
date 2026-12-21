@@ -1,26 +1,25 @@
 // File: GameLoopService.cs
-// Purpose: Advances the shared production network while the web application is running.
+// Purpose: Advances every player's production network while the web application is running.
 // Part of: Elemental Synthesis - Game Specification
 
 using System.Diagnostics;
-using ElementalSynthesis.Application.Services;
 
 namespace ElementalSynthesis.Web.Services;
 
 /// <summary>
-/// Hosted five-hertz production loop.
+/// Hosted five-hertz production loop shared by all per-user game sessions.
 /// </summary>
 public class GameLoopService : BackgroundService
 {
-    private readonly GameStateService _gameState;
+    private readonly GameSessionManager _sessions;
     private readonly ILogger<GameLoopService> _logger;
 
     /// <summary>
     /// Creates the production loop.
     /// </summary>
-    public GameLoopService(GameStateService gameState, ILogger<GameLoopService> logger)
+    public GameLoopService(GameSessionManager sessions, ILogger<GameLoopService> logger)
     {
-        _gameState = gameState;
+        _sessions = sessions;
         _logger = logger;
     }
 
@@ -40,13 +39,16 @@ public class GameLoopService : BackgroundService
                 var elapsed = Math.Min(1.0, Stopwatch.GetElapsedTime(previous, current).TotalSeconds);
                 previous = current;
 
-                try
+                foreach (var session in _sessions.Snapshot())
                 {
-                    _gameState.Advance(elapsed);
-                }
-                catch (Exception exception)
-                {
-                    _logger.LogError(exception, "Production tick failed.");
+                    try
+                    {
+                        session.State.Advance(elapsed);
+                    }
+                    catch (Exception exception)
+                    {
+                        _logger.LogError(exception, "Production tick failed for user {UserId}.", session.UserId);
+                    }
                 }
             }
         }

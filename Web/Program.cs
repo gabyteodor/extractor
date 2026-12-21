@@ -1,26 +1,81 @@
-﻿using Microsoft.AspNetCore.Builder;
-using Microsoft.Extensions.DependencyInjection;
+﻿using ElementalSynthesis.Application.Services;
 using ElementalSynthesis.Infrastructure;
-using ElementalSynthesis.Application.Services;
+using ElementalSynthesis.Web.Identity;
+using ElementalSynthesis.Web.Services;
 using MediatR;
-using System.Reflection;
+using Microsoft.AspNetCore.Components.Server.Circuits;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorPages();
+
+// Identity persistence. The connection string stays in configuration, never in code.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlServer(connectionString));
+
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+    {
+        // Accounts must activate (confirm email) before they can sign in.
+        options.SignIn.RequireConfirmedEmail = true;
+        options.User.RequireUniqueEmail = true;
+
+        options.Password.RequiredLength = 8;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+    })
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddDefaultTokenProviders();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/Account/Login";
+    options.LogoutPath = "/Account/Logout";
+    options.AccessDeniedPath = "/Account/AccessDenied";
+    options.Cookie.Name = "ElementalSynthesis.Auth";
+    options.ExpireTimeSpan = TimeSpan.FromHours(12);
+    options.SlidingExpiration = true;
+});
+
+builder.Services.AddAuthorization();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddServerSideBlazor();
 
-// Register one synchronized game and its continuous production loop.
-builder.Services.AddSingleton(new GameStateService(includeStarterNetwork: true) { Money = 10000 });
+// One game state per user, advanced by a single shared production loop.
+builder.Services.AddSingleton<GameSessionManager>();
+builder.Services.AddScoped<PlayerContext>();
+builder.Services.AddScoped(sp => sp.GetRequiredService<GameSessionManager>()
+    .GetOrCreate(sp.GetRequiredService<PlayerContext>().UserId));
 builder.Services.AddHostedService<ElementalSynthesis.Web.Services.GameLoopService>();
 
-// Shared UI settings (in-memory for now; defaults are all off).
-builder.Services.AddSingleton<ElementalSynthesis.Web.Services.GameSettings>();
+// UI settings are per circuit (per connected player), not global.
+builder.Services.AddScoped<ElementalSynthesis.Web.Services.GameSettings>();
 
-// Saved blueprints persist on the server file system across restarts.
-builder.Services.AddSingleton(new BlueprintLibrary(
-    Path.Combine(builder.Environment.ContentRootPath, "blueprints.json")));
+// Saved blueprints persist per user on the server file system.
+var blueprintRoot = Path.Combine(builder.Environment.ContentRootPath, "blueprints");
+builder.Services.AddScoped(sp => new BlueprintLibrary(
+    Path.Combine(blueprintRoot, $"{sp.GetRequiredService<PlayerContext>().UserId}.json")));
+
+// Account activation and its (currently logging-only) email transport.
+builder.Services.AddScoped<AccountActivationService>();
+builder.Services.AddSingleton<ActivationCodeStore>();
+builder.Services.AddSingleton<IAccountEmailSender, LoggingAccountEmailSender>();
+
+// Exactly one active game instance per user; a newer circuit supersedes the old one.
+builder.Services.AddSingleton<UserSessionRegistry>();
+builder.Services.AddScoped<PlayerSession>();
+builder.Services.AddScoped<CircuitHandler, PlayerCircuitHandler>();
 
 // Register MediatR with the Application assembly so handlers are discovered.
 builder.Services.AddMediatR(cfg =>
@@ -37,6 +92,13 @@ builder.Services.AddMediatR(cfg =>
 // Configure the HTTP request pipeline.
 var app = builder.Build();
 
+// Create the Identity schema on first run. No migrations are checked in yet.
+using (var scope = app.Services.CreateScope())
+{
+    var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await database.Database.EnsureCreatedAsync();
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.UseDeveloperExceptionPage();
@@ -47,8 +109,12 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
 
-// Map Blazor Hub and fallback to _Host page
-app.MapBlazorHub();
-app.MapFallbackToPage("/_Host");
+app.UseAuthentication();
+app.UseAuthorization();
+
+// The game and its SignalR hub are only reachable by signed-in users.
+app.MapBlazorHub().RequireAuthorization();
+app.MapRazorPages();
+app.MapFallbackToPage("/_Host").RequireAuthorization();
 
 app.Run();

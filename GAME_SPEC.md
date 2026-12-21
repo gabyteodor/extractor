@@ -600,12 +600,12 @@ schematic {
 | Rendering | **HTML5 Canvas 2D** (best for performance; loads image assets via Blazor + JS interop); top-down 2D |
 | Grid | Infinite / procedural square grid, fixed cell size (e.g. 64×64 px) |
 | Input | Mouse (click/drag to place, rotate, connect); keyboard shortcuts |
-| State | Single source of truth: one server-side singleton (`GameStateService`), shared across Blazor circuits |
+| State | One server-side `GameStateService` per player, scoped to the Blazor circuit and owned by `GameSessionManager`; many players share one server |
 | Save | **Server file system** persistence; JSON export/import |
 | Build | .NET SDK, Blazor Server app |
 | Messaging | **MediatR 12.x** (latest stable, MIT license, free via NuGet) — all user actions dispatched as commands/queries from Web → Application handlers |
 
-No separate backend API needed for MVP — Blazor Server hosts game logic on the server. No accounts.
+No separate backend API needed for MVP — Blazor Server hosts game logic on the server. Accounts are required: ASP.NET Core Identity handles registration, activation and sign-in.
 
 ### 11.1 Save / Load (Must-Have)
 
@@ -647,7 +647,7 @@ ElementalSynthesis.slnx
 |---------|--------------|--------------|
 | **Core** | Pure domain model: atoms, compounds, components, grid, inventory, tech tree, money, exploration and save/load managers. Zero dependencies on UI or Blazor. | None |
 | **Infrastructure** | MediatR pipeline behaviors: logging, performance timing and error handling. | MediatR (no project references) |
-| **Application** | Game engine and orchestration: shared in-memory `GameStateService`, MediatR handlers/commands, production tick logic, tech/money/win rules. | Core, Infrastructure, MediatR |
+| **Application** | Game engine and orchestration: per-player in-memory `GameStateService`, MediatR handlers/commands, production tick logic, tech/money/win rules. | Core, Infrastructure, MediatR |
 | **Web** | Blazor Server UI and composition root: components, pages, JS interop, hosted `GameLoopService`, Identity scaffolding. Reads `GameStateService` and dispatches user actions via `IMediator`. | Core, Application, Infrastructure, MediatR |
 | **Core.Tests** | Unit tests for the Core domain. | Core |
 | **Infrastructure.Tests** | Unit tests for the MediatR pipeline behaviors. | Infrastructure |
@@ -660,7 +660,7 @@ Project references point inward: `Web → Application, Core, Infrastructure`; `A
 
 ### 12.4 State ownership
 
-The game state lives in a single server-side `GameStateService` singleton registered in `Web/Program.cs` and shared by all Blazor circuits. `GameLoopService`, a hosted `BackgroundService`, advances production every 200 ms using real elapsed time. The Web project renders that state and dispatches user actions (place, rotate, connect, research) through MediatR to Application handlers, which mutate the shared state. UI is a projection of server state.
+The game state lives in a server-side `GameStateService` per player. `GameSessionManager` (Web) creates one instance per Identity user and the scoped DI registration hands each Blazor circuit its owner's instance. `GameLoopService`, a hosted `BackgroundService`, advances production for every session every 200 ms using real elapsed time. The Web project renders that state and dispatches user actions (place, rotate, connect, research) through MediatR to Application handlers, which mutate the current player's state. UI is a projection of server state, and no player can read or mutate another player's state.
 
 ---
 
@@ -1023,7 +1023,7 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 - Names are unique (case-insensitive): saving with an existing name is rejected with an error and nothing is overwritten.
 - A blueprint stores every selected component's **type, rotation, port layout and user configuration/upgrades** (Core Stabilizer nucleus and output side, filter conditions and time reduction, Atom Accelerator time reduction, Rotator direction, Electron Emitter upgrade level), plus every connection whose **both endpoints** are selected.
 - Runtime state, buffers, stored container contents and the lock flag are **not** saved.
-- Blueprints are stored on the server file system (`blueprints.json`) and survive restarts.
+- Blueprints are stored per player on the server file system (`blueprints/{userId}.json`) and survive restarts.
 
 ### 24.2 Toolbox
 - The toolbox has a **Blueprints** section listing every saved blueprint with its component and connection counts.
@@ -1036,4 +1036,41 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 
 ---
 
-**How to use this spec:** This document is the single source of truth for the design. For the actual .NET/Blazor stack and build commands, see `AGENTS.md`. When implementing, refer to Section 16 (data structures), Section 18 (milestones), Section 14 (MediatR & logging pipelines), and Sections 20–24 (coding standards and implemented features).
+## 25. Accounts, Security & Multi-User
+
+**Purpose:** Every player has an account and their own isolated game instance, while one server hosts many players.
+
+### 25.1 Registration & Activation
+- Registering requires an email, a password (at least 8 characters, including a lowercase letter and a digit) and an optional display name. Email addresses are unique.
+- New accounts are inactive until activated with a six-digit code.
+- The code is valid for 15 minutes, is stored only as a salted hash, and allows 5 incorrect attempts before a new code is required.
+- A code can be reissued from the activation page. Reissuing invalidates the previous code and resets attempts.
+- Sign-in is refused for unactivated accounts.
+- Code delivery goes through `IAccountEmailSender`. The repository ships a logging sender for local development (the code is also shown on the activation page in Development); a production email transport must be configured.
+
+### 25.2 Sign-in & Sign-out
+- Sign-in uses email and password, with "remember me" support.
+- Five failed attempts lock the account for five minutes.
+- Sign-out is a POST that clears the authentication cookie; the game UI posts to `/Account/Logout` with an antiforgery token.
+- Unauthenticated requests to the game, its SignalR hub or `_Host` are redirected to `/Account/Login`.
+
+### 25.3 Single Active Instance
+- Each user may have exactly one active game instance. Opening a second connection (another tab, browser or device) supersedes the first: the newest circuit wins.
+- The superseded instance shows a blocking "Session ended" overlay and is sent to `/Account/Disconnected`; it cannot keep playing.
+- Closing a superseded circuit never removes the newer session.
+- The registry is in-process: running several web servers requires a distributed session registry to enforce this globally.
+
+### 25.4 Per-User Isolation
+- `GameStateService` is scoped per Blazor circuit and resolved from `GameSessionManager` by the authenticated user id: grid, inventory, tech tree, money and atoms are per player.
+- `GameSettings` and the blueprint library are per player as well; blueprints persist at `blueprints/{userId}.json`.
+- The shared `GameLoopService` advances every player's production independently.
+- Game state is currently held in memory for the lifetime of the server process; durable per-user game saves use the save/load work in Section 11.1.
+
+### 25.5 Identity Persistence
+- Accounts are stored with ASP.NET Core Identity in SQL Server through `ApplicationDbContext` (`AspNetUsers`, `AspNetRoles`, ...).
+- The schema is created at startup with `EnsureCreated` until migrations are added.
+- Connection strings come from configuration (`DefaultConnection`); secrets are never committed.
+
+---
+
+**How to use this spec:** This document is the single source of truth for the design. For the actual .NET/Blazor stack and build commands, see `AGENTS.md`. When implementing, refer to Section 16 (data structures), Section 18 (milestones), Section 14 (MediatR & logging pipelines), and Sections 20–25 (coding standards, implemented features and accounts).

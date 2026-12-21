@@ -13,13 +13,16 @@ instead of guessing.
   This is not the .NET 8+ per-component `InteractiveServer` render mode.
 - **UI library:** native Razor + CSS + the JS module
   `Web/wwwroot/js/game-grid.js`. There is no MudBlazor, Radzen or Fluent UI.
-- **Data access:** EF Core SQL Server packages and Identity entities exist
-  (`Web/Identity/ApplicationDbContext.cs`), but neither Identity nor the
-  `DbContext` is registered in `Web/Program.cs` yet. Game state is an in-memory
-  singleton (`GameStateService`) advanced by `GameLoopService`; no
-  `IDbContextFactory` is registered.
-- **Authentication:** ASP.NET Core Identity packages/entities are present but
-  not wired up in `Web/Program.cs`.
+- **Data access:** EF Core SQL Server. `ApplicationDbContext`
+  (`Web/Identity/ApplicationDbContext.cs`) is registered in `Web/Program.cs`
+  for ASP.NET Core Identity (accounts and activation). The Identity schema is
+  created at startup with `EnsureCreated` until migrations are added. Game
+  state is not stored in EF Core: each player's in-memory `GameStateService`
+  is owned by `GameSessionManager`; no `IDbContextFactory` is registered yet.
+- **Authentication:** ASP.NET Core Identity is wired up in `Web/Program.cs`:
+  cookie authentication, registration, six-digit account activation and
+  login/logout pages under `Web/Pages/Account`. The game and its hub require
+  an authenticated user.
 - **Architecture:** layered solution (`ElementalSynthesis.slnx`):
   - `Core` - pure domain model; no UI, Blazor or persistence dependencies
     (note `ImplicitUsings` is disabled here).
@@ -112,9 +115,9 @@ Notes:
   `ElementalSynthesis.Web/` and `ElementalSynthesis.Infrastructure/` directories
   (they contain only build artifacts).
 - **Configuration and secrets:** never add connection strings, API keys or
-  secrets to `appsettings.json` or `.razor` files. The existing LocalDB
-  connection string in `appsettings.Development.json` is local-only; use User
-  Secrets or environment variables for anything real.
+  secrets to `appsettings.json` or `.razor` files. The existing local SQL
+  Express connection string in `Web/appsettings.Development.json` is
+  local-only; use User Secrets or environment variables for anything real.
 - **UI consistency:** reuse existing components in `Web/Components` before
   creating new UI primitives. There is no `Components/Shared/` directory.
 - **Tests:** add NUnit tests to the matching `*.Tests` project. Follow the

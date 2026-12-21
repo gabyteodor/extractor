@@ -176,6 +176,29 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - 100% of UI components/pages have bUnit tests
 - Tests run on every build/CI pull request; failing test blocks merge
 
+### Phase 6: Accounts, Security & Multi-User (Spec: Section 25) ✅ Implemented
+**6.1 Identity & Accounts**
+- ASP.NET Core Identity with EF Core SQL Server (`ApplicationDbContext`) and cookie authentication
+- Register, login, activation-code entry, resend, logout and access-denied pages under `/Account`
+- Six-digit activation codes: hashed, 15-minute expiry, 5 attempts
+- Account lockout after 5 failed sign-ins
+
+**6.2 Single Active Instance**
+- `UserSessionRegistry` + `PlayerCircuitHandler`: newest circuit wins; the older session is blocked and sent to `/Account/Disconnected`
+
+**6.3 Per-User Game State**
+- `GameSessionManager` owns one `GameStateService` per Identity user; the scoped registration hands each circuit its owner's instance
+- `GameLoopService` advances every session
+- Per-player `GameSettings` and blueprint files (`blueprints/{userId}.json`)
+
+- **Deliverable**: authenticated multi-user server with isolated game state
+- **Tests**: `Web.Tests` cover the session registry, session manager, player context, player session and activation service
+
+**6.4 Local test account (development only)**
+- Account: `test@test.com` - activated in the SQL Express development database.
+- Password reminder: `T1-8t`
+- Throwaway local account: never reuse this password or account outside development.
+
 ## Milestones (From Spec Section 18)
 
 **M1**: Solution & Core domain with Core/Infrastructure/Application/Web projects + MediatR 12.x

@@ -1,0 +1,17 @@
+@page
+@{
+    ViewData["Title"] = "Session ended";
+    Layout = "_AuthLayout";
+}
+
+<h1>Session ended</h1>
+<p class="auth-subtitle">
+    This game instance was closed because your account connected from another window.
+    Only one instance can be active per user.
+</p>
+
+<a href="/" class="auth-submit">Resume game here</a>
+
+<div class="auth-links">
+    <a asp-page="/Account/Login">Back to sign in</a>
+</div>

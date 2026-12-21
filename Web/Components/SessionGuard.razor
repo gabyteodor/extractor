@@ -1,0 +1,39 @@
+@implements IDisposable
+@inject PlayerSession Session
+@inject NavigationManager Navigation
+
+@if (Session.IsSuperseded)
+{
+    <div class="session-overlay">
+        <div class="session-dialog">
+            <h2>Session ended</h2>
+            <p>Your account was connected from another window. Only one game instance can be active per user.</p>
+            <a href="/Account/Disconnected" class="auth-submit">View details</a>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _leaving;
+
+    protected override void OnInitialized()
+    {
+        Session.Superseded += HandleSuperseded;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender && Session.IsSuperseded) LeaveGame();
+    }
+
+    private void HandleSuperseded(object? sender, EventArgs args) => _ = InvokeAsync(LeaveGame);
+
+    private void LeaveGame()
+    {
+        if (_leaving) return;
+        _leaving = true;
+        Navigation.NavigateTo("/Account/Disconnected", forceLoad: true);
+    }
+
+    public void Dispose() => Session.Superseded -= HandleSuperseded;
+}

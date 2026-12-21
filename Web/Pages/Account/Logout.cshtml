@@ -1,0 +1,17 @@
+@page
+@model ElementalSynthesis.Web.Pages.Account.LogoutModel
+@{
+    ViewData["Title"] = "Sign out";
+    Layout = "_AuthLayout";
+}
+
+<h1>Sign out</h1>
+<p class="auth-subtitle">End your session on this device.</p>
+
+<form method="post" class="auth-form">
+    <button type="submit" class="auth-submit">Sign out</button>
+</form>
+
+<div class="auth-links">
+    <a asp-page="/Account/Login">Back to sign in</a>
+</div>

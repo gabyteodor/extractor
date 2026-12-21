@@ -1,0 +1,47 @@
+@page
+@model ElementalSynthesis.Web.Pages.Account.RegisterModel
+@{
+    ViewData["Title"] = "Create account";
+    Layout = "_AuthLayout";
+}
+
+<h1>Create account</h1>
+<p class="auth-subtitle">Start a new synthesis lab. You will activate it with a six-digit code.</p>
+
+<form method="post" class="auth-form">
+    <div asp-validation-summary="ModelOnly" class="auth-error"></div>
+
+    <label class="auth-field">
+        <span>Display name <small>(optional)</small></span>
+        <input asp-for="Input.DisplayName" autocomplete="nickname" />
+        <span asp-validation-for="Input.DisplayName" class="auth-field-error"></span>
+    </label>
+
+    <label class="auth-field">
+        <span>Email</span>
+        <input asp-for="Input.Email" autocomplete="username" />
+        <span asp-validation-for="Input.Email" class="auth-field-error"></span>
+    </label>
+
+    <label class="auth-field">
+        <span>Password</span>
+        <input asp-for="Input.Password" type="password" autocomplete="new-password" />
+        <span asp-validation-for="Input.Password" class="auth-field-error"></span>
+    </label>
+
+    <label class="auth-field">
+        <span>Confirm password</span>
+        <input asp-for="Input.ConfirmPassword" type="password" autocomplete="new-password" />
+        <span asp-validation-for="Input.ConfirmPassword" class="auth-field-error"></span>
+    </label>
+
+    <p class="auth-hint">
+        At least 8 characters, including a lowercase letter and a digit.
+    </p>
+
+    <button type="submit" class="auth-submit">Create account</button>
+</form>
+
+<div class="auth-links">
+    <a asp-page="/Account/Login">Already have an account? Sign in</a>
+</div>

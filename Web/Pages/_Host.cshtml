@@ -1,6 +1,11 @@
 @page "/_Host"
 @namespace ElementalSynthesis.Web.Pages
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    var antiforgery = Antiforgery.GetAndStoreTokens(HttpContext);
+}
 
 <!DOCTYPE html>
 <html lang="en">
@@ -13,6 +18,14 @@
     <link rel="stylesheet" href="ElementalSynthesis.Web.styles.css" />
 </head>
 <body>
+    <form id="logout-form" method="post" action="/Account/Logout" hidden>
+        <input type="hidden" name="__RequestVerificationToken" value="@antiforgery.RequestToken" />
+    </form>
+    <script>
+        window.elementalLogout = function () {
+            document.getElementById('logout-form').submit();
+        };
+    </script>
     <component type="typeof(App)" render-mode="ServerPrerendered" />
     <script src="_framework/blazor.server.js"></script>
 </body>

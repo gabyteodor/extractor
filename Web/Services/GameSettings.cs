@@ -5,8 +5,8 @@
 namespace ElementalSynthesis.Web.Services;
 
 /// <summary>
-/// Shared, mutable UI settings. Registered as a singleton so every Blazor
-/// circuit reads the same values.
+/// Mutable UI settings for one player. Registered per Blazor circuit so each
+/// connected user has their own values.
 /// </summary>
 public class GameSettings
 {

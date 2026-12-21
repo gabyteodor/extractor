@@ -11,7 +11,7 @@ namespace ElementalSynthesis.Application.Services;
 
 /// <summary>
 /// Holds the player's saved blueprints and keeps them persisted as JSON.
-/// The library is a singleton shared by every Blazor circuit.
+/// The web host registers one library per player; tests may use it directly.
 /// </summary>
 public sealed class BlueprintLibrary
 {

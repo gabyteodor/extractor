@@ -1,6 +1,9 @@
 @inherits LayoutComponentBase
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
 
 <PageTitle>Elemental Synthesis</PageTitle>
+<SessionGuard />
 
 <div class="app-shell">
     <div class="sidebar">
@@ -41,9 +44,39 @@
                 </li>
             </ul>
         </nav>
+
+        <div class="sidebar-footer">
+            <AuthorizeView>
+                <Authorized>
+                    <div class="user-card">
+                        <span class="user-name" title="@context.User.Identity?.Name">
+                            @context.User.Identity?.Name
+                        </span>
+                        <button type="button" class="logout-button" @onclick="SignOutAsync">
+                            Sign out
+                        </button>
+                    </div>
+                </Authorized>
+            </AuthorizeView>
+        </div>
     </div>
 
     <div class="main-content">
         @Body
     </div>
 </div>
+
+@code {
+    private async Task SignOutAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("elementalLogout");
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            // The hidden logout form is not available; show the confirmation page.
+            Navigation.NavigateTo("/Account/Logout");
+        }
+    }
+}

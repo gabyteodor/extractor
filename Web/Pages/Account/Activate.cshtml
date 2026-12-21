@@ -1,0 +1,49 @@
+@page
+@model ElementalSynthesis.Web.Pages.Account.ActivateModel
+@{
+    ViewData["Title"] = "Activate account";
+    Layout = "_AuthLayout";
+}
+
+<h1>Activate account</h1>
+<p class="auth-subtitle">Enter the six-digit code issued when you registered.</p>
+
+@if (!string.IsNullOrEmpty(Model.StatusMessage))
+{
+    <div class="auth-notice">@Model.StatusMessage</div>
+}
+
+@if (Model.DevelopmentCode is not null)
+{
+    <div class="auth-notice auth-notice-dev">
+        Development only: your activation code is <strong>@Model.DevelopmentCode</strong>.
+        No email transport is configured yet.
+    </div>
+}
+
+<form method="post" class="auth-form">
+    <div asp-validation-summary="ModelOnly" class="auth-error"></div>
+
+    <label class="auth-field">
+        <span>Email</span>
+        <input asp-for="Input.Email" autocomplete="username" />
+        <span asp-validation-for="Input.Email" class="auth-field-error"></span>
+    </label>
+
+    <label class="auth-field">
+        <span>Activation code</span>
+        <input asp-for="Input.Code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+        <span asp-validation-for="Input.Code" class="auth-field-error"></span>
+    </label>
+
+    <button type="submit" class="auth-submit">Activate</button>
+</form>
+
+<form method="post" asp-page-handler="Resend" class="auth-resend">
+    <input type="hidden" asp-for="Input.Email" />
+    <button type="submit" class="auth-link-button">Send a new code</button>
+</form>
+
+<div class="auth-links">
+    <a asp-page="/Account/Login">Back to sign in</a>
+</div>
