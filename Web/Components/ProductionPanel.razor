@@ -45,15 +45,6 @@
                 }
             </select>
         </div>
-        <div>
-            <label for="cs-output-side">Output side</label>
-            <select id="cs-output-side" class="production-selector" value="@stabilizer.OutputSide" @onchange="ConfigureStabilizerOutputSide">
-                @foreach (var side in Enum.GetValues<PortSide>())
-                {
-                    <option value="@side">@side</option>
-                }
-            </select>
-        </div>
         <button class="production-action" @onclick="UpgradeNucleusEnhancer">
             @NucleusEnhancerUpgradeLabel
         </button>
@@ -635,13 +626,6 @@
     {
         if (SelectedPosition is not { } position || !int.TryParse(args.Value?.ToString(), out var nucleusNumber)) return;
         var response = await Mediator.Send(new ConfigureCoreStabilizerCommand(position.X, position.Y, nucleusNumber));
-        error = response.Error;
-    }
-
-    private async Task ConfigureStabilizerOutputSide(ChangeEventArgs args)
-    {
-        if (SelectedPosition is not { } position || !Enum.TryParse<PortSide>(args.Value?.ToString(), out var side)) return;
-        var response = await Mediator.Send(new ConfigureCoreStabilizerOutputSideCommand(position.X, position.Y, side));
         error = response.Error;
     }
 

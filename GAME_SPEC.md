@@ -406,6 +406,7 @@ Compound filters accept **compounds** (not single atoms) and route each compound
 - An output port emits only its declared atom type.
 - Rotation remaps which physical side (N/E/S/W) hosts which logical port.
 - Ports are selectable for connection only while their component is selected (or a connector is already pending), so ports never block selecting or moving an unselected component.
+- A Core Stabilizer's single output side is chosen by clicking any of its four ports while no connector is attached; once connected, the side is locked until the connector is removed.
 
 ---
 

@@ -60,6 +60,23 @@ public class CoreStabilizerTests
     }
 
     [Test]
+    public void CoreStabilizer_SelectableOutputs_WithoutConnector_ExposesAllSides()
+    {
+        var cs = new CoreStabilizer((0, 0));
+
+        Assert.That(cs.SelectableOutputs(hasConnector: false), Is.EqualTo((1, 1, 1, 1)));
+    }
+
+    [Test]
+    public void CoreStabilizer_SelectableOutputs_WithConnector_KeepsConfiguredSide()
+    {
+        var cs = new CoreStabilizer((0, 0));
+        cs.SetOutputSide(PortSide.Left);
+
+        Assert.That(cs.SelectableOutputs(hasConnector: true), Is.EqualTo((0, 0, 0, 1)));
+    }
+
+    [Test]
     public void CoreStabilizer_Produce_EmitsOnlyNucleusNumber()
     {
         var stabilizer = new CoreStabilizer((0, 0));

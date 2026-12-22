@@ -280,6 +280,7 @@
 
     /// <summary>
     /// Called from the canvas module when a port is clicked; starts or completes a connector.
+    /// For an unconnected Core Stabilizer, the clicked side becomes its single output.
     /// </summary>
     /// <param name="x">The port's component cell column.</param>
     /// <param name="y">The port's component cell row.</param>
@@ -290,6 +291,20 @@
     public async Task<bool> OnPortClicked(int x, int y, int side, string role)
     {
         var port = (X: x, Y: y, Side: (PortSide)side);
+
+        // A Core Stabilizer with no connector can emit from any side. Choosing a
+        // side on the grid moves its single output there before connecting.
+        var clickedPortBecomesSource = pendingPort is null || pendingPortRole == "input";
+        if (clickedPortBecomesSource && GameState.Grid.GetAt(x, y) is CoreStabilizer)
+        {
+            var configure = await Mediator.Send(
+                new ConfigureCoreStabilizerOutputSideCommand(x, y, (PortSide)side));
+            if (!configure.Success)
+            {
+                notice = configure.Error;
+                return false;
+            }
+        }
 
         if (pendingPort is null)
         {
@@ -830,6 +845,11 @@
             .Select(c =>
             {
                 var entry = ComponentCatalog.Find(c.TypeId);
+                var hasConnector = GameState.Connectors.Any(connector =>
+                    connector.From == c.Position || connector.To == c.Position);
+                var outputs = c is CoreStabilizer stabilizer
+                    ? stabilizer.SelectableOutputs(hasConnector)
+                    : c.Outputs;
                 return new
                 {
                     typeId = c.TypeId,
@@ -855,14 +875,14 @@
                     },
                     outputs = new
                     {
-                        top = c.Outputs.Top > 0,
-                        right = c.Outputs.Right > 0,
-                        bottom = c.Outputs.Bottom > 0,
-                        left = c.Outputs.Left > 0,
-                        topCount = c.Outputs.Top,
-                        rightCount = c.Outputs.Right,
-                        bottomCount = c.Outputs.Bottom,
-                        leftCount = c.Outputs.Left
+                        top = outputs.Top > 0,
+                        right = outputs.Right > 0,
+                        bottom = outputs.Bottom > 0,
+                        left = outputs.Left > 0,
+                        topCount = outputs.Top,
+                        rightCount = outputs.Right,
+                        bottomCount = outputs.Bottom,
+                        leftCount = outputs.Left
                     }
                 };
             })

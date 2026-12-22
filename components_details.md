@@ -14,7 +14,7 @@ UI=>current e/s
 Core Stabilizer	CS	Produces element X per second (1 element-X output on a configurable side; no inputs)
 UPG=>99 levels, starts at lvl 1. Cost (10*lvl)^2 per level. This is a general upgrade
 TT=>none
-UI=>current X. For change: A dropdown to select current X, and a dropdown to select the output side (only 1 output allowed)
+UI=>current X. For change: A dropdown to select current X. The output side (only 1 output allowed) is chosen directly on the grid by clicking one of the 4 sides while no connector is attached; once connected the side is locked.
 
 Atom Producer	AP	Combines EE and CS inputs into atoms (1–4 EE + 1 CS → 1 produced atom)
 UPG=>none

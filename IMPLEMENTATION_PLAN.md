@@ -26,7 +26,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 ### Phase 2: Production & Fusing (Weeks 4-6)
 **2.1 Production Components (Spec: Section 4.2)**
 - EE (Electron Emitter): produces electrons per second, 4 outputs
-- CS (Core Stabilizer): produces element X per second, 2 outputs
+- CS (Core Stabilizer): produces element X per second, 1 output (side selectable on the grid)
 - AP (Atom Producer): combines EE+CS inputs, probability-based electron attachment (15/45/35/4/1 distribution)
 - **Deliverable**: Production system, AP probability distribution
 

@@ -48,6 +48,16 @@ public class CoreStabilizer : Component
     }
 
     /// <summary>
+    /// Gets the output ports that can accept a connector. While no connector is
+    /// attached, the single output can be placed on any side; once connected,
+    /// only the configured output side remains.
+    /// </summary>
+    /// <param name="hasConnector">Whether a connector is already attached.</param>
+    /// <returns>The output capacity per side (Top, Right, Bottom, Left).</returns>
+    public (int Top, int Right, int Bottom, int Left) SelectableOutputs(bool hasConnector) =>
+        hasConnector ? Outputs : (1, 1, 1, 1);
+
+    /// <summary>
     /// Gets or sets the nucleus production rate per connected output per second.
     /// </summary>
     public double ProductionRate

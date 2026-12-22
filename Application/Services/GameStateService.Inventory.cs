@@ -352,7 +352,7 @@ public partial class GameStateService
 
     /// <summary>
     /// Moves a Core Stabilizer's single nucleus output to another side. The change
-    /// is rejected while a connector is attached to the current output side.
+    /// is rejected while a connector is attached to the stabilizer.
     /// </summary>
     public bool TryConfigureCoreStabilizerOutputSide((int X, int Y) position, PortSide side, out string? error)
     {
@@ -369,9 +369,9 @@ public partial class GameStateService
             if (stabilizer.OutputSide == side) return true;
 
             if (_connectors.Any(connector =>
-                    connector.From == position && connector.FromSide == stabilizer.OutputSide))
+                    connector.From == position || connector.To == position))
             {
-                error = "Remove the connector on the output side first.";
+                error = "Remove the connector from the Core Stabilizer first.";
                 return false;
             }
 

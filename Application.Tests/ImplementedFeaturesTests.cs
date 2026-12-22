@@ -56,7 +56,22 @@ public class ImplementedFeaturesTests
             Array.Empty<(int X, int Y)>()));
 
         Assert.That(state.TryConfigureCoreStabilizerOutputSide((0, 0), PortSide.Right, out var error), Is.False);
-        Assert.That(error, Is.EqualTo("Remove the connector on the output side first."));
+        Assert.That(error, Is.EqualTo("Remove the connector from the Core Stabilizer first."));
+        Assert.That(stabilizer.OutputSide, Is.EqualTo(PortSide.Top));
+    }
+
+    [Test]
+    public void GameStateService_ConfigureCoreStabilizerOutputSide_RejectsConnectorOnAnotherSide()
+    {
+        var state = new GameStateService();
+        var stabilizer = new CoreStabilizer((0, 0));
+        state.Grid.TryPlace(stabilizer);
+        state.AddConnector(new Connector(
+            stabilizer.Position, PortSide.Right, (1, 0), PortSide.Left,
+            Array.Empty<(int X, int Y)>()));
+
+        Assert.That(state.TryConfigureCoreStabilizerOutputSide((0, 0), PortSide.Bottom, out var error), Is.False);
+        Assert.That(error, Is.EqualTo("Remove the connector from the Core Stabilizer first."));
         Assert.That(stabilizer.OutputSide, Is.EqualTo(PortSide.Top));
     }
 
