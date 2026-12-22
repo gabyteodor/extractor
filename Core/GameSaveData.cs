@@ -127,12 +127,6 @@ public sealed class GameSaveData
 
         /// <summary>Matter Container contents, oldest first.</summary>
         public List<MatterData> Items { get; set; } = new();
-
-        /// <summary>Pattern Match pattern type as a <see cref="Core.PatternType"/> value.</summary>
-        public int PatternType { get; set; }
-
-        /// <summary>Pattern Match target value.</summary>
-        public int TargetValue { get; set; }
     }
 
     /// <summary>Per-side port counts.</summary>

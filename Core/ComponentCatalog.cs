@@ -79,9 +79,9 @@ public static class ComponentCatalog
         new("REV", "Reverser", ComponentCategory.Transformation, "↩️", availableAtStart: true,
             description: "Fully reverses an atom's electron areas: Top↔Left and Right↔Bottom.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 2),
-        new("PM", "Pattern Match", ComponentCategory.Transformation, "🏁", availableAtStart: false,
-            description: "Win condition component. Checks if a compound matches a target pattern (nucleus, electron, shape, cyclic, bound).",
-            inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
+        new("PM", "Pattern Match", ComponentCategory.Transformation, "🏁", availableAtStart: true,
+            description: "Win condition component. Compares an incoming compound with the win compound: no match goes to fail, a subcompound to success, an identical compound to win.",
+            inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 4),
 
         // Storage (Container)
         new("CON", "Container", ComponentCategory.Production, "📦", null, availableAtStart: true,

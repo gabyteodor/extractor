@@ -71,7 +71,7 @@ Reverser	REV	Fully reverses all electron areas
 Win Condition / Other (mentioned in GAME_SPEC.md)
 
 Component	ID	Description
-Pattern Match	PM	Win-condition component; checks a compound against a target pattern (nucleus, electron, shape, cyclic, bound)
+Pattern Match	PM	Win-condition component; compares a compound with the server win compound. 1 input, 3 outputs: fail (no match), success (subcompound), win (identical compound).
 Container	CON	Stores atoms/compounds (1 input + 1 output, any sides)
 
 Inventory (GAME_SPEC.md §8.2)

@@ -247,6 +247,14 @@
             @(compoundFilter.TimeReductionLevel >= CompoundFilterComponent.MaximumTimeReductionLevel ? "Maximum reduction" : $"Upgrade time reduction — {50 * (compoundFilter.TimeReductionLevel + 1):F0} money")
         </button>
     }
+    else if (SelectedComponent is PatternMatch patternMatch)
+    {
+        <div class="production-summary">
+            <div><span>Win compound</span><strong>@(GameState.WinCondition.IsConfigured ? "Configured" : "Not configured")</strong></div>
+            <div><span>Fail queued / Success queued / Win queued</span><strong>@patternMatch.FailCount / @patternMatch.SuccessCount / @patternMatch.WinCount</strong></div>
+        </div>
+        <p class="production-empty">Outputs in connector order: fail (no match), success (subcompound), win (identical compound).</p>
+    }
     else if (SelectedComponent is RotatorComponent rotator)
     {
         <div class="production-summary">
@@ -421,7 +429,7 @@
     private string? error;
 
     private IEnumerable<Component> InspectableComponents => GameState.Grid.Components
-        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or AtomAcceleratorComponent or EnhancerComponent or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or MatterContainer)
+        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or EnhancerComponent or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or MatterContainer)
         .OrderBy(component => component.Position.Y).ThenBy(component => component.Position.X);
 
     private Component? SelectedComponent => SelectedPosition is { } position

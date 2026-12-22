@@ -1,4 +1,5 @@
 ﻿using ElementalSynthesis.Application.Services;
+using ElementalSynthesis.Core;
 using ElementalSynthesis.Infrastructure;
 using ElementalSynthesis.Web.Identity;
 using ElementalSynthesis.Web.Services;
@@ -58,6 +59,10 @@ builder.Services.AddSingleton<IGameSaveStore>(sp => new FileGameSaveStore(
     sp.GetRequiredService<ILogger<FileGameSaveStore>>()));
 builder.Services.AddSingleton<GamePersistenceStatus>();
 builder.Services.AddSingleton<GameSessionManager>();
+// Temporary win compound until target synthesis configuration exists:
+// a vertical chain of atoms 1-2-3-4, each with one electron on every side.
+builder.Services.AddSingleton(WinCondition.FromNotation(
+    "{ ((0,0) 1 156, (0,1) 2 156, (0,2) 3 156, (0,3) 4 156), ((1,2), (2,3), (3,4)) }"));
 builder.Services.AddScoped<PlayerContext>();
 builder.Services.AddScoped(sp => sp.GetRequiredService<GameSessionManager>()
     .GetOrCreate(sp.GetRequiredService<PlayerContext>().UserId));

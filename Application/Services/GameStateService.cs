@@ -35,6 +35,11 @@ public partial class GameStateService
     public TechTree TechTree { get; } = new();
 
     /// <summary>
+    /// The server-wide win compound shared by every player.
+    /// </summary>
+    public WinCondition WinCondition { get; }
+
+    /// <summary>
     /// The placed components on the infinite grid.
     /// </summary>
     public ComponentGrid Grid { get; } = new();
@@ -79,8 +84,9 @@ public partial class GameStateService
     /// <summary>
     /// Creates a game state, optionally with the starter production network.
     /// </summary>
-    public GameStateService(bool includeStarterNetwork = false)
+    public GameStateService(bool includeStarterNetwork = false, WinCondition? winCondition = null)
     {
+        WinCondition = winCondition ?? new WinCondition();
         if (includeStarterNetwork) InitializeStarterNetwork();
     }
 
@@ -92,7 +98,7 @@ public partial class GameStateService
         int processed;
         lock (_syncRoot)
         {
-            var tick = new GameTick(Grid.Components, mediator: null, _connectors);
+            var tick = new GameTick(Grid.Components, mediator: null, _connectors, WinCondition.TargetCompound);
             tick.Tick(elapsedSeconds);
             UpdateConnectionActivity(elapsedSeconds, tick);
             processed = tick.ComponentsProcessed;

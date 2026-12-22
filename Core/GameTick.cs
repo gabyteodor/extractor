@@ -16,6 +16,7 @@ public class GameTick
 {
     private readonly Component[] _components;
     private readonly Connector[] _connectors;
+    private readonly Compound? _winCompound;
     private readonly Dictionary<Connector, int> _transferredByConnector = new();
 
     /// <summary>
@@ -44,10 +45,12 @@ public class GameTick
     /// <summary>
     /// Creates a tick processor for a component network.
     /// </summary>
-    public GameTick(IEnumerable<Component> components, IMediator? mediator, IEnumerable<Connector> connectors)
+    public GameTick(IEnumerable<Component> components, IMediator? mediator, IEnumerable<Connector> connectors,
+        Compound? winCompound = null)
     {
         _components = components?.ToArray() ?? throw new ArgumentNullException(nameof(components));
         _connectors = connectors?.ToArray() ?? throw new ArgumentNullException(nameof(connectors));
+        _winCompound = winCompound;
     }
 
     /// <summary>
@@ -59,7 +62,7 @@ public class GameTick
             throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
         var byPosition = _components.ToDictionary(component => component.Position);
         ComponentsProcessed = _components.Count(component =>
-            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or AtomAcceleratorComponent or EnhancerComponent or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent);
+            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or EnhancerComponent or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent);
         AtomsProduced = 0;
         _transferredByConnector.Clear();
 
@@ -485,6 +488,24 @@ public class GameTick
             }
         }
 
+        // Pattern Match: route queued results. Output connectors are ordered fail, success, win.
+        foreach (var pattern in _components.OfType<PatternMatch>())
+        {
+            var outputs = _connectors.Where(c => c.From == pattern.Position).ToList();
+            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var failTarget))
+            {
+                transferred += RouteCompoundOutput(failTarget, pattern.TryTakeFail, outputs[0]);
+            }
+            if (outputs.Count > 1 && byPosition.TryGetValue(outputs[1].To, out var successTarget))
+            {
+                transferred += RouteCompoundOutput(successTarget, pattern.TryTakeSuccess, outputs[1]);
+            }
+            if (outputs.Count > 2 && byPosition.TryGetValue(outputs[2].To, out var winTarget))
+            {
+                transferred += RouteCompoundOutput(winTarget, pattern.TryTakeWin, outputs[2]);
+            }
+        }
+
         return transferred + Transfer(byPosition);
     }
 
@@ -599,10 +620,11 @@ public class GameTick
         MatterContainer container => !container.IsFull,
         CompoundFuser fuser => fuser.IsIdle,
         CompoundFilterComponent filter => filter.PendingCount == 0,
+        PatternMatch => true,
         _ => false
     };
 
-    private static bool DeliverCompound(Component target, Compound matter)
+    private bool DeliverCompound(Component target, Compound matter)
     {
         switch (target)
         {
@@ -613,6 +635,9 @@ public class GameTick
                 return true;
             case CompoundFilterComponent filter:
                 filter.EnqueueInput(matter);
+                return true;
+            case PatternMatch pattern:
+                pattern.Accept(matter, _winCompound);
                 return true;
             default:
                 return false;
@@ -634,11 +659,12 @@ public class GameTick
         return matter;
     }
 
-    private static bool CanAcceptContainerOutput(Component target) => target switch
+    private bool CanAcceptContainerOutput(Component target) => target switch
     {
         ElectronFilterComponent filter => filter.PendingCount == 0,
         NucleusFilterComponent filter => filter.PendingCount == 0,
         CompoundFilterComponent filter => filter.PendingCount == 0,
+        PatternMatch => true,
         AtomAcceleratorComponent accelerator => accelerator.IsIdle,
         EnhancerComponent enhancer => enhancer.IsIdle,
         AtomicFuser fuser => fuser.IsIdle,
@@ -649,7 +675,7 @@ public class GameTick
         _ => false
     };
 
-    private static bool DeliverContainerOutput(Component target, Compound matter)
+    private bool DeliverContainerOutput(Component target, Compound matter)
     {
         switch (target)
         {
@@ -661,6 +687,9 @@ public class GameTick
                 return true;
             case CompoundFilterComponent filter:
                 filter.EnqueueInput(matter);
+                return true;
+            case PatternMatch pattern:
+                pattern.Accept(matter, _winCompound);
                 return true;
             case AtomAcceleratorComponent accelerator:
                 accelerator.EnqueueInput(matter);

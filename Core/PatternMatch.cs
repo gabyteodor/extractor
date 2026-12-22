@@ -1,179 +1,130 @@
 // File: PatternMatch.cs
 // Purpose: Win condition component (Pattern Match).
-// Checks if a compound matches a winning pattern.
-// Spec: Section 17 - Win Condition / Section 4.9 Compound Filters
+// Compares an incoming compound with the server win compound and routes it to
+// fail (no match), success (subcompound) or win (identical compound).
+// Spec: Section 7 - Goal & Progression
 // Part of: Elemental Synthesis - Game Specification
 
 using System;
 using System.Collections.Generic;
-using ElementalSynthesis.Core;
 
 namespace ElementalSynthesis.Core;
 
 /// <summary>
-/// Represents a pattern to match for the win condition.
-/// </summary>
-public enum PatternType
-{
-    /// <summary>
-    /// Nucleus number pattern: compound contains atom with target nucleus number.
-    /// </summary>
-    NucleusPattern,
-
-    /// <summary>
-    /// Electron count pattern: total electrons in compound matches target.
-    /// </summary>
-    ElectronPattern,
-
-    /// <summary>
-    /// Shape pattern: compound grid footprint matches target dimensions.
-    /// </summary>
-    ShapePattern,
-
-    /// <summary>
-    /// Cyclic pattern: compound contains a cycle/loop.
-    /// </summary>
-    CyclicPattern,
-
-    /// <summary>
-    /// Bound pattern: electron bound count matches target.
-    /// </summary>
-    BoundPattern
-}
-
-/// <summary>
-/// Pattern Match component that evaluates win conditions.
+/// Pattern Match component that evaluates win conditions. It accepts one compound,
+/// compares it with the win compound, and queues it on the matching output.
+/// Output connectors are read in this order: fail, success, win.
 /// </summary>
 public class PatternMatch : Component
 {
-    /// <summary>
-    /// The type of pattern to check.
-    /// </summary>
-    public PatternType PatternType { get; }
+    private readonly Queue<Compound> _failQueue = new();
+    private readonly Queue<Compound> _successQueue = new();
+    private readonly Queue<Compound> _winQueue = new();
 
     /// <summary>
-    /// The target value for the pattern check.
+    /// Gets the number of compounds queued on the fail output.
     /// </summary>
-    public int TargetValue { get; }
+    public int FailCount => _failQueue.Count;
 
     /// <summary>
-    /// Creates a new PatternMatch component.
+    /// Gets the number of compounds queued on the success output.
     /// </summary>
-    /// <param "patternType">The type of pattern to check.</param>
-    /// <param "targetValue">The target value for the pattern.</param>
-    /// <param "position">The grid position.</param>
-    /// <param "rotation">The rotation in degrees.</param>
-    public PatternMatch(PatternType patternType, int targetValue, (int X, int Y) position, int rotation = 0)
+    public int SuccessCount => _successQueue.Count;
+
+    /// <summary>
+    /// Gets the number of compounds queued on the win output.
+    /// </summary>
+    public int WinCount => _winQueue.Count;
+
+    /// <summary>
+    /// Creates a Pattern Match component at a grid position.
+    /// </summary>
+    /// <param name="position">The grid position.</param>
+    /// <param name="rotation">The component rotation in degrees.</param>
+    public PatternMatch((int X, int Y) position, int rotation = 0)
         : base("PM", 25, position, rotation,
-            inputs: (0, 0, 0, 0), // No inputs - self-contained win check
-            outputs: (0, 0, 0, 0), // No outputs
-            maxConnectors: 0)
+            inputs: (1, 1, 1, 1),
+            outputs: (1, 1, 1, 1),
+            maxConnectors: 4)
     {
         TypeId = "PM";
         Tier = 25;
-        PatternType = patternType;
-        TargetValue = targetValue;
         State = ComponentState.Idle;
     }
 
     /// <summary>
-    /// Evaluates whether the win condition is met for the given compound.
+    /// Compares a compound with the win compound and queues it on the matching output.
+    /// When no win compound is configured every compound is routed to fail.
     /// </summary>
-    /// <param "compound">The compound to evaluate.</param>
-    /// <returns>true if the win condition is satisfied.</returns>
-    public bool CheckWin(Compound compound)
+    /// <param name="compound">The compound to evaluate.</param>
+    /// <param name="winCompound">The server win compound, or null when not configured.</param>
+    /// <returns>The match outcome.</returns>
+    public PatternMatchOutcome Accept(Compound compound, Compound? winCompound)
     {
-        switch (PatternType)
+        ArgumentNullException.ThrowIfNull(compound);
+
+        var outcome = winCompound is null
+            ? PatternMatchOutcome.NoMatch
+            : PatternMatcher.Match(compound, winCompound);
+
+        switch (outcome)
         {
-            case PatternType.NucleusPattern:
-                // Win if compound contains an atom with the target nucleus number
-                // Since Compound doesn't directly expose individual atoms,
-                // we check the notation for the target nucleus number
-                var notationNorm = compound.Notation.Replace(" ", "").ToLowerInvariant();
-                var targetStr = TargetValue.ToString().ToLowerInvariant();
-
-                // Check if notation contains the target nucleus number as a standalone number
-                int pos = notationNorm.IndexOf(targetStr);
-                while (pos >= 0)
-                {
-                    // Verify it's a standalone number (not part of larger number)
-                    bool validPosition = true;
-                    if (pos > 0 && char.IsDigit(notationNorm[pos - 1]))
-                    {
-                        validPosition = false;
-                    }
-                    if (pos + targetStr.Length < notationNorm.Length && char.IsDigit(notationNorm[pos + targetStr.Length]))
-                    {
-                        validPosition = false;
-                    }
-
-                    if (validPosition)
-                    {
-                        return true;
-                    }
-
-                    pos = notationNorm.IndexOf(targetStr, pos + 1);
-                }
-                return false;
-
-            case PatternType.ElectronPattern:
-                // Win if total electron count in compound matches target
-                // Estimate based on notation - for a 2-atom compound with *-* or | |,
-                // each atom can have 0-4 electrons per area = 0-16 per atom = 0-32 total
-                // Simple estimation: check if target is reasonable range
-                // For now, return false - full implementation would track actual electron counts
-                return false;
-
-            case PatternType.ShapePattern:
-                // Win if compound footprint matches target dimensions
-                int width = 1, height = 1;
-                var normalized = compound.Notation.Replace(" ", "").ToLowerInvariant();
-
-                if (normalized == "*-*" || normalized == "* *" || normalized == "| |" || normalized == "||")
-                {
-                    // 2-atom compound
-                    if (normalized == "*-*" || normalized == "* *")
-                    {
-                        width = 2;
-                        height = 1;
-                    }
-                    else if (normalized == "| |" || normalized == "||")
-                    {
-                        width = 1;
-                        height = 2;
-                    }
-                }
-
-                return width == TargetValue && height == TargetValue;
-
-            case PatternType.CyclicPattern:
-                // Win if compound contains a cycle
-                // Simple linear compounds (*-*, | |) are not cyclic
-                // More complex would need full structure tracking
-                return false;
-
-            case PatternType.BoundPattern:
-                // Win if electron bound count matches target
-                // For now, return false - would need actual electron count tracking
-                return false;
-
+            case PatternMatchOutcome.FullMatch:
+                _winQueue.Enqueue(compound);
+                break;
+            case PatternMatchOutcome.PartialMatch:
+                _successQueue.Enqueue(compound);
+                break;
             default:
-                return false;
+                _failQueue.Enqueue(compound);
+                break;
         }
+
+        RefreshState();
+        return outcome;
     }
 
     /// <summary>
-    /// Updates the component state (called per game tick).
+    /// Attempts to dequeue a compound routed to the fail output.
     /// </summary>
-    /// <param "elapsedSeconds">Time elapsed since last update.</param>
-    public void Update(double elapsedSeconds)
+    /// <param name="matter">The dequeued compound, or null when empty.</param>
+    /// <returns>true when a compound was dequeued.</returns>
+    public bool TryTakeFail(out Compound? matter) => TryTake(_failQueue, out matter);
+
+    /// <summary>
+    /// Attempts to dequeue a compound routed to the success output.
+    /// </summary>
+    /// <param name="matter">The dequeued compound, or null when empty.</param>
+    /// <returns>true when a compound was dequeued.</returns>
+    public bool TryTakeSuccess(out Compound? matter) => TryTake(_successQueue, out matter);
+
+    /// <summary>
+    /// Attempts to dequeue a compound routed to the win output.
+    /// </summary>
+    /// <param name="matter">The dequeued compound, or null when empty.</param>
+    /// <returns>true when a compound was dequeued.</returns>
+    public bool TryTakeWin(out Compound? matter) => TryTake(_winQueue, out matter);
+
+    private bool TryTake(Queue<Compound> queue, out Compound? matter)
     {
-        // PatternMatch doesn't have continuous production
-        State = ComponentState.Idle;
+        if (queue.Count == 0)
+        {
+            matter = null;
+            return false;
+        }
+
+        matter = queue.Dequeue();
+        RefreshState();
+        return true;
     }
 
-    public override string ToString()
+    private void RefreshState()
     {
-        return $"PatternMatch(Pattern={PatternType}, Target={TargetValue}, Tier={Tier})";
+        State = _failQueue.Count + _successQueue.Count + _winQueue.Count > 0
+            ? ComponentState.WaitingOutput
+            : ComponentState.Idle;
     }
+
+    public override string ToString() =>
+        $"PatternMatch(Position=({Position.X},{Position.Y}), Fail={FailCount}, Success={SuccessCount}, Win={WinCount})";
 }

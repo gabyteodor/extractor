@@ -4,6 +4,7 @@
 
 using System.Collections.Concurrent;
 using ElementalSynthesis.Application.Services;
+using ElementalSynthesis.Core;
 
 namespace ElementalSynthesis.Web.Services;
 
@@ -23,14 +24,17 @@ public sealed class GameSessionManager
         new(StringComparer.Ordinal);
     private readonly IGameSaveStore _saveStore;
     private readonly GamePersistenceStatus _status;
+    private readonly WinCondition? _winCondition;
 
     /// <summary>
     /// Creates the manager.
     /// </summary>
-    public GameSessionManager(IGameSaveStore saveStore, GamePersistenceStatus status)
+    public GameSessionManager(IGameSaveStore saveStore, GamePersistenceStatus status,
+        WinCondition? winCondition = null)
     {
         _saveStore = saveStore;
         _status = status;
+        _winCondition = winCondition;
     }
 
     /// <summary>
@@ -46,7 +50,7 @@ public sealed class GameSessionManager
             _status.BeginLoad(id);
             try
             {
-                var state = new GameStateService();
+                var state = new GameStateService(winCondition: _winCondition);
                 var save = _saveStore.Load(id);
                 if (save is not null && state.TryRestoreSave(save))
                 {

@@ -80,12 +80,6 @@ public static class GameSaveSerializer
             data.Items = container.Items.Select(CaptureMatter).ToList();
         }
 
-        if (component is PatternMatch pattern)
-        {
-            data.PatternType = (int)pattern.PatternType;
-            data.TargetValue = pattern.TargetValue;
-        }
-
         return data;
     }
 
@@ -95,43 +89,35 @@ public static class GameSaveSerializer
         ArgumentNullException.ThrowIfNull(data);
         var position = (data.X, data.Y);
 
-        Component component;
-        if (data.TypeId == "PM")
+        var config = new BlueprintComponentSerializer.ComponentData
         {
-            component = new PatternMatch((PatternType)data.PatternType, data.TargetValue, position, data.Rotation);
-        }
-        else
-        {
-            var config = new BlueprintComponentSerializer.ComponentData
-            {
-                TypeId = data.TypeId,
-                Rotation = data.Rotation,
-                Tier = data.Tier,
-                MaxConnectors = data.MaxConnectors,
-                Inputs = RestorePorts(data.Inputs),
-                Outputs = RestorePorts(data.Outputs),
-                UpgradeLevel = data.UpgradeLevel,
-                ElementType = data.ElementType,
-                OutputSide = data.OutputSide,
-                TimeReductionLevel = data.TimeReductionLevel,
-                Mode = data.Mode,
-                Value = data.Value,
-                Width = data.Width,
-                Height = data.Height,
-                TopMode = data.TopMode,
-                RightMode = data.RightMode,
-                BottomMode = data.BottomMode,
-                LeftMode = data.LeftMode,
-                TopValue = data.TopValue,
-                RightValue = data.RightValue,
-                BottomValue = data.BottomValue,
-                LeftValue = data.LeftValue,
-                Direction = data.Direction
-            };
+            TypeId = data.TypeId,
+            Rotation = data.Rotation,
+            Tier = data.Tier,
+            MaxConnectors = data.MaxConnectors,
+            Inputs = RestorePorts(data.Inputs),
+            Outputs = RestorePorts(data.Outputs),
+            UpgradeLevel = data.UpgradeLevel,
+            ElementType = data.ElementType,
+            OutputSide = data.OutputSide,
+            TimeReductionLevel = data.TimeReductionLevel,
+            Mode = data.Mode,
+            Value = data.Value,
+            Width = data.Width,
+            Height = data.Height,
+            TopMode = data.TopMode,
+            RightMode = data.RightMode,
+            BottomMode = data.BottomMode,
+            LeftMode = data.LeftMode,
+            TopValue = data.TopValue,
+            RightValue = data.RightValue,
+            BottomValue = data.BottomValue,
+            LeftValue = data.LeftValue,
+            Direction = data.Direction
+        };
 
-            component = BlueprintComponentSerializer.Restore(config);
-            component.Position = position;
-        }
+        var component = BlueprintComponentSerializer.Restore(config);
+        component.Position = position;
 
         component.IsLocked = data.IsLocked;
 

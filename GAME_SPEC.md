@@ -389,6 +389,27 @@ Compound filters accept **compounds** (not single atoms) and route each compound
 - All five compound filters are available from game start.
 - Each filter takes **10 seconds** per compound. The **Compound Filter Time Reduction** tech lowers this by 0.03s per level (max 300 levels, leaving 1 second at maximum).
 
+### 4.10 Pattern Match (Win Condition)
+
+The Pattern Match component (PM) accepts **compounds** and compares each one with the **win compound**. It has **1 input** and **3 outputs**, read in connector order:
+
+| Output | Condition |
+|--------|-----------|
+| 1st | **Fail** - no match |
+| 2nd | **Success** - partial match |
+| 3rd | **Win** - full match |
+
+Matching treats a compound as a graph and tests whether the tested compound is a **subcompound** of the win compound:
+
+- Both compounds are normalized first (translation only): rotation or mirroring still changes the result.
+- Atoms match when they have the same nucleus number and the same electron count on all four sides.
+- The tested compound's origin atom may match any atom of the win compound; every other atom is then compared at its relative offset.
+- A link in the tested compound must exist between the corresponding atoms in the win compound. Bond strength is not compared.
+- **Partial match**: the whole tested compound embeds in the win compound as a proper subcompound.
+- **Full match**: the tested compound is identical to the win compound (same atom and bond counts).
+
+The win compound is one per server and is shared by all players. Pattern Match is available from game start.
+
 ---
 
 ## 5. Connections & Transformation
@@ -440,7 +461,7 @@ Start: EE, CS, AP, Rotator, Atom Mirror, Storage, Output Beacon, Pattern Match
 ## 7. Goal & Progression
 
 ### 7.1 Primary Goal
-Produce the **target compound** (a specific atomic compound with defined electron configuration and bonds) and evaluate it with the **Pattern Match component**, which specifies how much of the produced compound matches the win condition. When match reaches 100%, the player wins.
+Produce the **target compound** (a specific atomic compound with defined electron configuration and bonds) and evaluate it with the **Pattern Match component**. PM compares the produced compound with the win compound and routes it to fail (no match), success (the produced compound is a subcompound) or win (the produced compound is identical). Reaching the win output wins the game.
 
 The target compound's configuration is hidden until enough tech is unlocked. The player must deduce/build the chain using EE, CS, AP, EF, NF, EH, Rotator, Atom Mirror, and Reverser components.
 
@@ -774,7 +795,7 @@ MediatR pipeline behaviors (`IPipelineBehavior<TRequest, TResponse>`) wrap every
     "c5": { "typeId": "nf", "targetNumber": 5, "state": "idle", "buffer": [] },
     "c6": { "typeId": "eh", "state": "idle", "buffer": [] },
     "c7": { "typeId": "rotator", "state": "idle", "buffer": [] },
-    "c8": { "typeId": "pattern-match", "targetCompoundId": "target-1", "matchScore": 0.75 }
+    "c8": { "typeId": "PM", "state": "idle" }
   },
   "connections": [
     { "from": { "componentId": "c1", "side": "e" }, "to": { "componentId": "c3", "side": "w" } }

@@ -40,6 +40,7 @@ public static class ComponentFactory
             "ROT" => new RotatorComponent(position, rotation),
             "MIR" => new MirrorComponent(position, rotation),
             "REV" => new ReverserComponent(position, rotation),
+            "PM" => new PatternMatch(position, rotation),
             "CON" => new MatterContainer(position, rotation),
             _ => new Component(entry.TypeId, 1, position, rotation,
                 (entry.Inputs.Top ? 1 : 0, entry.Inputs.Right ? 1 : 0,

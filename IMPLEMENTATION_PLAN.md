@@ -69,6 +69,12 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - Timed (10s) with shared time-reduction tech, runtime components, UI configuration and success/fail routing
 - **Deliverable**: All 5 filter types, evaluation engine
 
+**3.3 Pattern Match (Spec: Section 7)** ✅ Implemented
+- PM (Pattern Match): 1 compound input, 3 outputs in connector order (fail / success / win)
+- Subgraph matching: both compounds normalized, atoms match nucleus + all four electron areas, links must exist between the mapped atoms
+- Partial match = proper subcompound; full match = identical compound (same atom and bond counts)
+- Win compound is server-wide (`WinCondition`) and shared by all players; currently configured in `Web/Program.cs`
+
 ### Phase 4: Inventory & Economy (Weeks 10-12)
 **4.1 Inventory System (Spec: Section 8.2)**
 - 10-slot player inventory
@@ -163,6 +169,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - CCF: union-find over the bond graph detects a cycle
 - CBF: bond count matches the configured condition (1-4)
 - CSF: bounding-box width × height equals the configured footprint
+- PM: subgraph match against the server win compound - fail (no match), success (proper subcompound), win (identical compound)
 
 ## Testing Plan
 
@@ -232,7 +239,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 **M10**: Recipes & synthesis
 **M11**: Tech tree with inventory/container upgrades + money costs
 **M12**: Exploration (map ruins, data samples)
-**M13**: Win condition (Pattern Match component)
+**M13**: Win condition (Pattern Match component) ✅ Implemented
 **M14**: Save/load (JSON export/inventory/container/money state)
 **M15**: Logging pipelines (MediatR behaviors)
 **M16**: Polish & full test coverage
@@ -253,7 +260,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - Complete test coverage (100% per spec requirements)
 - Save/load functionality with inventory/container/money state
 - Market system with schematics and pricing
-- All 5 compound filters operational
+- All 5 compound filters and Pattern Match operational
 - Tech tree with upgrade prerequisites
 
 This plan provides a clear roadmap for implementing the full specification while incorporating all clarifications from our review process. Each phase builds upon the previous, ensuring foundation-first development consistent with the spec's "Core-first" approach.
