@@ -11,6 +11,8 @@ namespace ElementalSynthesis.Core;
 
 /// <summary>
 /// Runs deterministic production over a snapshot of components and connectors.
+/// Matter moves through every connector to any compatible input, so processing
+/// components can be chained directly.
 /// </summary>
 public class GameTick
 {
@@ -136,27 +138,10 @@ public class GameTick
         foreach (var filter in _components.OfType<ElectronFilterComponent>())
         {
             var outputs = _connectors.Where(c => c.From == filter.Position).ToList();
-            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var successTarget) &&
-                successTarget is MatterContainer successContainer)
-            {
-                while (!successContainer.IsFull && filter.TryTakeSuccess(out var matter) && matter is not null)
-                {
-                    if (!successContainer.TryAdd(matter)) break;
-                    RecordTransfer(outputs[0]);
-                    transferred++;
-                }
-            }
-
-            if (outputs.Count > 1 && byPosition.TryGetValue(outputs[1].To, out var failTarget) &&
-                failTarget is MatterContainer failContainer)
-            {
-                while (!failContainer.IsFull && filter.TryTakeFail(out var matter) && matter is not null)
-                {
-                    if (!failContainer.TryAdd(matter)) break;
-                    RecordTransfer(outputs[1]);
-                    transferred++;
-                }
-            }
+            if (outputs.Count > 0)
+                transferred += RouteMatterOutput(outputs[0], filter.TryTakeSuccess, byPosition);
+            if (outputs.Count > 1)
+                transferred += RouteMatterOutput(outputs[1], filter.TryTakeFail, byPosition);
         }
 
         // Nucleus Filter: enqueue, process, route.
@@ -185,27 +170,10 @@ public class GameTick
         foreach (var filter in _components.OfType<NucleusFilterComponent>())
         {
             var outputs = _connectors.Where(c => c.From == filter.Position).ToList();
-            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var successTarget) &&
-                successTarget is MatterContainer successContainer)
-            {
-                while (!successContainer.IsFull && filter.TryTakeSuccess(out var matter) && matter is not null)
-                {
-                    if (!successContainer.TryAdd(matter)) break;
-                    RecordTransfer(outputs[0]);
-                    transferred++;
-                }
-            }
-
-            if (outputs.Count > 1 && byPosition.TryGetValue(outputs[1].To, out var failTarget) &&
-                failTarget is MatterContainer failContainer)
-            {
-                while (!failContainer.IsFull && filter.TryTakeFail(out var matter) && matter is not null)
-                {
-                    if (!failContainer.TryAdd(matter)) break;
-                    RecordTransfer(outputs[1]);
-                    transferred++;
-                }
-            }
+            if (outputs.Count > 0)
+                transferred += RouteMatterOutput(outputs[0], filter.TryTakeSuccess, byPosition);
+            if (outputs.Count > 1)
+                transferred += RouteMatterOutput(outputs[1], filter.TryTakeFail, byPosition);
         }
 
         // Atom Accelerator: enqueue, process, route.
@@ -233,17 +201,8 @@ public class GameTick
 
         foreach (var accelerator in _components.OfType<AtomAcceleratorComponent>())
         {
-            var outputs = _connectors.Where(c => c.From == accelerator.Position).ToList();
-            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target) &&
-                target is MatterContainer container)
-            {
-                while (!container.IsFull && accelerator.TryTakeOutput(out var matter) && matter is not null)
-                {
-                    if (!container.TryAdd(matter)) break;
-                    RecordTransfer(outputs[0]);
-                    transferred++;
-                }
-            }
+            foreach (var connector in _connectors.Where(c => c.From == accelerator.Position))
+                transferred += RouteMatterOutput(connector, accelerator.TryTakeOutput, byPosition);
         }
 
         // Rotator: enqueue, process, route.
@@ -270,17 +229,8 @@ public class GameTick
 
         foreach (var rotator in _components.OfType<RotatorComponent>())
         {
-            var outputs = _connectors.Where(c => c.From == rotator.Position).ToList();
-            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target) &&
-                target is MatterContainer container)
-            {
-                while (!container.IsFull && rotator.TryTakeOutput(out var matter) && matter is not null)
-                {
-                    if (!container.TryAdd(matter)) break;
-                    RecordTransfer(outputs[0]);
-                    transferred++;
-                }
-            }
+            foreach (var connector in _connectors.Where(c => c.From == rotator.Position))
+                transferred += RouteMatterOutput(connector, rotator.TryTakeOutput, byPosition);
         }
 
         // Mirror: enqueue, process, route.
@@ -307,17 +257,8 @@ public class GameTick
 
         foreach (var mirror in _components.OfType<MirrorComponent>())
         {
-            var outputs = _connectors.Where(c => c.From == mirror.Position).ToList();
-            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target) &&
-                target is MatterContainer container)
-            {
-                while (!container.IsFull && mirror.TryTakeOutput(out var matter) && matter is not null)
-                {
-                    if (!container.TryAdd(matter)) break;
-                    RecordTransfer(outputs[0]);
-                    transferred++;
-                }
-            }
+            foreach (var connector in _connectors.Where(c => c.From == mirror.Position))
+                transferred += RouteMatterOutput(connector, mirror.TryTakeOutput, byPosition);
         }
 
         // Reverser: enqueue, process, route.
@@ -344,17 +285,8 @@ public class GameTick
 
         foreach (var reverser in _components.OfType<ReverserComponent>())
         {
-            var outputs = _connectors.Where(c => c.From == reverser.Position).ToList();
-            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target) &&
-                target is MatterContainer container)
-            {
-                while (!container.IsFull && reverser.TryTakeOutput(out var matter) && matter is not null)
-                {
-                    if (!container.TryAdd(matter)) break;
-                    RecordTransfer(outputs[0]);
-                    transferred++;
-                }
-            }
+            foreach (var connector in _connectors.Where(c => c.From == reverser.Position))
+                transferred += RouteMatterOutput(connector, reverser.TryTakeOutput, byPosition);
         }
 
         // Electron Enhancer: enqueue, process, route.
@@ -381,17 +313,8 @@ public class GameTick
 
         foreach (var enhancer in _components.OfType<EnhancerComponent>())
         {
-            var outputs = _connectors.Where(c => c.From == enhancer.Position).ToList();
-            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target) &&
-                target is MatterContainer container)
-            {
-                while (!container.IsFull && enhancer.TryTakeOutput(out var matter) && matter is not null)
-                {
-                    if (!container.TryAdd(matter)) break;
-                    RecordTransfer(outputs[0]);
-                    transferred++;
-                }
-            }
+            foreach (var connector in _connectors.Where(c => c.From == enhancer.Position))
+                transferred += RouteMatterOutput(connector, enhancer.TryTakeOutput, byPosition);
         }
 
         // Atomic Fuser: enqueue, fuse, route.
@@ -579,10 +502,10 @@ public class GameTick
                         transferred++;
                     }
                 }
-                else if (CanAcceptContainerOutput(target)
+                else if (CanAcceptMatter(target)
                     && container.TryTake(out var item) && item is not null)
                 {
-                    if (!DeliverContainerOutput(target, item))
+                    if (!DeliverMatter(target, item))
                     {
                         container.TryAdd(item);
                         break;
@@ -609,6 +532,25 @@ public class GameTick
         while (CanAcceptCompound(target) && take(out var matter) && matter is not null)
         {
             if (!DeliverCompound(target, matter)) break;
+            RecordTransfer(connector);
+            routed++;
+        }
+        return routed;
+    }
+
+    /// <summary>
+    /// Moves buffered atom or compound matter from a processor output into any
+    /// connected processing component (or container) that can accept it.
+    /// </summary>
+    private int RouteMatterOutput(Connector connector, TryTakeMatter take,
+        IReadOnlyDictionary<(int X, int Y), Component> byPosition)
+    {
+        if (!byPosition.TryGetValue(connector.To, out var target)) return 0;
+
+        var routed = 0;
+        while (CanAcceptMatter(target) && take(out var matter) && matter is not null)
+        {
+            if (!DeliverMatter(target, matter)) break;
             RecordTransfer(connector);
             routed++;
         }
@@ -659,8 +601,9 @@ public class GameTick
         return matter;
     }
 
-    private bool CanAcceptContainerOutput(Component target) => target switch
+    private bool CanAcceptMatter(Component target) => target switch
     {
+        MatterContainer container => !container.IsFull,
         ElectronFilterComponent filter => filter.PendingCount == 0,
         NucleusFilterComponent filter => filter.PendingCount == 0,
         CompoundFilterComponent filter => filter.PendingCount == 0,
@@ -675,10 +618,12 @@ public class GameTick
         _ => false
     };
 
-    private bool DeliverContainerOutput(Component target, Compound matter)
+    private bool DeliverMatter(Component target, Compound matter)
     {
         switch (target)
         {
+            case MatterContainer container:
+                return container.TryAdd(matter);
             case ElectronFilterComponent filter:
                 filter.EnqueueInput(matter);
                 return true;

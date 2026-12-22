@@ -158,6 +158,146 @@ public class GameTickTests
         Assert.That(win.Count, Is.EqualTo(0));
     }
 
+    [Test]
+    public void GameTick_TransformationChain_RoutesAtomThroughEveryProcessor()
+    {
+        var source = new MatterContainer((0, 0));
+        source.TryAdd(new Compound(new Atom(1, 2, 3, 4, 7)));
+        var rotator = new RotatorComponent((1, 0));
+        var mirror = new MirrorComponent((2, 0));
+        var reverser = new ReverserComponent((3, 0));
+        var target = new MatterContainer((4, 0));
+
+        var components = new List<Component> { source, rotator, mirror, reverser, target };
+        var connectors = new List<Connector>
+        {
+            new((0, 0), PortSide.Right, (1, 0), PortSide.Left, Array.Empty<(int X, int Y)>()),
+            new((1, 0), PortSide.Right, (2, 0), PortSide.Left, Array.Empty<(int X, int Y)>()),
+            new((2, 0), PortSide.Right, (3, 0), PortSide.Left, Array.Empty<(int X, int Y)>()),
+            new((3, 0), PortSide.Right, (4, 0), PortSide.Left, Array.Empty<(int X, int Y)>())
+        };
+
+        var tick = new GameTick(components, null, connectors);
+        tick.Tick(0.1);
+
+        Assert.That(source.Count, Is.EqualTo(0));
+        Assert.That(target.Count, Is.EqualTo(1));
+        var atom = target.Items[0].Atoms[0].Atom;
+        Assert.That((atom.Top, atom.Right, atom.Bottom, atom.Left), Is.EqualTo((3, 2, 1, 4)));
+        Assert.That(atom.NucleusNumber, Is.EqualTo(7));
+    }
+
+    [Test]
+    public void GameTick_FilterChain_RoutesSuccessOutputIntoNextFilter()
+    {
+        var source = new MatterContainer((0, 0));
+        source.TryAdd(new Compound(new Atom(1, 0, 0, 0, 5)));
+        var electronFilter = new ElectronFilterComponent((1, 0));
+        var nucleusFilter = new NucleusFilterComponent((2, 0)) { Mode = "exact", Value = 5 };
+        var target = new MatterContainer((3, 0));
+
+        var components = new List<Component> { source, electronFilter, nucleusFilter, target };
+        var connectors = new List<Connector>
+        {
+            new((0, 0), PortSide.Right, (1, 0), PortSide.Left, Array.Empty<(int X, int Y)>()),
+            new((1, 0), PortSide.Right, (2, 0), PortSide.Left, Array.Empty<(int X, int Y)>()),
+            new((2, 0), PortSide.Right, (3, 0), PortSide.Left, Array.Empty<(int X, int Y)>())
+        };
+
+        var tick = new GameTick(components, null, connectors);
+        tick.Tick(25);
+
+        Assert.That(source.Count, Is.EqualTo(0));
+        Assert.That(electronFilter.SuccessCount, Is.EqualTo(0));
+        Assert.That(nucleusFilter.SuccessCount, Is.EqualTo(0));
+        Assert.That(target.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void GameTick_FilterChain_RoutesFailOutputIntoProcessor()
+    {
+        var source = new MatterContainer((0, 0));
+        source.TryAdd(new Compound(new Atom(1, 2, 3, 4, 5)));
+        var filter = new ElectronFilterComponent((1, 0)) { TopMode = "exact", TopValue = 4 };
+        var success = new MatterContainer((1, -1));
+        var reverser = new ReverserComponent((2, 0));
+        var target = new MatterContainer((3, 0));
+
+        var components = new List<Component> { source, filter, success, reverser, target };
+        var connectors = new List<Connector>
+        {
+            new((0, 0), PortSide.Right, (1, 0), PortSide.Left, Array.Empty<(int X, int Y)>()),
+            new((1, 0), PortSide.Right, (1, -1), PortSide.Left, Array.Empty<(int X, int Y)>()),
+            new((1, 0), PortSide.Bottom, (2, 0), PortSide.Top, Array.Empty<(int X, int Y)>()),
+            new((2, 0), PortSide.Right, (3, 0), PortSide.Left, Array.Empty<(int X, int Y)>())
+        };
+
+        var tick = new GameTick(components, null, connectors);
+        tick.Tick(11);
+
+        Assert.That(success.Count, Is.EqualTo(0));
+        Assert.That(target.Count, Is.EqualTo(1));
+        var atom = target.Items[0].Atoms[0].Atom;
+        Assert.That((atom.Top, atom.Right, atom.Bottom, atom.Left), Is.EqualTo((4, 3, 2, 1)));
+    }
+
+    [Test]
+    public void GameTick_AtomProcessorOutput_FeedsAtomicFuser()
+    {
+        var source = new MatterContainer((0, 0));
+        source.TryAdd(new Compound(new Atom(1, 0, 1, 0, 5)));
+        source.TryAdd(new Compound(new Atom(1, 0, 1, 0, 10)));
+        var rotator = new RotatorComponent((1, 0));
+        var fuser = new AtomicFuser((2, 0));
+        var target = new MatterContainer((3, 0));
+
+        var components = new List<Component> { source, rotator, fuser, target };
+        var connectors = new List<Connector>
+        {
+            new((0, 0), PortSide.Right, (1, 0), PortSide.Left, Array.Empty<(int X, int Y)>()),
+            new((1, 0), PortSide.Right, (2, 0), PortSide.Left, Array.Empty<(int X, int Y)>()),
+            new((2, 0), PortSide.Right, (3, 0), PortSide.Left, Array.Empty<(int X, int Y)>())
+        };
+
+        var tick = new GameTick(components, null, connectors);
+        tick.Tick(1);
+
+        Assert.That(source.Count, Is.EqualTo(0));
+        Assert.That(target.Count, Is.EqualTo(1));
+        Assert.That(target.Items[0].Atoms.Count, Is.EqualTo(2));
+        Assert.That(target.Items[0].Bonds.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void GameTick_ProcessorChain_FullTarget_BackpressuresIntoSourceOutput()
+    {
+        var source = new MatterContainer((0, 0));
+        source.TryAdd(new Compound(new Atom(1, 0, 0, 0, 7)));
+        var reverser = new ReverserComponent((1, 0));
+        var target = new MatterContainer((2, 0), capacity: 1);
+        target.TryAdd(new Compound(new Atom(0, 0, 0, 1, 9)));
+
+        var components = new List<Component> { source, reverser, target };
+        var connectors = new List<Connector>
+        {
+            new((0, 0), PortSide.Right, (1, 0), PortSide.Left, Array.Empty<(int X, int Y)>()),
+            new((1, 0), PortSide.Right, (2, 0), PortSide.Left, Array.Empty<(int X, int Y)>())
+        };
+
+        var tick = new GameTick(components, null, connectors);
+        tick.Tick(0.1);
+
+        Assert.That(source.Count, Is.EqualTo(0));
+        Assert.That(reverser.OutputCount, Is.EqualTo(1));
+        Assert.That(target.Count, Is.EqualTo(1));
+
+        target.TryTake(out _);
+        tick.Tick(0.1);
+
+        Assert.That(reverser.OutputCount, Is.EqualTo(0));
+        Assert.That(target.Count, Is.EqualTo(1));
+    }
+
     private static Compound Chain(int length, int nucleus = 1)
     {
         var compound = new Compound("*-*");

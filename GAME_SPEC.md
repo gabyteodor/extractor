@@ -466,6 +466,7 @@ The win compound is one per server and is shared by all players. Pattern Match i
 - Atoms do **not** physically flow as moving packets. Instead, each component specifies **what happens to each atom** it receives — a static transformation defined by its recipe.
 - Buffers hold elements at each port. If a downstream input buffer is full, the upstream component cannot push (backpressure / blocked).
 - Transformation is evaluated per tick: a component consumes inputs from its buffers, applies its recipe, and places outputs into its output buffers.
+- Processing components route their outputs through connectors to any compatible input - another processing component or a storage container - so processor-to-processor chains are supported.
 
 ### 5.1 Port Rules
 - A component's input port accepts only its declared atom type (or "any" for storage).

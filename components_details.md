@@ -68,6 +68,8 @@ Rotator	ROT	Rotates electron areas: Top←Right, Right←Bottom, Bottom←Left, 
 Atom Mirror	MIR	Swaps Top↔Bottom and Left↔Right electrons
 Reverser	REV	Fully reverses all electron areas
 
+Processor outputs route through connectors to any compatible processing input (another processor or a container), not only to storage. A blocked input applies backpressure to the upstream output buffer.
+
 Win Condition / Other (mentioned in GAME_SPEC.md)
 
 Component	ID	Description
