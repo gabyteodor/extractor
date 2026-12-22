@@ -399,14 +399,60 @@ The Pattern Match component (PM) accepts **compounds** and compares each one wit
 | 2nd | **Success** - partial match |
 | 3rd | **Win** - full match |
 
-Matching treats a compound as a graph and tests whether the tested compound is a **subcompound** of the win compound:
+Matching treats a compound as a graph and tests whether the tested compound is a **subcompound** of the win compound.
 
-- Both compounds are normalized first (translation only): rotation or mirroring still changes the result.
-- Atoms match when they have the same nucleus number and the same electron count on all four sides.
-- The tested compound's origin atom may match any atom of the win compound; every other atom is then compared at its relative offset.
-- A link in the tested compound must exist between the corresponding atoms in the win compound. Bond strength is not compared.
+#### 4.10.1 Definitions
+
+- A compound is a graph `G = (V, E)`: `V` is the set of atoms at unique grid positions, each with a nucleus number and four electron counts (Top, Right, Bottom, Left); `E` is the set of links between orthogonally adjacent atoms.
+- **Normalization** translates only: the top-left atom (highest Y, then lowest X) becomes `(0,0)` and atoms are ordered top-left first (descending Y, then ascending X). Rotation and mirroring are not normalized away.
+- **Atom match** `a ≡ b`: same nucleus number and same Top/Right/Bottom/Left electron counts.
+- **Link match**: a link exists between the two mapped positions in the win compound. Bond strength and endpoint order are ignored.
+- Atom positions are assumed unique, as required by §3.4.3.
+
+#### 4.10.2 Algorithm
+
+```
+Match(T, W):
+  T ← Normalize(T); W ← Normalize(W)
+  if V(T) is empty or V(W) is empty or |V(T)| > |V(W)|: return NoMatch
+
+  index ← map position → atom for every atom in W
+  links ← set of unordered position pairs for every link in W
+
+  o ← first atom of T                    # origin, (0,0) after normalization
+  for each candidate c in V(W):           # normalized order
+      if not (o ≡ c): continue
+      offset ← (c.X - o.X, c.Y - o.Y)
+      mapping ← empty
+
+      for each atom a in V(T):
+          p ← (a.X + offset.X, a.Y + offset.Y)
+          if index has no atom at p or not (a ≡ index[p]): reject candidate
+          mapping[a] ← p
+
+      for each link (a, b) in E(T):
+          if {mapping[a], mapping[b]} is not in links: reject candidate
+
+      # embedding found
+      return FullMatch if |V(T)| = |V(W)| and |E(T)| = |E(W)| else PartialMatch
+
+  return NoMatch
+```
+
+- Because the origin fixes the offset, every other atom's target position is determined; only origin candidates need to be tried.
+- The first successful embedding is returned. Classification depends only on atom and link counts, so every embedding yields the same outcome.
 - **Partial match**: the whole tested compound embeds in the win compound as a proper subcompound.
-- **Full match**: the tested compound is identical to the win compound (same atom and bond counts).
+- **Full match**: the tested compound is identical to the win compound (same atom and link counts).
+
+#### 4.10.3 Complexity
+
+With `n = |V(T)|`, `m = |V(W)|` and `e = |E(T)|`, at most `m` origin candidates are tried, each costing `O(n)` atom comparisons and `O(e)` link lookups against a hash set: `O(m · (n + e))` time and `O(m + |E(W)|)` space.
+
+#### 4.10.4 Routing
+
+- Output connectors are read in creation order: the first is **fail**, the second **success**, the third **win**.
+- When no win compound is configured, every tested compound is routed to fail.
+- A compound stays queued on an output until that output has a connector and its target can accept the compound.
 
 The win compound is one per server and is shared by all players. Pattern Match is available from game start.
 
