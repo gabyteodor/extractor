@@ -39,7 +39,7 @@ public class GameStateServiceTests
     }
 
     [Test]
-    public void TryConfigureCompoundFilter_BoundFilter_ClampsValueToFour()
+    public void TryConfigureCompoundFilter_BoundFilter_AcceptsValueAboveFour()
     {
         var state = new GameStateService();
         var filter = new CompoundBoundFilter((0, 0));
@@ -49,7 +49,20 @@ public class GameStateServiceTests
 
         Assert.That(success, Is.True);
         Assert.That(filter.Mode, Is.EqualTo("more"));
-        Assert.That(filter.Value, Is.EqualTo(4));
+        Assert.That(filter.Value, Is.EqualTo(9));
+    }
+
+    [Test]
+    public void TryConfigureCompoundFilter_BoundFilter_ClampsValueToMaximum()
+    {
+        var state = new GameStateService();
+        var filter = new CompoundBoundFilter((0, 0));
+        state.Grid.TryPlace(filter);
+
+        var success = state.TryConfigureCompoundFilter((0, 0), "exact", CompoundBoundFilter.MaximumValue + 1, out _);
+
+        Assert.That(success, Is.True);
+        Assert.That(filter.Value, Is.EqualTo(CompoundBoundFilter.MaximumValue));
     }
 
     [Test]
@@ -65,18 +78,25 @@ public class GameStateServiceTests
     }
 
     [Test]
-    public void TryConfigureCompoundShapeFilter_SetsDimensions()
+    public void TryConfigureCompoundShapeFilter_SetsModeAndSkeleton()
     {
         var state = new GameStateService();
         var filter = new CompoundShapeFilter((0, 0));
         state.Grid.TryPlace(filter);
 
-        var success = state.TryConfigureCompoundShapeFilter((0, 0), 3, 2, out var error);
+        var links = new[]
+        {
+            new ShapeLink((0, 0), (1, 0), 3),
+            new ShapeLink((1, 0), (1, 1))
+        };
+        var success = state.TryConfigureCompoundShapeFilter((0, 0), CompoundShapeFilter.ContainsMode, links, out var error);
 
         Assert.That(success, Is.True);
         Assert.That(error, Is.Null);
-        Assert.That(filter.Width, Is.EqualTo(3));
-        Assert.That(filter.Height, Is.EqualTo(2));
+        Assert.That(filter.MatchMode, Is.EqualTo(CompoundShapeFilter.ContainsMode));
+        Assert.That(filter.Links, Has.Count.EqualTo(2));
+        Assert.That(filter.Links[0].Strength, Is.EqualTo(3));
+        Assert.That(filter.Links[1].Strength, Is.EqualTo(ShapeLink.AnyStrength));
     }
 
     [Test]

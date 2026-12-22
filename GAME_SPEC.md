@@ -379,12 +379,12 @@ Compound filters accept **compounds** (not single atoms) and route each compound
 | **Compound Number Filter** | CNF | The compound contains an atom whose nucleus number satisfies the condition | any / exact / less / more, value 1–99 |
 | **Compound Length Filter** | CLF | The compound's atom count satisfies the condition | any / exact / less / more, value 1–99 |
 | **Compound Cyclic Filter** | CCF | The compound's bond graph contains a cycle | none |
-| **Compound Bound Filter** | CBF | The compound's bond count satisfies the condition | any / exact / less / more, value 1–4 |
-| **Compound Shape Filter** | CSF | The compound's bounding-box footprint equals width × height | width and height in cells |
+| **Compound Bound Filter** | CBF | The compound's total bond count satisfies the condition | any / exact / less / more, value 1–10000 |
+| **Compound Shape Filter** | CSF | The compound matches the drawn skeleton | exact / contains mode; per-link strength * or 1–4 |
 
 - Conditions use the same modes as EF/NF: `any` always matches, `exact` compares equality, `less` and `more` are strict comparisons.
 - A filter left on `any` routes every compound to success.
-- The Shape filter measures the bounding box of the atom positions: a horizontal pair is 2×1, a vertical pair is 1×2.
+- The Shape filter matches a skeleton drawn by the user on a grid: each drawn line is a link between two adjacent atoms, and every link can require a bond strength (`*` any, or 1–4). Matching is orientation-exact (no rotation or mirroring). In `exact` mode the compound must have exactly the drawn atoms and links; in `contains` mode the skeleton may appear anywhere inside a larger compound.
 - All five compound filters are available from game start.
 - Each filter takes **10 seconds** per compound. The **Compound Filter Time Reduction** tech lowers this by 0.03s per level (max 300 levels, leaving 1 second at maximum).
 

@@ -52,10 +52,10 @@ public static class ComponentCatalog
             description: "Routes a compound to success when its bond graph contains a cycle.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
         new("CBF", "Compound Bound Filter", ComponentCategory.Filters, "🔗", availableAtStart: true,
-            description: "Routes a compound to success when its bond count matches a condition (1-4).",
+            description: "Routes a compound to success when its total bond count matches a condition (1-10000).",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
         new("CSF", "Compound Shape Filter", ComponentCategory.Filters, "🧩", availableAtStart: true,
-            description: "Routes a compound to success when its bounding-box footprint matches width × height.",
+            description: "Routes a compound to success when it matches the drawn skeleton (exact or contains, per-link strength).",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
 
         // Enhancer (Spec 4.4)

@@ -1,0 +1,25 @@
+@* File: SkeletonLinkList.razor *@
+@* Purpose: Lists drawn skeleton links with their strength conditions. *@
+
+@if (Links.Count == 0)
+{
+    <p class="shape-hint">Click a line between two atoms to draw a link.</p>
+}
+else
+{
+    <div class="shape-links">
+        @foreach (var link in Links)
+        {
+            <div class="shape-link-row">
+                <span class="shape-link-label">(@link.From.X,@link.From.Y)–(@link.To.X,@link.To.Y)</span>
+                <select class="shape-strength" value="@link.Strength" @onchange="args => OnStrengthChanged(link, args)">
+                    <option value="0">*</option>
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                </select>
+            </div>
+        }
+    </div>
+}

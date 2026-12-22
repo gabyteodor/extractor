@@ -3,6 +3,7 @@
 // Part of: Elemental Synthesis - Game Specification
 
 using System;
+using System.Linq;
 
 namespace ElementalSynthesis.Core;
 
@@ -76,8 +77,9 @@ public static class ComponentCloner
                         boundTarget.Value = boundFilter.Value;
                         break;
                     case CompoundShapeFilter shapeFilter when target is CompoundShapeFilter shapeTarget:
-                        shapeTarget.Width = shapeFilter.Width;
-                        shapeTarget.Height = shapeFilter.Height;
+                        shapeTarget.MatchMode = shapeFilter.MatchMode;
+                        shapeTarget.SetLinks(shapeFilter.Links.Select(link =>
+                            new ShapeLink(link.From, link.To, link.Strength)));
                         break;
                 }
                 break;

@@ -126,15 +126,30 @@ public class ProductionPanelTests
     }
 
     [Test]
-    public async Task ProductionPanel_CompoundShapeFilter_RendersWidthAndHeightControls()
+    public async Task ProductionPanel_CompoundShapeFilter_RendersSkeletonEditor()
     {
         var state = new GameStateService();
         state.Grid.TryPlace(new CompoundShapeFilter((0, 0)));
 
         var html = await RenderPanel(state, (0, 0));
 
-        Assert.That(html, Does.Contain("Width"));
-        Assert.That(html, Does.Contain("Height"));
+        Assert.That(html, Does.Contain("Match mode"));
+        Assert.That(html, Does.Contain("Expand"));
+        Assert.That(html, Does.Contain("Click a line between two atoms to draw a link."));
+        Assert.That(html, Does.Contain("shape-edge vertical"));
+    }
+
+    [Test]
+    public async Task ProductionPanel_CompoundShapeFilter_PreviewAlwaysContainsOrigin()
+    {
+        var state = new GameStateService();
+        var filter = new CompoundShapeFilter((0, 0));
+        filter.SetLinks(new[] { new ShapeLink((10, 10), (11, 10)) });
+        state.Grid.TryPlace(filter);
+
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Contain("shape-node origin"));
     }
 
     private static async Task<string> RenderPanel(GameStateService state, (int X, int Y)? selectedPosition = null)

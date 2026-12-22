@@ -40,8 +40,7 @@ internal static class BlueprintComponentSerializer
         // Filters.
         public string Mode { get; set; } = "any";
         public int Value { get; set; }
-        public int Width { get; set; } = 1;
-        public int Height { get; set; } = 1;
+        public string Skeleton { get; set; } = string.Empty;
         public string TopMode { get; set; } = "any";
         public string RightMode { get; set; } = "any";
         public string BottomMode { get; set; } = "any";
@@ -133,8 +132,8 @@ internal static class BlueprintComponentSerializer
                         data.Value = boundFilter.Value;
                         break;
                     case CompoundShapeFilter shapeFilter:
-                        data.Width = shapeFilter.Width;
-                        data.Height = shapeFilter.Height;
+                        data.Mode = shapeFilter.MatchMode;
+                        data.Skeleton = shapeFilter.EncodeSkeleton();
                         break;
                 }
                 break;
@@ -208,8 +207,8 @@ internal static class BlueprintComponentSerializer
                         boundFilter.Value = data.Value;
                         break;
                     case CompoundShapeFilter shapeFilter:
-                        shapeFilter.Width = data.Width;
-                        shapeFilter.Height = data.Height;
+                        shapeFilter.MatchMode = data.Mode;
+                        shapeFilter.SetLinks(CompoundShapeFilter.DecodeSkeleton(data.Skeleton));
                         break;
                 }
                 break;

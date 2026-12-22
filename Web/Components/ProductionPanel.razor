@@ -205,38 +205,29 @@
                     </select>
                     @if (valueCondition.Mode != "any")
                     {
-                        <select class="production-selector ef-value" value="@valueCondition.Value" @onchange='e => OnCompoundFilterValueChanged(compoundFilter, e)'>
-                            @for (var n = 1; n <= valueCondition.Max; n++)
-                            {
-                                <option value="@n">@n</option>
-                            }
-                        </select>
+                        @if (valueCondition.Max <= 99)
+                        {
+                            <select class="production-selector ef-value" value="@valueCondition.Value" @onchange='e => OnCompoundFilterValueChanged(compoundFilter, e)'>
+                                @for (var n = 1; n <= valueCondition.Max; n++)
+                                {
+                                    <option value="@n">@n</option>
+                                }
+                            </select>
+                        }
+                        else
+                        {
+                            <input class="production-selector ef-value ef-number" type="number"
+                                   min="1" max="@valueCondition.Max" value="@valueCondition.Value"
+                                   @onchange='e => OnCompoundFilterValueChanged(compoundFilter, e)' />
+                        }
                     }
                 </div>
             </div>
         }
         else if (compoundFilter is CompoundShapeFilter shapeFilter)
         {
-            <div class="ef-side-grid">
-                <div class="ef-side ef-top">
-                    <label for="csf-width">Width</label>
-                    <select id="csf-width" class="production-selector ef-value" value="@shapeFilter.Width" @onchange='e => OnCompoundShapeChanged(shapeFilter, true, e)'>
-                        @for (var n = 1; n <= 10; n++)
-                        {
-                            <option value="@n">@n</option>
-                        }
-                    </select>
-                </div>
-                <div class="ef-side ef-bottom">
-                    <label for="csf-height">Height</label>
-                    <select id="csf-height" class="production-selector ef-value" value="@shapeFilter.Height" @onchange='e => OnCompoundShapeChanged(shapeFilter, false, e)'>
-                        @for (var n = 1; n <= 10; n++)
-                        {
-                            <option value="@n">@n</option>
-                        }
-                    </select>
-                </div>
-            </div>
+            <CompoundShapeEditor MatchMode="@shapeFilter.MatchMode" Links="@shapeFilter.Links"
+                                 ConfigurationChanged="OnCompoundShapeChanged" />
         }
         else
         {
@@ -583,7 +574,7 @@
     {
         CompoundNumberFilter numberFilter => (numberFilter.Mode, numberFilter.Value, 99),
         CompoundLengthFilter lengthFilter => (lengthFilter.Mode, lengthFilter.Value, 99),
-        CompoundBoundFilter boundFilter => (boundFilter.Mode, boundFilter.Value, 4),
+        CompoundBoundFilter boundFilter => (boundFilter.Mode, boundFilter.Value, CompoundBoundFilter.MaximumValue),
         _ => null
     };
 
@@ -605,14 +596,11 @@
         error = response.Error;
     }
 
-    private async Task OnCompoundShapeChanged(CompoundShapeFilter filter, bool width, ChangeEventArgs e)
+    private async Task OnCompoundShapeChanged(CompoundShapeEditor.ShapeConfiguration configuration)
     {
         if (SelectedPosition is not { } position) return;
-        var value = int.TryParse(e.Value?.ToString(), out var parsed) ? parsed : 1;
         var response = await Mediator.Send(new ConfigureCompoundShapeFilterCommand(
-            position.X, position.Y,
-            width ? value : filter.Width,
-            width ? filter.Height : value));
+            position.X, position.Y, configuration.MatchMode, configuration.Links));
         error = response.Error;
     }
 

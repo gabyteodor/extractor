@@ -1,0 +1,46 @@
+@* File: CompoundShapeEditor.razor *@
+@* Purpose: Draws the Compound Shape Filter skeleton in a preview grid or an expanded canvas. *@
+
+<div class="shape-editor">
+    <div class="shape-toolbar">
+        <label for="shape-match-mode">Match mode</label>
+        <select id="shape-match-mode" class="shape-select" value="@MatchMode" @onchange="SetMatchMode">
+            <option value="exact">exact</option>
+            <option value="contains">contains</option>
+        </select>
+        <button type="button" class="shape-expand" @onclick="OpenPopup">Expand</button>
+    </div>
+
+    <SkeletonGrid Size="@PreviewSize" OriginX="@PreviewOrigin.X" OriginY="@PreviewOrigin.Y"
+                  Links="Links" LinkToggled="ToggleLink" />
+
+    <SkeletonLinkList Links="Links" StrengthChanged="SetStrength" />
+
+    @if (_popupOpen)
+    {
+        <div class="shape-modal-backdrop" @onclick="ClosePopup">
+            <div class="shape-modal" @onclick:stopPropagation="true">
+                <div class="shape-modal-header">
+                    <span class="shape-modal-title">Draw shape</span>
+                    <span class="shape-origin">Origin (@_popupOrigin.X,@_popupOrigin.Y)</span>
+                    <button type="button" class="shape-close" @onclick="ClosePopup">Done</button>
+                </div>
+
+                <div class="shape-pan" aria-label="Pan the drawing canvas">
+                    <button type="button" title="Pan up" @onclick="() => Pan(0, 1)">▲</button>
+                    <button type="button" title="Pan down" @onclick="() => Pan(0, -1)">▼</button>
+                    <button type="button" title="Pan left" @onclick="() => Pan(-1, 0)">◀</button>
+                    <button type="button" title="Pan right" @onclick="() => Pan(1, 0)">▶</button>
+                    <button type="button" class="shape-fit" @onclick="FitView">Fit</button>
+                </div>
+
+                <div class="shape-canvas-scroll">
+                    <SkeletonGrid Size="@PopupViewSize" OriginX="@_popupOrigin.X" OriginY="@_popupOrigin.Y"
+                                  Links="Links" LinkToggled="ToggleLink" />
+                </div>
+
+                <SkeletonLinkList Links="Links" StrengthChanged="SetStrength" />
+            </div>
+        </div>
+    }
+</div>

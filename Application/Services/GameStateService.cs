@@ -210,7 +210,7 @@ public partial class GameStateService
                     break;
                 case CompoundBoundFilter boundFilter:
                     boundFilter.Mode = normalized;
-                    boundFilter.Value = Math.Clamp(value, 1, 4);
+                    boundFilter.Value = Math.Clamp(value, CompoundBoundFilter.MinimumValue, CompoundBoundFilter.MaximumValue);
                     break;
                 default:
                     error = $"{filter.TypeId} has no mode/value condition";
@@ -223,9 +223,10 @@ public partial class GameStateService
     }
 
     /// <summary>
-    /// Configures the expected footprint of a CSF compound filter.
+    /// Configures the match mode and drawn skeleton of a CSF compound filter.
     /// </summary>
-    public bool TryConfigureCompoundShapeFilter((int X, int Y) position, int width, int height, out string? error)
+    public bool TryConfigureCompoundShapeFilter((int X, int Y) position, string mode,
+        IReadOnlyList<ShapeLink>? links, out string? error)
     {
         error = null;
         lock (_syncRoot)
@@ -236,8 +237,10 @@ public partial class GameStateService
                 return false;
             }
 
-            filter.Width = Math.Clamp(width, 1, 99);
-            filter.Height = Math.Clamp(height, 1, 99);
+            filter.MatchMode = string.Equals(mode, CompoundShapeFilter.ContainsMode, StringComparison.OrdinalIgnoreCase)
+                ? CompoundShapeFilter.ContainsMode
+                : CompoundShapeFilter.ExactMode;
+            filter.SetLinks(links);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);

@@ -89,11 +89,8 @@ public sealed class GameSaveData
         /// <summary>Filter condition value.</summary>
         public int Value { get; set; }
 
-        /// <summary>Compound Shape Filter expected width.</summary>
-        public int Width { get; set; } = 1;
-
-        /// <summary>Compound Shape Filter expected height.</summary>
-        public int Height { get; set; } = 1;
+        /// <summary>Compound Shape Filter drawn skeleton ("x,y>x,y:s" links separated by ';').</summary>
+        public string Skeleton { get; set; } = string.Empty;
 
         /// <summary>Electron Filter top-side mode.</summary>
         public string TopMode { get; set; } = "any";

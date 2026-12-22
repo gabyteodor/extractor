@@ -64,8 +64,8 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - CNF (Number Filter): nucleus number condition inside a compound
 - CLF (Length Filter): atom count condition
 - CCF (Cyclic Filter): cycle detection in the bond graph
-- CBF (Bound Filter): bond count condition (1-4)
-- CSF (Shape Filter): bounding-box footprint (width × height)
+- CBF (Bound Filter): bond count condition (1-10000)
+- CSF (Shape Filter): user-drawn skeleton matching (exact or contains, per-link strength)
 - Timed (10s) with shared time-reduction tech, runtime components, UI configuration and success/fail routing
 - **Deliverable**: All 5 filter types, evaluation engine
 
@@ -167,8 +167,8 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - CNF: any atom's nucleus number matches the configured condition
 - CLF: atom count matches the configured condition
 - CCF: union-find over the bond graph detects a cycle
-- CBF: bond count matches the configured condition (1-4)
-- CSF: bounding-box width × height equals the configured footprint
+- CBF: bond count matches the configured condition (1-10000)
+- CSF: compound matches the drawn skeleton links (exact or contains, optional per-link strength)
 - PM: subgraph match against the server win compound - fail (no match), success (proper subcompound), win (identical compound)
 
 ## Testing Plan

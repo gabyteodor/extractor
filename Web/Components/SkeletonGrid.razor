@@ -1,0 +1,42 @@
+@* File: SkeletonGrid.razor *@
+@* Purpose: Clickable atom/link grid used to draw Compound Shape Filter skeletons. *@
+
+<div class="shape-grid" style="grid-template-columns: repeat(@(Size * 2 - 1), 1.8rem); grid-template-rows: repeat(@(Size * 2 - 1), 1.8rem);">
+    @for (var row = 0; row < Size * 2 - 1; row++)
+    {
+        @for (var column = 0; column < Size * 2 - 1; column++)
+        {
+            if (row % 2 == 0 && column % 2 == 0)
+            {
+                var nodeX = OriginX + column / 2;
+                var nodeY = OriginY + Size - 1 - row / 2;
+                var isOrigin = nodeX == 0 && nodeY == 0;
+                <span class="shape-node @(isOrigin ? "origin" : null)"
+                      title="@(isOrigin ? "Origin (0,0)" : null)"></span>
+            }
+            else if (row % 2 == 0)
+            {
+                var x = OriginX + (column - 1) / 2;
+                var y = OriginY + Size - 1 - row / 2;
+                var link = FindLink((x, y), (x + 1, y));
+                <button type="button" class="shape-edge @(link is null ? null : "drawn")"
+                        title="Link (@x,@y)-(@(x + 1),@y)"
+                        @onclick="() => Toggle((x, y), (x + 1, y))"></button>
+            }
+            else if (column % 2 == 0)
+            {
+                var x = OriginX + column / 2;
+                var lowerY = OriginY + Size - 1 - (row + 1) / 2;
+                var upperY = lowerY + 1;
+                var link = FindLink((x, lowerY), (x, upperY));
+                <button type="button" class="shape-edge vertical @(link is null ? null : "drawn")"
+                        title="Link (@x,@lowerY)-(@x,@upperY)"
+                        @onclick="() => Toggle((x, lowerY), (x, upperY))"></button>
+            }
+            else
+            {
+                <span class="shape-corner"></span>
+            }
+        }
+    }
+</div>

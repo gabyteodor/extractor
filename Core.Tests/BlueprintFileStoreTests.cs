@@ -51,6 +51,9 @@ public class BlueprintFileStoreTests
             TimeReductionLevel = 6, Mode = "more", Value = 42
         };
 
+        var shapeFilter = new CompoundShapeFilter((0, 0)) { MatchMode = CompoundShapeFilter.ContainsMode };
+        shapeFilter.SetLinks(new[] { new ShapeLink((0, 0), (1, 0), 3), new ShapeLink((1, 0), (1, 1)) });
+
         var blueprint = new Blueprint("Configured", new[]
         {
             Capture(emitter, 0, 0),
@@ -60,7 +63,7 @@ public class BlueprintFileStoreTests
             Capture(new CompoundNumberFilter((0, 0)) { TimeReductionLevel = 2, Mode = "exact", Value = 12 }, 4, 0),
             Capture(new CompoundLengthFilter((0, 0)) { Mode = "less", Value = 3 }, 5, 0),
             Capture(new CompoundBoundFilter((0, 0)) { Mode = "more", Value = 2 }, 6, 0),
-            Capture(new CompoundShapeFilter((0, 0)) { Width = 3, Height = 2 }, 7, 0),
+            Capture(shapeFilter, 7, 0),
             Capture(new AtomAcceleratorComponent((0, 0)) { TimeReductionLevel = 9 }, 8, 0),
             Capture(new RotatorComponent((0, 0)) { Direction = "counterclockwise" }, 9, 0)
         });
@@ -112,8 +115,12 @@ public class BlueprintFileStoreTests
         Assert.That(loadedBoundFilter.Value, Is.EqualTo(2));
 
         var loadedShapeFilter = (CompoundShapeFilter)components[7].Template;
-        Assert.That(loadedShapeFilter.Width, Is.EqualTo(3));
-        Assert.That(loadedShapeFilter.Height, Is.EqualTo(2));
+        Assert.That(loadedShapeFilter.MatchMode, Is.EqualTo(CompoundShapeFilter.ContainsMode));
+        Assert.That(loadedShapeFilter.Links, Has.Count.EqualTo(2));
+        Assert.That(loadedShapeFilter.Links[0].From, Is.EqualTo((0, 0)));
+        Assert.That(loadedShapeFilter.Links[0].To, Is.EqualTo((1, 0)));
+        Assert.That(loadedShapeFilter.Links[0].Strength, Is.EqualTo(3));
+        Assert.That(loadedShapeFilter.Links[1].Strength, Is.EqualTo(ShapeLink.AnyStrength));
 
         Assert.That(((AtomAcceleratorComponent)components[8].Template).TimeReductionLevel, Is.EqualTo(9));
         Assert.That(((RotatorComponent)components[9].Template).Direction, Is.EqualTo("counterclockwise"));

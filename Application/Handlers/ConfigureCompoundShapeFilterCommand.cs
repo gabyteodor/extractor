@@ -1,9 +1,11 @@
+using System.Collections.Generic;
 using MediatR;
 using ElementalSynthesis.Application.Services;
+using ElementalSynthesis.Core;
 
 namespace ElementalSynthesis.Application.Handlers;
 
-public record ConfigureCompoundShapeFilterCommand(int X, int Y, int Width, int Height)
+public record ConfigureCompoundShapeFilterCommand(int X, int Y, string Mode, IReadOnlyList<ShapeLink> Links)
     : IRequest<ConfigureCompoundShapeFilterResponse>;
 
 public record ConfigureCompoundShapeFilterResponse(bool Success, string? Error = null);
@@ -19,7 +21,7 @@ public class ConfigureCompoundShapeFilterHandler
         ConfigureCompoundShapeFilterCommand request, CancellationToken cancellationToken)
     {
         var success = _gameState.TryConfigureCompoundShapeFilter(
-            (request.X, request.Y), request.Width, request.Height, out var error);
+            (request.X, request.Y), request.Mode, request.Links, out var error);
         return Task.FromResult(new ConfigureCompoundShapeFilterResponse(success, error));
     }
 }

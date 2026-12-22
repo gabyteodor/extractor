@@ -8,18 +8,29 @@ using System;
 namespace ElementalSynthesis.Core;
 
 /// <summary>
-/// Compound Bound Filter (CBF). Routes a compound to success when its number of
-/// bonds satisfies the configured condition (values 1..4).
+/// Compound Bound Filter (CBF). Routes a compound to success when its total number
+/// of bonds satisfies the configured condition. Every bond in the compound is
+/// counted, regardless of where its atoms are positioned.
 /// </summary>
 public class CompoundBoundFilter : CompoundFilterComponent
 {
+    /// <summary>
+    /// Minimum value selectable for the bond-count condition.
+    /// </summary>
+    public const int MinimumValue = 1;
+
+    /// <summary>
+    /// Maximum value selectable for the bond-count condition.
+    /// </summary>
+    public const int MaximumValue = 10000;
+
     /// <summary>
     /// Gets or sets the condition mode: "any", "exact", "less", "more".
     /// </summary>
     public string Mode { get; set; } = "any";
 
     /// <summary>
-    /// Gets or sets the bond count used by exact/less/more modes (1..4).
+    /// Gets or sets the bond count used by exact/less/more modes (1..10000).
     /// </summary>
     public int Value { get; set; } = 1;
 
@@ -34,7 +45,8 @@ public class CompoundBoundFilter : CompoundFilterComponent
     }
 
     /// <summary>
-    /// Evaluates whether the compound's bond count satisfies the condition.
+    /// Evaluates whether the compound's total bond count satisfies the condition.
+    /// All bonds are counted, regardless of their position in the compound.
     /// </summary>
     /// <param name="compound">The compound to evaluate.</param>
     /// <returns>true when the bond count matches.</returns>

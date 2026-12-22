@@ -1,0 +1,33 @@
+.shape-hint {
+    margin: 0;
+    color: #64748b;
+    font-size: 0.8rem;
+}
+
+.shape-links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    max-height: 10rem;
+    overflow-y: auto;
+}
+
+.shape-link-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.shape-link-label {
+    font-size: 0.8rem;
+    color: #cbd5e1;
+}
+
+.shape-strength {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 0.25rem;
+    padding: 0.1rem 0.25rem;
+}

@@ -51,8 +51,8 @@ Component	ID	Description
 Compound Number Filter	CNF	Routes to success when the compound contains an atom whose nucleus number satisfies the condition (any/exact/less/more, 1–99)
 Compound Length Filter	CLF	Routes to success when the compound’s atom count satisfies the condition (any/exact/less/more)
 Compound Cyclic Filter	CCF	Routes to success when the compound’s bond graph contains a cycle; no configuration
-Compound Bound Filter	CBF	Routes to success when the compound’s bond count satisfies the condition (any/exact/less/more, 1–4)
-Compound Shape Filter	CSF	Routes to success when the compound’s bounding-box footprint equals the configured width × height
+Compound Bound Filter	CBF	Routes to success when the compound’s total bond count satisfies the condition (any/exact/less/more, 1–10000)
+Compound Shape Filter	CSF	Routes to success when the compound matches the user-drawn skeleton (exact or contains; per-link strength * or 1–4)
 
 Enhancer (GAME_SPEC.md §4.4)
 

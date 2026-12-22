@@ -185,33 +185,151 @@ public class FilterTests
     }
 
     [Test]
-    public void CompoundShapeFilter_EvaluateHorizontalFootprint_ReturnsTrue()
+    public void CompoundBoundFilter_EvaluateFiveBonds_MatchesExactFive()
     {
-        var filter = new CompoundShapeFilter((0, 0)) { Width = 2, Height = 1 };
+        var filter = new CompoundBoundFilter((0, 0)) { Mode = "exact", Value = 5 };
 
-        var result = filter.Evaluate(HorizontalPair(1, 1));
+        var result = filter.Evaluate(SquareWithTail());
 
         Assert.That(result, Is.True);
     }
 
     [Test]
-    public void CompoundShapeFilter_EvaluateVerticalFootprint_ReturnsTrue()
+    public void CompoundBoundFilter_EvaluateLargeValue_IsNotCappedAtFour()
     {
-        var filter = new CompoundShapeFilter((0, 0)) { Width = 1, Height = 2 };
+        var filter = new CompoundBoundFilter((0, 0)) { Mode = "less", Value = CompoundBoundFilter.MaximumValue };
 
-        var result = filter.Evaluate(VerticalPair());
+        var result = filter.Evaluate(SquareWithTail());
 
         Assert.That(result, Is.True);
     }
 
     [Test]
-    public void CompoundShapeFilter_EvaluateWrongFootprint_ReturnsFalse()
+    public void CompoundShapeFilter_EvaluateExactSkeleton_ReturnsTrue()
     {
-        var filter = new CompoundShapeFilter((0, 0)) { Width = 1, Height = 1 };
+        var filter = new CompoundShapeFilter((0, 0)) { MatchMode = CompoundShapeFilter.ExactMode };
+        filter.SetLinks(SquareSkeleton());
+
+        var result = filter.Evaluate(Square());
+
+        Assert.That(result, Is.True);
+    }
+
+    [Test]
+    public void CompoundShapeFilter_EvaluateExactSkeleton_ExtraAtomReturnsFalse()
+    {
+        var filter = new CompoundShapeFilter((0, 0)) { MatchMode = CompoundShapeFilter.ExactMode };
+        filter.SetLinks(SquareSkeleton());
+
+        var result = filter.Evaluate(SquareWithTail());
+
+        Assert.That(result, Is.False);
+    }
+
+    [Test]
+    public void CompoundShapeFilter_EvaluateContainsSkeleton_ExtraAtomReturnsTrue()
+    {
+        var filter = new CompoundShapeFilter((0, 0)) { MatchMode = CompoundShapeFilter.ContainsMode };
+        filter.SetLinks(SquareSkeleton());
+
+        var result = filter.Evaluate(SquareWithTail());
+
+        Assert.That(result, Is.True);
+    }
+
+    [Test]
+    public void CompoundShapeFilter_EvaluateContainsSkeleton_EmbeddedOffsetReturnsTrue()
+    {
+        var filter = new CompoundShapeFilter((0, 0)) { MatchMode = CompoundShapeFilter.ContainsMode };
+        filter.SetLinks(new[] { new ShapeLink((3, 2), (4, 2)) });
+
+        var result = filter.Evaluate(SquareWithTail());
+
+        Assert.That(result, Is.True);
+    }
+
+    [Test]
+    public void CompoundShapeFilter_EvaluateWrongOrientation_ReturnsFalse()
+    {
+        var filter = new CompoundShapeFilter((0, 0)) { MatchMode = CompoundShapeFilter.ExactMode };
+        filter.SetLinks(new[] { new ShapeLink((0, 0), (0, 1)) });
 
         var result = filter.Evaluate(HorizontalPair(1, 1));
 
         Assert.That(result, Is.False);
+    }
+
+    [Test]
+    public void CompoundShapeFilter_EvaluateAnyStrength_MatchesAnyBond()
+    {
+        var filter = new CompoundShapeFilter((0, 0)) { MatchMode = CompoundShapeFilter.ExactMode };
+        filter.SetLinks(new[] { new ShapeLink((0, 0), (1, 0), ShapeLink.AnyStrength) });
+
+        var result = filter.Evaluate(HorizontalPair(1, 1));
+
+        Assert.That(result, Is.True);
+    }
+
+    [Test]
+    public void CompoundShapeFilter_EvaluateRequiredStrength_MismatchReturnsFalse()
+    {
+        var filter = new CompoundShapeFilter((0, 0)) { MatchMode = CompoundShapeFilter.ExactMode };
+        filter.SetLinks(new[] { new ShapeLink((0, 0), (1, 0), 2) });
+
+        var result = filter.Evaluate(HorizontalPair(1, 1));
+
+        Assert.That(result, Is.False);
+    }
+
+    [Test]
+    public void CompoundShapeFilter_EvaluateRequiredStrength_MatchReturnsTrue()
+    {
+        var filter = new CompoundShapeFilter((0, 0)) { MatchMode = CompoundShapeFilter.ExactMode };
+        filter.SetLinks(new[] { new ShapeLink((0, 0), (1, 0), 3) });
+
+        var result = filter.Evaluate(HorizontalPair(1, 1, 3));
+
+        Assert.That(result, Is.True);
+    }
+
+    [Test]
+    public void CompoundShapeFilter_EvaluateEmptySkeleton_ReturnsFalse()
+    {
+        var filter = new CompoundShapeFilter((0, 0));
+
+        var result = filter.Evaluate(HorizontalPair(1, 1));
+
+        Assert.That(result, Is.False);
+    }
+
+    [Test]
+    public void CompoundShapeFilter_SkeletonText_RoundTrips()
+    {
+        var links = new[]
+        {
+            new ShapeLink((0, 0), (1, 0)),
+            new ShapeLink((1, 0), (1, 1), 4)
+        };
+
+        var decoded = CompoundShapeFilter.DecodeSkeleton(CompoundShapeFilter.EncodeSkeleton(links));
+
+        Assert.That(decoded, Has.Count.EqualTo(2));
+        Assert.That(decoded[0].From, Is.EqualTo((0, 0)));
+        Assert.That(decoded[0].To, Is.EqualTo((1, 0)));
+        Assert.That(decoded[0].Strength, Is.EqualTo(ShapeLink.AnyStrength));
+        Assert.That(decoded[1].From, Is.EqualTo((1, 0)));
+        Assert.That(decoded[1].To, Is.EqualTo((1, 1)));
+        Assert.That(decoded[1].Strength, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void CompoundShapeFilter_DecodeSkeleton_SkipsInvalidEntries()
+    {
+        var decoded = CompoundShapeFilter.DecodeSkeleton("0,0>1,0:*;0,0>5,5:2;garbage;1,1>1,2:9");
+
+        Assert.That(decoded, Has.Count.EqualTo(1));
+        Assert.That(decoded[0].From, Is.EqualTo((0, 0)));
+        Assert.That(decoded[0].To, Is.EqualTo((1, 0)));
     }
 
     [Test]
@@ -300,14 +418,22 @@ public class FilterTests
         }
     }
 
-    private static Compound HorizontalPair(int firstNucleus, int secondNucleus)
+    private static Compound HorizontalPair(int firstNucleus, int secondNucleus, int bondStrength = 1)
     {
         var compound = new Compound("*-*");
         compound.Atoms.Add(new PositionedAtom(new Atom(1, 0, 0, 0, firstNucleus), 0, 0));
         compound.Atoms.Add(new PositionedAtom(new Atom(0, 1, 0, 0, secondNucleus), 1, 0));
-        compound.Bonds.Add(new CompoundBond((0, 0), (1, 0), 1));
+        compound.Bonds.Add(new CompoundBond((0, 0), (1, 0), bondStrength));
         return compound;
     }
+
+    private static IList<ShapeLink> SquareSkeleton() => new[]
+    {
+        new ShapeLink((0, 0), (1, 0)),
+        new ShapeLink((1, 0), (1, 1)),
+        new ShapeLink((1, 1), (0, 1)),
+        new ShapeLink((0, 1), (0, 0))
+    };
 
     private static Compound VerticalPair()
     {
@@ -329,6 +455,14 @@ public class FilterTests
         compound.Bonds.Add(new CompoundBond((1, 0), (1, 1), 1));
         compound.Bonds.Add(new CompoundBond((1, 1), (0, 1), 1));
         compound.Bonds.Add(new CompoundBond((0, 1), (0, 0), 1));
+        return compound;
+    }
+
+    private static Compound SquareWithTail()
+    {
+        var compound = Square();
+        compound.Atoms.Add(new PositionedAtom(new Atom(1, 0, 0, 0, 1), 2, 0));
+        compound.Bonds.Add(new CompoundBond((1, 0), (2, 0), 1));
         return compound;
     }
 }

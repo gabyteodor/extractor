@@ -90,16 +90,20 @@ public class ComponentClonerTests
     }
 
     [Test]
-    public void CreateFreshCopy_CompoundShapeFilter_CopiesFootprint()
+    public void CreateFreshCopy_CompoundShapeFilter_CopiesModeAndSkeleton()
     {
-        var source = new CompoundShapeFilter((0, 0)) { Width = 3, Height = 2 };
+        var source = new CompoundShapeFilter((0, 0)) { MatchMode = CompoundShapeFilter.ContainsMode };
+        source.SetLinks(new[] { new ShapeLink((0, 0), (1, 0), 2) });
 
         var copy = ComponentCloner.CreateFreshCopy(source, (0, 0));
 
         var filter = copy as CompoundShapeFilter;
         Assert.That(filter, Is.Not.Null);
-        Assert.That(filter!.Width, Is.EqualTo(3));
-        Assert.That(filter.Height, Is.EqualTo(2));
+        Assert.That(filter!.MatchMode, Is.EqualTo(CompoundShapeFilter.ContainsMode));
+        Assert.That(filter.Links, Has.Count.EqualTo(1));
+        Assert.That(filter.Links[0].From, Is.EqualTo((0, 0)));
+        Assert.That(filter.Links[0].To, Is.EqualTo((1, 0)));
+        Assert.That(filter.Links[0].Strength, Is.EqualTo(2));
     }
 
     [Test]
