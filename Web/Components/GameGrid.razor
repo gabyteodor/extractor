@@ -138,8 +138,8 @@
 
     private string HintText => pastePreviewActive
         ? blueprintPreviewActive
-            ? "Blueprint preview · Click a cell to place · Esc or right-click to cancel"
-            : "Paste preview · Click a cell to place · Esc or right-click to cancel"
+            ? "Blueprint preview · Right-click to rotate · Click a cell to place · Esc to cancel"
+            : "Paste preview · Right-click to rotate · Click a cell to place · Esc to cancel"
         : selectionMode && selectedInstances.Count > 0
         ? $"{selectedInstances.Count} component(s) and {selectedConnectors.Count} connection(s) selected · Drag to re-select · Esc to clear"
         : selectionMode

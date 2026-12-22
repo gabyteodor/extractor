@@ -177,6 +177,87 @@ public class BlueprintTests
     }
 
     [Test]
+    public async Task OnPasteRightClicked_BlueprintPreview_RotatesWholeLayout()
+    {
+        var state = new GameStateService();
+        var library = new BlueprintLibrary();
+        library.TrySave(new Blueprint(
+            "Line",
+            new[]
+            {
+                new BlueprintComponent(new ElectronEmitter((0, 0)), 0, 0),
+                new BlueprintComponent(new AtomProducer((0, 0)), 1, 0)
+            },
+            new[]
+            {
+                new BlueprintConnector(0, 0, PortSide.Right, 1, 0, PortSide.Left)
+            }), out _);
+        var grid = CreateGrid(state, library);
+
+        await InvokeTask(grid, "StartBlueprintPreview", library.Blueprints[0]);
+        await grid.OnPasteRightClicked();
+        var placed = await grid.OnPasteAt(5, 5);
+
+        Assert.That(placed, Is.True);
+        Assert.That(state.Grid.GetAt(5, 5), Is.InstanceOf<ElectronEmitter>());
+        Assert.That(state.Grid.GetAt(5, 5)!.Rotation, Is.EqualTo(90));
+        Assert.That(state.Grid.GetAt(5, 6), Is.InstanceOf<AtomProducer>());
+        Assert.That(state.Grid.GetAt(5, 6)!.Rotation, Is.EqualTo(90));
+        Assert.That(state.Connectors, Has.Count.EqualTo(1));
+        Assert.That(state.Connectors[0].From, Is.EqualTo((5, 5)));
+        Assert.That(state.Connectors[0].FromSide, Is.EqualTo(PortSide.Bottom));
+        Assert.That(state.Connectors[0].To, Is.EqualTo((5, 6)));
+        Assert.That(state.Connectors[0].ToSide, Is.EqualTo(PortSide.Top));
+
+        // The saved blueprint keeps its original orientation.
+        Assert.That(library.Blueprints[0].Components[0].Template.Rotation, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task OnPasteRightClicked_PlainPaste_RotatesPreview()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new ElectronEmitter((0, 0)));
+        var grid = CreateGrid(state, new BlueprintLibrary());
+
+        await grid.OnInstanceSelected(true, 0, 0);
+        await grid.OnCopySelection();
+        await grid.OnStartPaste();
+        Assert.That(Field<bool>(grid, "pastePreviewActive"), Is.True);
+
+        await grid.OnPasteRightClicked();
+        var pasted = await grid.OnPasteAt(5, 5);
+
+        Assert.That(pasted, Is.True);
+        Assert.That(state.Grid.GetAt(5, 5)!.Rotation, Is.EqualTo(90));
+    }
+
+    [Test]
+    public async Task OnPasteRightClicked_FourTimes_PlacesOriginalLayout()
+    {
+        var state = new GameStateService();
+        var library = new BlueprintLibrary();
+        library.TrySave(new Blueprint(
+            "L",
+            new[]
+            {
+                new BlueprintComponent(new ElectronEmitter((0, 0)), 0, 0),
+                new BlueprintComponent(new AtomProducer((0, 0)), 1, 0),
+                new BlueprintComponent(new AtomProducer((0, 0)), 0, 1)
+            }), out _);
+        var grid = CreateGrid(state, library);
+
+        await InvokeTask(grid, "StartBlueprintPreview", library.Blueprints[0]);
+        for (var i = 0; i < 4; i++) await grid.OnPasteRightClicked();
+        var placed = await grid.OnPasteAt(5, 5);
+
+        Assert.That(placed, Is.True);
+        Assert.That(state.Grid.GetAt(5, 5), Is.InstanceOf<ElectronEmitter>());
+        Assert.That(state.Grid.GetAt(6, 5), Is.InstanceOf<AtomProducer>());
+        Assert.That(state.Grid.GetAt(5, 6), Is.InstanceOf<AtomProducer>());
+    }
+
+    [Test]
     public async Task StartBlueprintPreview_DoesNotReplaceClipboard()
     {
         var state = new GameStateService();

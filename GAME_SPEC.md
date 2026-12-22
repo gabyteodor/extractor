@@ -1007,7 +1007,8 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 ### 23.2 Pasting
 - Press **`Ctrl+V`** or click the **📋 paste** button to start the paste preview: a translucent ghost of the copied components and connections follows the pointer, anchored at the **top-left corner** of the copied area.
 - Target cells that are already occupied are highlighted red.
-- **Click a cell** to place the clipboard with its top-left corner at that cell; **`Escape`** or **right-click** cancels the preview.
+- **Click a cell** to place the clipboard with its top-left corner at that cell; **`Escape`** cancels the preview.
+- **Right-click** rotates the whole preview 90° clockwise (components, ports and connectors together); repeated right-clicks keep rotating, and the paste uses the rotated layout.
 - Paste is **all-or-nothing**: if any target cell is occupied or crossed by a connector, or any copied connection cannot be recreated, nothing is pasted and an error is shown.
 - Connections are **re-routed** between the pasted components; a connection is pasted only when both of its endpoints are part of the clipboard.
 - Starting a paste cancels placement, a pending connector, single selection and selection mode. Selecting a toolbox component or entering selection mode cancels the paste preview.
@@ -1036,7 +1037,8 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 
 ### 24.3 Placing
 - The preview draws a translucent ghost of the blueprint's components and connections, anchored at the blueprint's top-left corner, and follows the pointer (the same preview as copy/paste, Section 23.2).
-- **Click a cell** to place the blueprint with its top-left corner at that cell; **`Escape`** or **right-click** cancels the preview.
+- **Click a cell** to place the blueprint with its top-left corner at that cell; **`Escape`** cancels the preview.
+- **Right-click** rotates the whole preview 90° clockwise: every component, its port layout and the connectors between them turn together. Repeated right-clicks continue rotating; the placed blueprint uses the rotated layout.
 - Placement is **all-or-nothing** and creates **fresh instances** exactly like a paste: connections are re-routed, and tech-derived values are applied from the current tech tree.
 
 ---

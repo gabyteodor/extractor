@@ -18,6 +18,8 @@ public partial class GameGrid
     private List<CopiedConnector>? placementConnectors;
     private bool blueprintPreviewActive;
     private Blueprint? startedBlueprint;
+    private Blueprint? previewSource;
+    private int previewRotation;
     private bool blueprintDialogOpen;
     private string blueprintName = string.Empty;
     private string? blueprintError;
@@ -265,8 +267,8 @@ public partial class GameGrid
         selectedConnectors.Clear();
         selectionMode = false;
         notice = null;
-        placementComponents = copiedComponents;
-        placementConnectors = copiedConnectors;
+        previewSource = BuildClipboardBlueprint();
+        previewRotation = 0;
         pastePreviewActive = true;
         blueprintPreviewActive = false;
 
@@ -280,12 +282,7 @@ public partial class GameGrid
         await SelectionModeChanged.InvokeAsync(false);
         await SelectedTypeIdChanged.InvokeAsync(null);
 
-        if (module is not null)
-        {
-            await module.InvokeVoidAsync("startPastePreview",
-                BuildClipboardPayload(placementComponents, placementConnectors));
-        }
-
+        await ApplyPreview();
         SafeStateHasChanged();
     }
 
@@ -312,15 +309,8 @@ public partial class GameGrid
         selectedConnectors.Clear();
         selectionMode = false;
         notice = null;
-        placementComponents = blueprint.Components
-            .Select(component => new CopiedComponent(component.Template, component.OffsetX, component.OffsetY))
-            .ToList();
-        placementConnectors = blueprint.Connectors
-            .Select(connector => new CopiedConnector(
-                connector.FromOffsetX, connector.FromOffsetY, connector.FromSide,
-                connector.ToOffsetX, connector.ToOffsetY, connector.ToSide,
-                connector.Cells))
-            .ToList();
+        previewSource = blueprint;
+        previewRotation = 0;
         pastePreviewActive = true;
         blueprintPreviewActive = true;
 
@@ -334,6 +324,29 @@ public partial class GameGrid
         await SelectionModeChanged.InvokeAsync(false);
         await SelectedTypeIdChanged.InvokeAsync(null);
 
+        await ApplyPreview();
+        SafeStateHasChanged();
+    }
+
+    /// <summary>
+    /// Rebuilds the placement preview from its source (clipboard or blueprint)
+    /// at the current rotation and refreshes the canvas ghost.
+    /// </summary>
+    private async Task ApplyPreview()
+    {
+        if (previewSource is null) return;
+
+        var rotated = previewSource.RotatedClockwise(previewRotation);
+        placementComponents = rotated.Components
+            .Select(component => new CopiedComponent(component.Template, component.OffsetX, component.OffsetY))
+            .ToList();
+        placementConnectors = rotated.Connectors
+            .Select(connector => new CopiedConnector(
+                connector.FromOffsetX, connector.FromOffsetY, connector.FromSide,
+                connector.ToOffsetX, connector.ToOffsetY, connector.ToSide,
+                connector.Cells))
+            .ToList();
+
         if (module is not null)
         {
             await module.InvokeVoidAsync("startPastePreview",
@@ -341,6 +354,19 @@ public partial class GameGrid
         }
 
         SafeStateHasChanged();
+    }
+
+    /// <summary>
+    /// Called from the canvas module on right-click during a paste preview;
+    /// rotates the whole preview 90° clockwise.
+    /// </summary>
+    [JSInvokable]
+    public async Task OnPasteRightClicked()
+    {
+        if (!pastePreviewActive) return;
+
+        previewRotation = (previewRotation + 1) % 4;
+        await ApplyPreview();
     }
 
     /// <summary>
@@ -375,6 +401,8 @@ public partial class GameGrid
             blueprintPreviewActive = false;
             placementComponents = null;
             placementConnectors = null;
+            previewSource = null;
+            previewRotation = 0;
             if (module is not null) await module.InvokeVoidAsync("endPastePreview");
             await PushComponents();
             await PushConnectors();
@@ -404,6 +432,8 @@ public partial class GameGrid
         var wasBlueprint = blueprintPreviewActive;
         placementComponents = null;
         placementConnectors = null;
+        previewSource = null;
+        previewRotation = 0;
         blueprintPreviewActive = false;
 
         if (pastePreviewActive)
@@ -414,6 +444,22 @@ public partial class GameGrid
 
         if (wasBlueprint) await SelectedBlueprintChanged.InvokeAsync(null);
     }
+
+    /// <summary>
+    /// Wraps the clipboard in the blueprint shape so paste and blueprint
+    /// previews share the same rotation logic.
+    /// </summary>
+    private Blueprint BuildClipboardBlueprint() =>
+        new("Clipboard",
+            (copiedComponents ?? new List<CopiedComponent>())
+                .Select(component => new BlueprintComponent(component.Template, component.OffsetX, component.OffsetY))
+                .ToArray(),
+            (copiedConnectors ?? new List<CopiedConnector>())
+                .Select(connector => new BlueprintConnector(
+                    connector.FromOffsetX, connector.FromOffsetY, connector.FromSide,
+                    connector.ToOffsetX, connector.ToOffsetY, connector.ToSide,
+                    connector.Cells))
+                .ToArray());
 
     private object BuildClipboardPayload(
         List<CopiedComponent>? components, List<CopiedConnector>? connectors)

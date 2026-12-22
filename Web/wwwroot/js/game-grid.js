@@ -946,7 +946,8 @@ export function init(canvasElement, dotNetRef) {
     const onContextMenuEvent = (e) => {
         e.preventDefault();
         if (pastePreview) {
-            dotNet?.invokeMethodAsync("OnCancelPaste");
+            // Right-click turns the whole preview 90° clockwise.
+            dotNet?.invokeMethodAsync("OnPasteRightClicked");
             return;
         }
         const rect = canvas.getBoundingClientRect();
