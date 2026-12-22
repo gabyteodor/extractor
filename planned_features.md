@@ -10,3 +10,7 @@ Ideas noted for later - not scheduled and listed in capture order, not priority 
 - **Achievements** - e.g. "build a square", "build a cycle".
 - **Purge container** - empty/clear a container in one action.
 - **Bigger compound preview** - show the compound preview enlarged in a popup.
+- **Inert filter (IF)** - filters out compounds that do not have any open links.
+- **Link enhancer (LE)** - if there is a possible link between 2 atoms of the same compound, this creates it.
+- **Compound enricher (CE)** - upgrades an atom with a 0 electron side to a non-zero electron side. Has a chance of succeeding and a chance of breaking the compound.
+- **Splitter** - has 1 input and 2 outputs, permitting one container to have 2 outs.
