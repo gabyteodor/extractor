@@ -341,6 +341,12 @@ a.active::before {
     border-color: #ef4444;
 }
 
+.result.warning {
+    background: #451a03;
+    color: #fde68a;
+    border-color: #f59e0b;
+}
+
 /* ========================================
    Game Page: Grid + Toolbox
    ======================================== */

@@ -77,38 +77,151 @@ public partial class GameStateService
     }
 
     /// <summary>
-    /// Restores an inventory container to the first unoccupied cell in successive
-    /// square rings around the origin. Cells crossed by connectors are not buildable.
+    /// Moves the selected components from the grid into inventory, one slot each.
+    /// Locked components are skipped. Connectors attached to moved components are
+    /// removed permanently and are not stored. The move is all-or-nothing for the
+    /// unlocked components: nothing moves when the inventory cannot hold them all.
     /// </summary>
-    public bool TryRestoreContainer(int slotIndex, out (int X, int Y) position, out string? error)
+    /// <param name="positions">Grid positions of the selected components.</param>
+    /// <param name="movedCount">Number of components moved to inventory.</param>
+    /// <param name="skippedLocked">Number of selected components left on the grid because they are locked.</param>
+    /// <param name="removedConnectors">Number of connectors removed with the moved components.</param>
+    /// <param name="error">Failure reason, or null on success.</param>
+    /// <returns>true when at least one component was moved.</returns>
+    public bool TryStoreComponents(
+        IReadOnlyList<(int X, int Y)> positions,
+        out int movedCount,
+        out int skippedLocked,
+        out int removedConnectors,
+        out string? error)
+    {
+        movedCount = 0;
+        skippedLocked = 0;
+        removedConnectors = 0;
+        error = null;
+
+        if (positions is null || positions.Count == 0)
+        {
+            error = "No components selected";
+            return false;
+        }
+
+        lock (_syncRoot)
+        {
+            var components = new List<Component>();
+            var seen = new HashSet<(int X, int Y)>();
+            foreach (var position in positions)
+            {
+                if (!seen.Add(position)) continue;
+
+                var component = Grid.GetAt(position.X, position.Y);
+                if (component is null) continue;
+                if (component.IsLocked)
+                {
+                    skippedLocked++;
+                    continue;
+                }
+
+                components.Add(component);
+            }
+
+            if (components.Count == 0)
+            {
+                error = skippedLocked > 0
+                    ? "All selected components are locked"
+                    : "The selection no longer contains placed components";
+                return false;
+            }
+
+            var freeSlots = Inventory.Slots.Count(slot => slot.State == InventorySlotState.Empty);
+            if (components.Count > freeSlots)
+            {
+                error = $"Inventory has {freeSlots} free slot(s), but {components.Count} component(s) are selected";
+                return false;
+            }
+
+            var storedSlots = new List<int>(components.Count);
+            foreach (var component in components)
+            {
+                if (!Inventory.AddComponent(component, out var slotIndex))
+                {
+                    foreach (var storedSlot in storedSlots) Inventory.TryRemoveAt(storedSlot, out _);
+                    error = "Inventory is full";
+                    return false;
+                }
+
+                storedSlots.Add(slotIndex);
+            }
+
+            foreach (var component in components)
+            {
+                Grid.RemoveAt(component.Position.X, component.Position.Y);
+                removedConnectors += RemoveConnectorsTouching(component.Position.X, component.Position.Y);
+            }
+
+            movedCount = components.Count;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
+    /// Restores an inventory component to its original grid cell when that cell is
+    /// still free, otherwise to the first unoccupied cell in successive square rings
+    /// around the origin. Cells crossed by connectors are not buildable. The component
+    /// instance, its configuration and any stored contents are preserved.
+    /// </summary>
+    /// <param name="slotIndex">Zero-based inventory slot.</param>
+    /// <param name="position">The cell the component was restored to.</param>
+    /// <param name="originalPosition">The cell the component occupied when it was stored.</param>
+    /// <param name="usedOriginalLocation">Whether the original cell was free and reused.</param>
+    /// <param name="error">Failure reason, or null on success.</param>
+    public bool TryRestoreComponent(
+        int slotIndex,
+        out (int X, int Y) position,
+        out (int X, int Y) originalPosition,
+        out bool usedOriginalLocation,
+        out string? error)
     {
         position = default;
+        originalPosition = default;
+        usedOriginalLocation = false;
         error = null;
 
         lock (_syncRoot)
         {
-            if (Inventory.GetComponent(slotIndex) is not MatterContainer container)
+            if (Inventory.GetComponent(slotIndex) is not Component component)
             {
-                error = $"No container in inventory slot {slotIndex + 1}";
+                error = $"No component in inventory slot {slotIndex + 1}";
                 return false;
             }
 
-            var originalPosition = container.Position;
-            position = FindFirstEmptyCell();
-            container.Position = position;
-
-            if (!Grid.TryPlace(container))
+            originalPosition = component.Position;
+            if (IsCellAvailable(originalPosition))
             {
-                container.Position = originalPosition;
+                position = originalPosition;
+                usedOriginalLocation = true;
+            }
+            else
+            {
+                position = FindFirstEmptyCell();
+            }
+
+            component.Position = position;
+
+            if (!Grid.TryPlace(component))
+            {
+                component.Position = originalPosition;
                 error = "No empty grid cell is available";
                 return false;
             }
 
-            if (!Inventory.TryRemoveAt(slotIndex, out var removed) || !ReferenceEquals(removed, container))
+            if (!Inventory.TryRemoveAt(slotIndex, out var removed) || !ReferenceEquals(removed, component))
             {
                 Grid.RemoveAt(position.X, position.Y);
-                container.Position = originalPosition;
-                error = "The inventory slot changed before the container could be restored";
+                component.Position = originalPosition;
+                error = "The inventory slot changed before the component could be restored";
                 return false;
             }
         }
@@ -315,11 +428,16 @@ public partial class GameStateService
                 for (var x = -radius; x <= radius; x++)
                 {
                     if (Math.Max(Math.Abs(x), Math.Abs(y)) != radius) continue;
-                    if (Grid.IsOccupied(x, y)) continue;
-                    if (_connectors.Any(connector => connector.Cells.Contains((x, y)))) continue;
+                    if (!IsCellAvailable((x, y))) continue;
                     return (x, y);
                 }
             }
         }
     }
+
+    /// <summary>
+    /// A cell is available when no component occupies it and no connector path crosses it.
+    /// </summary>
+    private bool IsCellAvailable((int X, int Y) cell) =>
+        !Grid.IsOccupied(cell.X, cell.Y) && !_connectors.Any(connector => connector.Cells.Contains(cell));
 }

@@ -113,22 +113,24 @@ public class InventoryContainerHandlerTests
     }
 
     [Test]
-    public async Task RestoreContainerHandler_EmptyGrid_RestoresSameContainerAtOrigin()
+    public async Task RestoreComponentHandler_EmptyGrid_RestoresContainerAtOriginalLocation()
     {
         var state = new GameStateService();
         var matter = new Compound(new Atom(1, 2, 3, 4, 17));
         var container = FullContainer((5, 5), matter);
         container.Rotation = 90;
         state.Inventory.AddComponent(container);
-        var handler = new RestoreContainerHandler(state);
+        var handler = new RestoreComponentHandler(state);
 
-        var response = await handler.Handle(new RestoreContainerCommand(0), CancellationToken.None);
+        var response = await handler.Handle(new RestoreComponentCommand(0), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(response.Success, Is.True);
-            Assert.That((response.X, response.Y), Is.EqualTo((0, 0)));
-            Assert.That(state.Grid.GetAt(0, 0), Is.SameAs(container));
+            Assert.That((response.X, response.Y), Is.EqualTo((5, 5)));
+            Assert.That(response.UsedOriginalLocation, Is.True);
+            Assert.That((response.OriginalX, response.OriginalY), Is.EqualTo((5, 5)));
+            Assert.That(state.Grid.GetAt(5, 5), Is.SameAs(container));
             Assert.That(container.Rotation, Is.EqualTo(90));
             Assert.That(container.Items.Single().SameAs(matter), Is.True);
             Assert.That(state.Inventory.CurrentSlots, Is.EqualTo(0));
@@ -136,36 +138,60 @@ public class InventoryContainerHandlerTests
     }
 
     [Test]
-    public async Task RestoreContainerHandler_BlockedCells_UsesFirstAvailableCell()
+    public async Task RestoreComponentHandler_StoredEmitter_RestoresConfiguration()
+    {
+        var state = new GameStateService();
+        var emitter = new ElectronEmitter((5, 5));
+        emitter.Upgrade();
+        state.Inventory.AddComponent(emitter);
+        var handler = new RestoreComponentHandler(state);
+
+        var response = await handler.Handle(new RestoreComponentCommand(0), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.Success, Is.True);
+            Assert.That(state.Grid.GetAt(response.X, response.Y), Is.SameAs(emitter));
+            Assert.That(emitter.UpgradeLevel, Is.EqualTo(2));
+            Assert.That(response.UsedOriginalLocation, Is.True);
+            Assert.That(state.Inventory.CurrentSlots, Is.EqualTo(0));
+        });
+    }
+
+    [Test]
+    public async Task RestoreComponentHandler_OriginalCellOccupied_RestoresAtFirstAvailableCell()
     {
         var state = new GameStateService();
         state.Grid.TryPlace(new ElectronEmitter((0, 0)));
+        state.Grid.TryPlace(new ElectronEmitter((5, 5)));
         state.AddConnector(new Connector((0, 0), PortSide.Right, (2, 0), PortSide.Left, new[] { (-1, -1) }));
         state.Inventory.AddComponent(FullContainer((5, 5), new Compound(new Atom(4, 0, 0, 0, 5))));
-        var handler = new RestoreContainerHandler(state);
+        var handler = new RestoreComponentHandler(state);
 
-        var response = await handler.Handle(new RestoreContainerCommand(0), CancellationToken.None);
+        var response = await handler.Handle(new RestoreComponentCommand(0), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(response.Success, Is.True);
             Assert.That((response.X, response.Y), Is.EqualTo((0, -1)));
+            Assert.That(response.UsedOriginalLocation, Is.False);
+            Assert.That((response.OriginalX, response.OriginalY), Is.EqualTo((5, 5)));
             Assert.That(state.Grid.GetAt(0, -1), Is.InstanceOf<MatterContainer>());
         });
     }
 
     [Test]
-    public async Task RestoreContainerHandler_EmptySlot_ReturnsFailure()
+    public async Task RestoreComponentHandler_EmptySlot_ReturnsFailure()
     {
         var state = new GameStateService();
-        var handler = new RestoreContainerHandler(state);
+        var handler = new RestoreComponentHandler(state);
 
-        var response = await handler.Handle(new RestoreContainerCommand(3), CancellationToken.None);
+        var response = await handler.Handle(new RestoreComponentCommand(3), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(response.Success, Is.False);
-            Assert.That(response.Error, Is.EqualTo("No container in inventory slot 4"));
+            Assert.That(response.Error, Is.EqualTo("No component in inventory slot 4"));
             Assert.That(state.Grid.Count, Is.EqualTo(0));
         });
     }

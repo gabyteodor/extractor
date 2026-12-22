@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
+using System.Reflection;
 using InventoryPage = ElementalSynthesis.Web.Pages.Inventory;
 
 namespace ElementalSynthesis.Web.Tests;
@@ -60,6 +61,59 @@ public class InventoryPageTests
         Assert.That(html, Does.Contain("2 money"));
         Assert.That(html, Does.Contain("Sell for 2"));
         Assert.That(html, Does.Not.Contain("Sell for 0"));
+    }
+
+    [Test]
+    public async Task InventoryPage_StoredComponent_RendersRestoreAction()
+    {
+        var state = new GameStateService();
+        state.Inventory.AddComponent(new ElectronEmitter((2, 3)));
+
+        var html = await RenderPage(state);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(html, Does.Contain("Electron Emitter"));
+            Assert.That(html, Does.Contain("Stored component"));
+            Assert.That(html, Does.Contain("Restore to grid"));
+            Assert.That(html, Does.Not.Contain("Sell for"));
+        });
+    }
+
+    [Test]
+    public async Task InventoryPage_RestoreWhenOriginalCellOccupied_ShowsWarningWithRestoredLocation()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new ElectronEmitter((2, 3)));
+        state.Inventory.AddComponent(new ElectronEmitter((2, 3)));
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(state);
+        services.AddMediatR(configuration => configuration.RegisterServicesFromAssembly(typeof(GameStateService).Assembly));
+        await using var provider = services.BuildServiceProvider();
+
+        var page = new InventoryPage();
+        typeof(InventoryPage).GetProperty("GameState", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(page, state);
+        typeof(InventoryPage).GetProperty("Mediator", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(page, provider.GetRequiredService<IMediator>());
+
+        var restore = typeof(InventoryPage).GetMethod("RestoreComponent", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        await (Task)restore.Invoke(page, new object[] { 0 })!;
+
+        var warning = typeof(InventoryPage).GetField("operationWarning", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(page);
+        var result = typeof(InventoryPage).GetField("operationResult", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(page) as string;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(warning, Is.True);
+            Assert.That(result, Does.Contain("Warning"));
+            Assert.That(result, Does.Contain("(2, 3)"));
+            Assert.That(result, Does.Contain("(0, 0)"));
+        });
     }
 
     [Test]

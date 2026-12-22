@@ -462,6 +462,9 @@ The player has an inventory with **10 slots**. Inventory slot count is upgradeab
 ### 8.2 Components in Inventory
 Components (component types such as EE, CS, AP, EF, NF, EH, Rotator, Atom Mirror, Reverser) can be **bought** and stored in the player's inventory. Each component occupies **1 inventory slot**. Stored components are available for use when building or running schematics.
 
+- A grid selection (one component or an area selection) can be moved to inventory with the grid's move-to-inventory button. Connectors attached to moved components are permanently removed, not stored. Locked components stay on the grid.
+- Stored components can be restored from the Inventory page. Restore reuses the component's original grid cell when it is still available; otherwise it uses the first free cell and shows a warning with the location used.
+
 ### 8.3 Containers
 Inventory slots can hold **containers**. A container stores atoms and compounds; different element numbers may be mixed in one container.
 

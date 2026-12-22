@@ -29,6 +29,11 @@
             <button class="grid-zoom-btn" @onclick="OpenBlueprintDialog"
                     title="Save selection as blueprint" aria-label="Save selection as blueprint">&#128190;</button>
         }
+        @if (HasSelectedComponents)
+        {
+            <button class="grid-zoom-btn" @onclick="StoreSelectionInInventory"
+                    title="Move selection to inventory" aria-label="Move selection to inventory">&#128229;</button>
+        }
     </div>
     <div class="grid-hint">@HintText</div>
     @if (blueprintDialogOpen)

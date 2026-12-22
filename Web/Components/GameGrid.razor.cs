@@ -47,6 +47,59 @@ public partial class GameGrid
     }
 
     /// <summary>
+    /// Whether at least one placed component is selected, either individually or
+    /// through the area selection.
+    /// </summary>
+    private bool HasSelectedComponents => selectedInstances.Count > 0 || selectedInstance is not null;
+
+    /// <summary>
+    /// Moves the selected component(s) from the grid into inventory. Connectors
+    /// attached to moved components are removed permanently. Locked components are
+    /// skipped, and nothing moves when the inventory cannot hold every unlocked
+    /// component in the selection.
+    /// </summary>
+    public async Task StoreSelectionInInventory()
+    {
+        var positions = new List<(int X, int Y)>();
+        if (selectionMode && selectedInstances.Count > 0)
+        {
+            positions.AddRange(selectedInstances);
+        }
+        else if (selectedInstance is not null)
+        {
+            positions.Add(selectedInstance.Value);
+        }
+
+        if (positions.Count == 0) return;
+
+        var response = await Mediator.Send(new StoreComponentsCommand(positions));
+        if (!response.Success)
+        {
+            notice = response.Error;
+            SafeStateHasChanged();
+            return;
+        }
+
+        selectedInstances.Clear();
+        selectedConnectors.Clear();
+        selectedInstance = null;
+        selectedConnector = null;
+
+        notice = response.SkippedLocked > 0
+            ? $"Moved {response.MovedCount} component(s) to inventory; {response.SkippedLocked} locked component(s) stayed on the grid"
+            : $"Moved {response.MovedCount} component(s) to inventory";
+
+        await PushComponents();
+        await PushConnectors();
+        await PushInstance();
+        await PushSelectedInstances();
+        await PushSelectedConnectors();
+        await PushSelectedConnector();
+        await SelectedPositionChanged.InvokeAsync(null);
+        SafeStateHasChanged();
+    }
+
+    /// <summary>
     /// Whether a component, connector or area is selected and can be saved as a blueprint.
     /// </summary>
     private bool HasSavableSelection =>

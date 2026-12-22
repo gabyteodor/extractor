@@ -74,6 +74,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - 10-slot player inventory
 - Components buyable and storable (1 slot each)
 - Components consumed per schematic usage
+- ✅ Implemented: move the grid selection to inventory and restore stored components. Restore reuses the original cell when free; otherwise it uses the first free cell and shows a warning with the location used. Connectors are not stored.
 - **Deliverable**: Inventory system, component storage/retrieval
 
 **4.2 Money & Economy (Spec: Section 9)**

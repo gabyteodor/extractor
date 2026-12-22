@@ -74,6 +74,12 @@ Component	ID	Description
 Pattern Match	PM	Win-condition component; checks a compound against a target pattern (nucleus, electron, shape, cyclic, bound)
 Container	CON	Stores atoms/compounds (1 input + 1 output, any sides)
 
+Inventory (GAME_SPEC.md §8.2)
+
+- The grid's move-to-inventory button stores the current selection (one component or an area selection), 1 slot per component. Connectors attached to moved components are permanently removed; locked components stay on the grid.
+- The Inventory page lists stored components and containers. Restore reuses the original grid cell when it is available; otherwise it uses the first free cell and shows a warning with the location used.
+- Containers keep their stored atoms/compounds in inventory and can be sold from the Inventory page.
+
 Toolbox (GAME_SPEC.md §24)
 
 The Blueprints section lists saved groups of components. A blueprint keeps each component's configuration/upgrades and the connectors between them; placing it recreates fresh instances through the same path as paste.

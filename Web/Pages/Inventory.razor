@@ -9,7 +9,7 @@
 <div class="inventory-page">
     <div class="page-header">
         <h1><span class="page-icon">📦</span>Inventory</h1>
-        <p>Store full containers, sell their contents, or restore them to your factory.</p>
+        <p>Store components and containers, sell container contents, or restore them to your factory.</p>
     </div>
 
     <div class="inventory-resources">
@@ -20,7 +20,7 @@
 
     @if (operationResult is not null)
     {
-        <div class="result @(operationSucceeded ? "success" : "error")"
+        <div class="result @(operationSucceeded ? (operationWarning ? "warning" : "success") : "error")"
              role="@(operationSucceeded ? "status" : "alert")">
             @operationResult
         </div>
@@ -65,18 +65,6 @@
                         Contents value
                         <strong>@AtomMoneyCalculator.CalculateMoney(container).ToString("F0") money</strong>
                     </div>
-                    <div class="inventory-actions">
-                        <button class="inventory-restore" disabled="@busy"
-                                title="Restore to the first empty grid cell"
-                                @onclick="async () => await RestoreContainer(index)">
-                            Restore to grid
-                        </button>
-                        <button class="inventory-sell" disabled="@busy"
-                                title="Permanently sell the container and all of its contents"
-                                @onclick="async () => await SellContainer(index)">
-                            Sell for @AtomMoneyCalculator.CalculateMoney(container).ToString("F0")
-                        </button>
-                    </div>
                 }
                 else if (component is not null)
                 {
@@ -96,6 +84,25 @@
                         <p>Empty slot</p>
                     </div>
                 }
+
+                @if (component is not null)
+                {
+                    <div class="inventory-actions">
+                        <button class="inventory-restore" disabled="@busy"
+                                title="Restore to the grid, reusing the original location when it is free"
+                                @onclick="async () => await RestoreComponent(index)">
+                            Restore to grid
+                        </button>
+                        @if (component is MatterContainer storedContainer)
+                        {
+                            <button class="inventory-sell" disabled="@busy"
+                                    title="Permanently sell the container and all of its contents"
+                                    @onclick="async () => await SellContainer(index)">
+                                Sell for @AtomMoneyCalculator.CalculateMoney(storedContainer).ToString("F0")
+                            </button>
+                        }
+                    </div>
+                }
             </article>
         }
     </div>
@@ -104,18 +111,22 @@
 @code {
     private string? operationResult;
     private bool operationSucceeded;
+    private bool operationWarning;
     private bool busy;
 
     protected override void OnInitialized() => GameState.Changed += OnGameStateChanged;
 
-    private async Task RestoreContainer(int slotIndex)
+    private async Task RestoreComponent(int slotIndex)
     {
         await RunOperation(async () =>
         {
-            var response = await Mediator.Send(new RestoreContainerCommand(slotIndex));
+            var response = await Mediator.Send(new RestoreComponentCommand(slotIndex));
             operationSucceeded = response.Success;
+            operationWarning = response.Success && !response.UsedOriginalLocation;
             operationResult = response.Success
-                ? $"Container restored to grid cell ({response.X}, {response.Y}) with all contents intact."
+                ? response.UsedOriginalLocation
+                    ? $"Component restored to its original location ({response.X}, {response.Y})."
+                    : $"Warning: original location ({response.OriginalX}, {response.OriginalY}) is not available. Component restored to ({response.X}, {response.Y})."
                 : response.Error;
         });
     }
@@ -137,6 +148,7 @@
         if (busy) return;
         busy = true;
         operationResult = null;
+        operationWarning = false;
         try
         {
             await operation();
