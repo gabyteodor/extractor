@@ -504,6 +504,15 @@ public class TechTree
     }
 
     /// <summary>
+    /// Gets every tech node, for saving and restoring progress.
+    /// </summary>
+    /// <returns>All tech nodes in the tree.</returns>
+    public List<TechNode> GetAllNodes()
+    {
+        return _nodes.Values.ToList();
+    }
+
+    /// <summary>
     /// Gets all unlocked tech nodes.
     /// </summary>
     /// <returns>A list of unlocked tech nodes.</returns>

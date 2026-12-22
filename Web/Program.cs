@@ -52,12 +52,17 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddServerSideBlazor();
 
-// One game state per user, advanced by a single shared production loop.
+// One game state per user, restored from disk, advanced by a single shared production loop.
+builder.Services.AddSingleton<IGameSaveStore>(sp => new FileGameSaveStore(
+    Path.Combine(builder.Environment.ContentRootPath, "saves"),
+    sp.GetRequiredService<ILogger<FileGameSaveStore>>()));
+builder.Services.AddSingleton<GamePersistenceStatus>();
 builder.Services.AddSingleton<GameSessionManager>();
 builder.Services.AddScoped<PlayerContext>();
 builder.Services.AddScoped(sp => sp.GetRequiredService<GameSessionManager>()
     .GetOrCreate(sp.GetRequiredService<PlayerContext>().UserId));
 builder.Services.AddHostedService<ElementalSynthesis.Web.Services.GameLoopService>();
+builder.Services.AddHostedService<GamePersistenceService>();
 
 // UI settings are per circuit (per connected player), not global.
 builder.Services.AddScoped<ElementalSynthesis.Web.Services.GameSettings>();

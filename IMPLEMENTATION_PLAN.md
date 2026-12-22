@@ -194,6 +194,23 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - **Deliverable**: authenticated multi-user server with isolated game state
 - **Tests**: `Web.Tests` cover the session registry, session manager, player context, player session and activation service
 
+### Phase 7: Game Persistence (Spec: Section 11.1) ✅ Implemented
+**7.1 Snapshot format**
+- `GameSaveData` (Core) captures money, atoms, grid components, connectors, inventory and tech tree.
+- `GameSaveSerializer` round-trips components, stored matter and connectors to JSON.
+
+**7.2 Per-user saves**
+- `FileGameSaveStore` writes atomically to `Web/saves/{userId}.json` (runtime data, gitignored).
+- `GameSessionManager` restores a player's save on first access; `GamePersistenceService` autosaves every 10 seconds and on graceful shutdown.
+- `GamePersistenceStatus` drives the sidebar indicator (`Saving…` / `Loading…`) and the last-save/loaded times shown near sign-out.
+
+**7.3 Remaining**
+- In-flight component buffers are not restored yet (components restart idle).
+- Manual save slots and JSON export/import are not implemented.
+
+- **Deliverable**: close the game or restart the server and continue from the saved board
+- **Tests**: Core (serializer round-trip), Application (full state round-trip, corrupt save rejection) and Web (file store isolation, restore after restart)
+
 **6.4 Local test account (development only)**
 - Account: `test@test.com` - activated in the SQL Express development database.
 - Password reminder: `T1-8t`

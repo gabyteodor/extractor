@@ -18,7 +18,8 @@ instead of guessing.
   for ASP.NET Core Identity (accounts and activation). The Identity schema is
   created at startup with `EnsureCreated` until migrations are added. Game
   state is not stored in EF Core: each player's in-memory `GameStateService`
-  is owned by `GameSessionManager`; no `IDbContextFactory` is registered yet.
+  is owned by `GameSessionManager` and autosaved as JSON under
+  `Web/saves/{userId}.json`; no `IDbContextFactory` is registered yet.
 - **Authentication:** ASP.NET Core Identity is wired up in `Web/Program.cs`:
   cookie authentication, registration, six-digit account activation and
   login/logout pages under `Web/Pages/Account`. The game and its hub require

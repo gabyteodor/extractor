@@ -427,3 +427,7 @@ FodyWeavers.xsd
 
 # Saved blueprint library (runtime data)
 blueprints.json
+
+# Per-user runtime data (blueprints and game saves)
+Web/blueprints/
+Web/saves/

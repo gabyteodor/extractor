@@ -1,0 +1,164 @@
+// File: GameStatePersistenceTests.cs
+// Purpose: Unit tests for capturing and restoring a player's full game state.
+// Part of: Elemental Synthesis - Game Specification
+
+using ElementalSynthesis.Application.Services;
+using ElementalSynthesis.Core;
+using NUnit.Framework;
+
+namespace ElementalSynthesis.Application.Tests;
+
+[TestFixture]
+public class GameStatePersistenceTests
+{
+    [Test]
+    public void CaptureSave_RestoreSave_RoundTripsProgress()
+    {
+        var state = CreateRichState();
+
+        var save = state.CaptureSave();
+        // The snapshot must survive the on-disk JSON format too.
+        save = GameSaveSerializer.Deserialize(GameSaveSerializer.Serialize(save));
+        var restored = new GameStateService();
+
+        var result = restored.TryRestoreSave(save);
+
+        Assert.That(result, Is.True);
+        Assert.That(restored.Money, Is.EqualTo(state.Money));
+        Assert.That(restored.Atoms, Is.EqualTo(state.Atoms));
+        Assert.That(restored.Grid.Count, Is.EqualTo(state.Grid.Count));
+        Assert.That(restored.Connectors, Has.Count.EqualTo(state.Connectors.Count));
+
+        var restoredContainer = restored.Grid.GetAt(-3, 0) as MatterContainer;
+        Assert.That(restoredContainer, Is.Not.Null);
+        Assert.That(restoredContainer!.Count, Is.EqualTo(2));
+
+        Assert.That(restored.Inventory.CurrentSlots, Is.EqualTo(1));
+        var inventoryContainer = restored.Inventory.GetComponent(0) as MatterContainer;
+        Assert.That(inventoryContainer, Is.Not.Null);
+        Assert.That(inventoryContainer!.Count, Is.EqualTo(1));
+
+        Assert.That(restored.TechTree.GetNode("ee_unlock")!.IsPurchased, Is.True);
+        Assert.That(restored.TechTree.GetNode("ef_time_reduction")!.CurrentLevel, Is.EqualTo(3));
+        Assert.That(restored.Inventory.Slots, Has.Length.EqualTo(11));
+    }
+
+    [Test]
+    public void RestoreSave_AppliesTechDerivedTimeReduction()
+    {
+        var state = CreateRichState();
+        var restored = new GameStateService();
+
+        restored.TryRestoreSave(state.CaptureSave());
+
+        var filter = restored.Grid.Components.OfType<ElectronFilterComponent>().Single();
+        Assert.That(filter.TimeReductionLevel, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void TryRestoreSave_Null_ReturnsFalse()
+    {
+        var state = new GameStateService(includeStarterNetwork: true);
+
+        Assert.That(state.TryRestoreSave(null), Is.False);
+    }
+
+    [Test]
+    public void TryRestoreSave_CorruptComponent_LeavesStateUnchanged()
+    {
+        var state = new GameStateService(includeStarterNetwork: true) { Money = 99 };
+        var gridBefore = state.Grid.Count;
+        var badSave = new GameSaveData
+        {
+            GridComponents =
+            {
+                new GameSaveData.ComponentData { TypeId = "NOT_A_COMPONENT" }
+            }
+        };
+
+        var result = state.TryRestoreSave(badSave);
+
+        Assert.That(result, Is.False);
+        Assert.That(state.Money, Is.EqualTo(99));
+        Assert.That(state.Grid.Count, Is.EqualTo(gridBefore));
+    }
+
+    [Test]
+    public void TryRestoreSave_OverlappingComponents_LeavesStateUnchanged()
+    {
+        var state = new GameStateService(includeStarterNetwork: true) { Money = 99 };
+        var gridBefore = state.Grid.Count;
+        var save = new GameSaveData
+        {
+            GridComponents =
+            {
+                new GameSaveData.ComponentData { TypeId = "EE", X = 5, Y = 5 },
+                new GameSaveData.ComponentData { TypeId = "EE", X = 5, Y = 5 }
+            }
+        };
+
+        var result = state.TryRestoreSave(save);
+
+        Assert.That(result, Is.False);
+        Assert.That(state.Money, Is.EqualTo(99));
+        Assert.That(state.Grid.Count, Is.EqualTo(gridBefore));
+    }
+
+    [Test]
+    public void CaptureSave_EmptyState_ProducesEmptySnapshot()
+    {
+        var state = new GameStateService();
+
+        var save = state.CaptureSave();
+
+        Assert.That(save.GridComponents, Is.Empty);
+        Assert.That(save.InventorySlots, Is.All.Null);
+        Assert.That(save.InventorySlots, Is.Not.Empty);
+        Assert.That(save.Connectors, Is.Empty);
+        Assert.That(save.TechNodes, Is.Not.Empty);
+    }
+
+    [Test]
+    public void RestoreSave_EmptySnapshot_ClearsPreviousState()
+    {
+        var state = new GameStateService(includeStarterNetwork: true) { Money = 500 };
+
+        var result = state.TryRestoreSave(new GameSaveData());
+
+        Assert.That(result, Is.True);
+        Assert.That(state.Grid.Count, Is.Zero);
+        Assert.That(state.Money, Is.Zero);
+    }
+
+    private static GameStateService CreateRichState()
+    {
+        var state = new GameStateService(includeStarterNetwork: true)
+        {
+            Money = 1234.5,
+            Atoms = 42
+        };
+
+        state.TechTree.GetNode("ee_unlock")!.IsPurchased = true;
+        state.TechTree.GetNode("ee_unlock")!.IsUnlocked = true;
+        state.TechTree.GetNode("ef_time_reduction")!.IsPurchased = true;
+        state.TechTree.GetNode("ef_time_reduction")!.CurrentLevel = 3;
+        state.TechTree.GetNode("inventory11")!.IsPurchased = true;
+
+        var filter = new ElectronFilterComponent((-5, 0)) { TimeReductionLevel = 1 };
+        state.Grid.TryPlace(filter);
+
+        var container = new MatterContainer((-3, 0), capacity: 50);
+        container.TryAdd(new Compound(new Atom(1, 2, 3, 4, 17)));
+        container.TryAdd(new Compound(new Atom(0, 1, 0, 1, 8)));
+        state.Grid.TryPlace(container);
+
+        state.AddConnector(new Connector(
+            (0, 0), PortSide.Right, (-3, 0), PortSide.Left, new[] { (1, 0), (2, 0) }));
+
+        var inventoryContainer = new MatterContainer((0, 0), capacity: 50);
+        inventoryContainer.TryAdd(new Compound(new Atom(2, 0, 0, 0, 6)));
+        state.Inventory.AddComponent(inventoryContainer);
+
+        return state;
+    }
+}

@@ -601,7 +601,7 @@ schematic {
 | Grid | Infinite / procedural square grid, fixed cell size (e.g. 64×64 px) |
 | Input | Mouse (click/drag to place, rotate, connect); keyboard shortcuts |
 | State | One server-side `GameStateService` per player, scoped to the Blazor circuit and owned by `GameSessionManager`; many players share one server |
-| Save | **Server file system** persistence; JSON export/import |
+| Save | **Server file system** per-user JSON saves (autosave + resume); export/import not implemented yet |
 | Build | .NET SDK, Blazor Server app |
 | Messaging | **MediatR 12.x** (latest stable, MIT license, free via NuGet) — all user actions dispatched as commands/queries from Web → Application handlers |
 
@@ -609,10 +609,11 @@ No separate backend API needed for MVP — Blazor Server hosts game logic on the
 
 ### 11.1 Save / Load (Must-Have)
 
-- **Autosave** every N seconds and on major events (unlock, win).
-- **Manual save/load** slots.
-- Save format: JSON containing grid state (components, rotations, connections), unlocked tech, resources in buffers, camera position, and game clock.
-- **Storage: server file system** (Blazor Server persists save files server-side). Optional export/import as `.json` file.
+- **Autosave** every 10 seconds and on graceful server shutdown; each player has one save.
+- **Resume:** when a player connects, their session is restored from the save; a player with no save starts with the starter network.
+- Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), money, research atoms and tech-tree state. In-flight production buffers are not restored yet, so components restart idle.
+- **Storage: server file system** at `saves/{userId}.json` under the Web content root (Blazor Server persists save files server-side), written atomically. Manual save/load slots and export/import are not implemented yet.
+- The sidebar footer shows a live persistence indicator (`Saving…` / `Loading…`) and the time of the last save (plus when the save was last loaded).
 
 ---
 
@@ -1064,7 +1065,7 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 - `GameStateService` is scoped per Blazor circuit and resolved from `GameSessionManager` by the authenticated user id: grid, inventory, tech tree, money and atoms are per player.
 - `GameSettings` and the blueprint library are per player as well; blueprints persist at `blueprints/{userId}.json`.
 - The shared `GameLoopService` advances every player's production independently.
-- Game state is currently held in memory for the lifetime of the server process; durable per-user game saves use the save/load work in Section 11.1.
+- Game progress is autosaved per player to `saves/{userId}.json` every 10 seconds and on graceful shutdown, and restored when the player's session is first created (Section 11.1).
 
 ### 25.5 Identity Persistence
 - Accounts are stored with ASP.NET Core Identity in SQL Server through `ApplicationDbContext` (`AspNetUsers`, `AspNetRoles`, ...).

@@ -10,25 +10,61 @@ namespace ElementalSynthesis.Web.Services;
 /// <summary>
 /// Owns the per-user game states. Every account gets its own
 /// <see cref="GameStateService"/>; the shared production loop advances all of them.
+/// A session is restored from the player's save the first time it is requested.
 /// </summary>
 public sealed class GameSessionManager
 {
     /// <summary>
-    /// Money a newly created player starts with.
+    /// Money a brand-new player starts with.
     /// </summary>
     public const double StartingMoney = 10000;
 
     private readonly ConcurrentDictionary<string, GameStateService> _sessions =
         new(StringComparer.Ordinal);
+    private readonly IGameSaveStore _saveStore;
+    private readonly GamePersistenceStatus _status;
 
     /// <summary>
-    /// Gets the game state for a user, creating it on first access.
+    /// Creates the manager.
+    /// </summary>
+    public GameSessionManager(IGameSaveStore saveStore, GamePersistenceStatus status)
+    {
+        _saveStore = saveStore;
+        _status = status;
+    }
+
+    /// <summary>
+    /// Gets the game state for a user, restoring their save or creating a new
+    /// starter game on first access.
     /// </summary>
     public GameStateService GetOrCreate(string userId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
-        return _sessions.GetOrAdd(userId, _ =>
-            new GameStateService(includeStarterNetwork: true) { Money = StartingMoney });
+
+        return _sessions.GetOrAdd(userId, id =>
+        {
+            _status.BeginLoad(id);
+            try
+            {
+                var state = new GameStateService();
+                var save = _saveStore.Load(id);
+                if (save is not null && state.TryRestoreSave(save))
+                {
+                    _status.EndLoad(id, save.SavedAt);
+                    return state;
+                }
+
+                state.InitializeStarterNetwork();
+                state.Money = StartingMoney;
+                _status.EndLoad(id, null);
+                return state;
+            }
+            catch
+            {
+                _status.EndLoad(id, null);
+                throw;
+            }
+        });
     }
 
     /// <summary>

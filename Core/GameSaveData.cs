@@ -1,0 +1,261 @@
+// File: GameSaveData.cs
+// Purpose: JSON-friendly snapshot of one player's durable game progress.
+// Part of: Elemental Synthesis - Game Specification
+
+using System;
+using System.Collections.Generic;
+
+namespace ElementalSynthesis.Core;
+
+/// <summary>
+/// Durable state of one player's game: money, research atoms, the placed grid,
+/// connectors, inventory and tech tree. Runtime buffers (in-flight processing)
+/// are not part of the snapshot.
+/// </summary>
+public sealed class GameSaveData
+{
+    /// <summary>The save format version written by this build.</summary>
+    public const int CurrentVersion = 1;
+
+    /// <summary>The save format version.</summary>
+    public int Version { get; set; } = CurrentVersion;
+
+    /// <summary>When the snapshot was taken (UTC).</summary>
+    public DateTimeOffset SavedAt { get; set; }
+
+    /// <summary>The player's money balance.</summary>
+    public double Money { get; set; }
+
+    /// <summary>The player's research atom count.</summary>
+    public double Atoms { get; set; }
+
+    /// <summary>Components placed on the grid.</summary>
+    public List<ComponentData> GridComponents { get; set; } = new();
+
+    /// <summary>Connectors between placed components.</summary>
+    public List<ConnectorData> Connectors { get; set; } = new();
+
+    /// <summary>Inventory slots, in order; null entries are empty slots.</summary>
+    public List<ComponentData?> InventorySlots { get; set; } = new();
+
+    /// <summary>Saved tech tree node state.</summary>
+    public List<TechNodeData> TechNodes { get; set; } = new();
+
+    /// <summary>One saved component and its configuration.</summary>
+    public sealed class ComponentData
+    {
+        /// <summary>Catalog type id (for example "EE" or "CON").</summary>
+        public string TypeId { get; set; } = string.Empty;
+
+        /// <summary>Grid X position.</summary>
+        public int X { get; set; }
+
+        /// <summary>Grid Y position.</summary>
+        public int Y { get; set; }
+
+        /// <summary>Rotation in degrees.</summary>
+        public int Rotation { get; set; }
+
+        /// <summary>Component tier.</summary>
+        public int Tier { get; set; }
+
+        /// <summary>Maximum number of connectors.</summary>
+        public int MaxConnectors { get; set; }
+
+        /// <summary>Input port counts per side.</summary>
+        public PortData Inputs { get; set; } = new();
+
+        /// <summary>Output port counts per side.</summary>
+        public PortData Outputs { get; set; } = new();
+
+        /// <summary>Whether the player locked the component.</summary>
+        public bool IsLocked { get; set; }
+
+        /// <summary>Electron Emitter upgrade level.</summary>
+        public int UpgradeLevel { get; set; } = 1;
+
+        /// <summary>Core Stabilizer element (nucleus number) produced.</summary>
+        public int ElementType { get; set; } = 1;
+
+        /// <summary>Core Stabilizer output side as a <see cref="PortSide"/> value.</summary>
+        public int OutputSide { get; set; }
+
+        /// <summary>Global time-reduction level applied to timed components.</summary>
+        public int TimeReductionLevel { get; set; }
+
+        /// <summary>Filter condition mode (any/exact/less/more).</summary>
+        public string Mode { get; set; } = "any";
+
+        /// <summary>Filter condition value.</summary>
+        public int Value { get; set; }
+
+        /// <summary>Compound Shape Filter expected width.</summary>
+        public int Width { get; set; } = 1;
+
+        /// <summary>Compound Shape Filter expected height.</summary>
+        public int Height { get; set; } = 1;
+
+        /// <summary>Electron Filter top-side mode.</summary>
+        public string TopMode { get; set; } = "any";
+
+        /// <summary>Electron Filter right-side mode.</summary>
+        public string RightMode { get; set; } = "any";
+
+        /// <summary>Electron Filter bottom-side mode.</summary>
+        public string BottomMode { get; set; } = "any";
+
+        /// <summary>Electron Filter left-side mode.</summary>
+        public string LeftMode { get; set; } = "any";
+
+        /// <summary>Electron Filter top-side value.</summary>
+        public int TopValue { get; set; }
+
+        /// <summary>Electron Filter right-side value.</summary>
+        public int RightValue { get; set; }
+
+        /// <summary>Electron Filter bottom-side value.</summary>
+        public int BottomValue { get; set; }
+
+        /// <summary>Electron Filter left-side value.</summary>
+        public int LeftValue { get; set; }
+
+        /// <summary>Rotator direction (clockwise/counterclockwise).</summary>
+        public string Direction { get; set; } = "clockwise";
+
+        /// <summary>Matter Container capacity.</summary>
+        public int Capacity { get; set; } = 50;
+
+        /// <summary>Matter Container contents, oldest first.</summary>
+        public List<MatterData> Items { get; set; } = new();
+
+        /// <summary>Pattern Match pattern type as a <see cref="Core.PatternType"/> value.</summary>
+        public int PatternType { get; set; }
+
+        /// <summary>Pattern Match target value.</summary>
+        public int TargetValue { get; set; }
+    }
+
+    /// <summary>Per-side port counts.</summary>
+    public sealed class PortData
+    {
+        /// <summary>Ports on the top side.</summary>
+        public int Top { get; set; }
+
+        /// <summary>Ports on the right side.</summary>
+        public int Right { get; set; }
+
+        /// <summary>Ports on the bottom side.</summary>
+        public int Bottom { get; set; }
+
+        /// <summary>Ports on the left side.</summary>
+        public int Left { get; set; }
+    }
+
+    /// <summary>A stored atom or compound.</summary>
+    public sealed class MatterData
+    {
+        /// <summary>Formal notation of the matter.</summary>
+        public string Notation { get; set; } = "*";
+
+        /// <summary>Atoms and their compound-local positions.</summary>
+        public List<AtomData> Atoms { get; set; } = new();
+
+        /// <summary>Bonds between atoms.</summary>
+        public List<BondData> Bonds { get; set; } = new();
+    }
+
+    /// <summary>One atom inside a compound.</summary>
+    public sealed class AtomData
+    {
+        /// <summary>Compound-local X position.</summary>
+        public int X { get; set; }
+
+        /// <summary>Compound-local Y position.</summary>
+        public int Y { get; set; }
+
+        /// <summary>Nucleus number.</summary>
+        public int NucleusNumber { get; set; }
+
+        /// <summary>Electrons on the top side.</summary>
+        public int Top { get; set; }
+
+        /// <summary>Electrons on the right side.</summary>
+        public int Right { get; set; }
+
+        /// <summary>Electrons on the bottom side.</summary>
+        public int Bottom { get; set; }
+
+        /// <summary>Electrons on the left side.</summary>
+        public int Left { get; set; }
+    }
+
+    /// <summary>One bond between two atoms.</summary>
+    public sealed class BondData
+    {
+        /// <summary>X of the first atom.</summary>
+        public int FromX { get; set; }
+
+        /// <summary>Y of the first atom.</summary>
+        public int FromY { get; set; }
+
+        /// <summary>X of the second atom.</summary>
+        public int ToX { get; set; }
+
+        /// <summary>Y of the second atom.</summary>
+        public int ToY { get; set; }
+
+        /// <summary>Bond strength.</summary>
+        public int Strength { get; set; }
+    }
+
+    /// <summary>A connector and its routed path.</summary>
+    public sealed class ConnectorData
+    {
+        /// <summary>X of the source port.</summary>
+        public int FromX { get; set; }
+
+        /// <summary>Y of the source port.</summary>
+        public int FromY { get; set; }
+
+        /// <summary>Source side as a <see cref="PortSide"/> value.</summary>
+        public int FromSide { get; set; }
+
+        /// <summary>X of the target port.</summary>
+        public int ToX { get; set; }
+
+        /// <summary>Y of the target port.</summary>
+        public int ToY { get; set; }
+
+        /// <summary>Target side as a <see cref="PortSide"/> value.</summary>
+        public int ToSide { get; set; }
+
+        /// <summary>Empty cells the connector is routed through.</summary>
+        public List<CellData> Cells { get; set; } = new();
+    }
+
+    /// <summary>One routed connector cell.</summary>
+    public sealed class CellData
+    {
+        /// <summary>Cell X coordinate.</summary>
+        public int X { get; set; }
+
+        /// <summary>Cell Y coordinate.</summary>
+        public int Y { get; set; }
+    }
+
+    /// <summary>Saved state of one tech tree node.</summary>
+    public sealed class TechNodeData
+    {
+        /// <summary>Tech node identifier.</summary>
+        public string Id { get; set; } = string.Empty;
+
+        /// <summary>Whether the node is unlocked.</summary>
+        public bool IsUnlocked { get; set; }
+
+        /// <summary>Whether the node has been purchased.</summary>
+        public bool IsPurchased { get; set; }
+
+        /// <summary>Current upgrade level for repeatable nodes.</summary>
+        public int CurrentLevel { get; set; }
+    }
+}

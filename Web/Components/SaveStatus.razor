@@ -1,0 +1,45 @@
+@implements IDisposable
+@inject PlayerContext Player
+@inject GamePersistenceStatus Persistence
+
+<div class="save-status" title="Autosave runs every 10 seconds and when the server stops.">
+    <span class="save-dot @(_status.IsBusy ? "active" : string.Empty)"></span>
+    <span class="save-status-text">@Label</span>
+</div>
+@if (_status.LastLoadedAt is not null)
+{
+    <div class="save-status-sub">Loaded @Format(_status.LastLoadedAt)</div>
+}
+
+@code {
+    private string? _userId;
+    private PlayerSaveStatus _status = new(null, null, false, false);
+
+    protected override void OnInitialized()
+    {
+        _userId = Player.UserId;
+        _status = Persistence.Get(_userId);
+        Persistence.Changed += OnStatusChanged;
+    }
+
+    private void OnStatusChanged(object? sender, string userId)
+    {
+        if (!string.Equals(userId, _userId, StringComparison.Ordinal)) return;
+
+        _status = Persistence.Get(userId);
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private string Label => _status switch
+    {
+        { IsSaving: true } => "Saving…",
+        { IsLoading: true } => "Loading…",
+        { LastSavedAt: not null } => $"Saved {Format(_status.LastSavedAt)}",
+        _ => "Not saved yet"
+    };
+
+    private static string Format(DateTimeOffset? value) =>
+        value?.ToLocalTime().ToString("HH:mm:ss") ?? "-";
+
+    public void Dispose() => Persistence.Changed -= OnStatusChanged;
+}

@@ -70,6 +70,14 @@ public class ComponentGrid
     }
 
     /// <summary>
+    /// Removes every placed component.
+    /// </summary>
+    public void Clear()
+    {
+        lock (_syncRoot) _cells.Clear();
+    }
+
+    /// <summary>
     /// Removes the component at a cell.
     /// </summary>
     public bool RemoveAt(int x, int y)
