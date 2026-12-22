@@ -143,7 +143,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 5. Check overlaps:
    - Atom overlaps: same grid cell occupied
    - Link overlaps: same atom pairing from both compounds
-6. Collect valid combinations, pick random
+6. Collect valid combinations, pick one uniformly at random (the matched electron count does not weight the choice)
 
 **Positioning Rules Confirmed**:
 - A top→B bottom: place B "under" A (B's bottom ↔ A's top)

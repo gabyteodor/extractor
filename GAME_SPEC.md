@@ -342,13 +342,12 @@ component {
      - Translate the 2nd compound with the found atom 1 unit down in the grid, under the current atom
      - If the 2 structures have **no overlaps**, then they can link together — any overlap discards that possibility
      - Continue for all atoms in the 1st compound
-     - At the end, **pick a random combination** from the successful links
-     - (TODO later: weighting on success based on number of electrons)
+     - At the end, **pick one combination uniformly at random** from the successful links; the matched electron count does not weight the choice
 
 **CF Implementation:**
 - Only translations of the second compound are tried; sides already used by a bond are never reused, and placements where atoms overlap are rejected.
 - The initiating atom pair forms one bond whose strength equals the matched electron count; all existing bonds inside both compounds are preserved.
-- If several placements are valid, one is chosen at random. If none is valid, both compounds are discarded.
+- If several placements are valid, one is chosen uniformly at random, regardless of the matched electron count. If none is valid, both compounds are discarded.
 
 ### 4.7 Transformation Components
 
@@ -775,7 +774,7 @@ The game state lives in a server-side `GameStateService` per player. `GameSessio
 
 **Example request flow:**
 1. User clicks "place component" in Blazor UI.
-2. Web builds `PlaceComponentCommand { ComponentTypeId, X, Y, Rotation }`.
+2. Web builds `PlaceComponentCommand { ComponentTypeId, X, Y }`.
 3. `IMediator.Send(command)` routes to `PlaceComponentHandler : IRequestHandler<PlaceComponentCommand, Unit>` in Application.
 4. Handler validates against Core domain rules, mutates game state, returns result.
 
