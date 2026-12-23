@@ -34,7 +34,8 @@ public partial class GameStateService
                     .ToList(),
                 TechNodes = TechTree.GetAllNodes()
                     .Select(GameSaveSerializer.CaptureTechNode)
-                    .ToList()
+                    .ToList(),
+                Atlas = Atlas.CaptureData()
             };
         }
     }
@@ -97,6 +98,8 @@ public partial class GameStateService
 
             Money = data.Money;
             Atoms = data.Atoms;
+
+            Atlas.Restore(data.Atlas);
 
             // Reset the inventory, then resize it to what the restored tech allows.
             for (var index = 0; index < Inventory.Slots.Length; index++)

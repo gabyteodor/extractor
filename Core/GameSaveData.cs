@@ -41,6 +41,44 @@ public sealed class GameSaveData
     /// <summary>Saved tech tree node state.</summary>
     public List<TechNodeData> TechNodes { get; set; } = new();
 
+    /// <summary>Saved exploration atlas state.</summary>
+    public AtlasData Atlas { get; set; } = new();
+
+    /// <summary>Saved atlas nodes. Old saves have no atlas and start fresh.</summary>
+    public sealed class AtlasData
+    {
+        /// <summary>Every node known to the player (revealed or explored).</summary>
+        public List<AtlasNodeData> Nodes { get; set; } = new();
+    }
+
+    /// <summary>One saved atlas node, its rarity and its (possibly claimed) prize.</summary>
+    public sealed class AtlasNodeData
+    {
+        /// <summary>Node X coordinate.</summary>
+        public int X { get; set; }
+
+        /// <summary>Node Y coordinate.</summary>
+        public int Y { get; set; }
+
+        /// <summary>Rarity as an <see cref="AtlasRarity"/> value.</summary>
+        public int Rarity { get; set; }
+
+        /// <summary>Whether the node is visible to the player.</summary>
+        public bool IsRevealed { get; set; }
+
+        /// <summary>Whether the node has been visited and its prize taken.</summary>
+        public bool IsExplored { get; set; }
+
+        /// <summary>Prize kind as an <see cref="AtlasPrizeType"/> value, or -1 for no prize.</summary>
+        public int PrizeType { get; set; } = -1;
+
+        /// <summary>Money granted by a money prize.</summary>
+        public double PrizeMoney { get; set; }
+
+        /// <summary>Future payload for non-money prizes.</summary>
+        public string PrizeDetail { get; set; } = string.Empty;
+    }
+
     /// <summary>One saved component and its configuration.</summary>
     public sealed class ComponentData
     {

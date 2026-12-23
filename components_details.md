@@ -82,6 +82,12 @@ Inventory (GAME_SPEC.md §8.2)
 - The Inventory page lists stored components and containers. Restore reuses the original grid cell when it is available; otherwise it uses the first free cell and shows a warning with the location used.
 - Containers keep their stored atoms/compounds in inventory and can be sold from the Inventory page.
 
+Atlas (GAME_SPEC.md §6.2)
+
+- The Atlas page shows an 11×11 pannable viewport of the infinite grid. Nodes within Manhattan distance 4 of an explored node are revealed: their rarity is visible but their prize stays hidden until explored.
+- Exploring a revealed node orthogonally adjacent to an explored one costs 100 × Manhattan distance money and claims its prize. Money prizes are added to the balance; power-up, upgrade, compound and special prizes are placeholders until their systems exist.
+- Rarity is fixed where both coordinates are multiples of 5/10/50/100 (Rare/Epic/Legendary/Mythic); other nodes roll 1/4/15/30/50 per 100 on reveal. Revealed/explored nodes and their prizes are saved with the player's progress.
+
 Toolbox (GAME_SPEC.md §24)
 
 The Blueprints section lists saved groups of components. A blueprint keeps each component's configuration/upgrades and the connectors between them; placing it recreates fresh instances through the same path as paste.

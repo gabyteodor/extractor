@@ -1,0 +1,342 @@
+.atlas-page {
+    max-width: 1280px;
+    margin: 0 auto;
+}
+
+.atlas-resources {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid #1e293b;
+    border-radius: 12px;
+    background: #111827;
+    color: #cbd5e1;
+    box-shadow: 0 4px 20px -6px rgba(0, 0, 0, 0.4);
+}
+
+.atlas-resources strong {
+    color: #f8fafc;
+}
+
+.atlas-game-link {
+    margin-left: auto;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    color: #93c5fd;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.atlas-game-link:hover {
+    border-color: #60a5fa;
+    background: rgba(59, 130, 246, 0.1);
+}
+
+.atlas-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 1rem;
+    align-items: start;
+}
+
+@media (max-width: 900px) {
+    .atlas-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.atlas-map-panel {
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid #1e293b;
+    border-radius: 12px;
+    background: #111827;
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.5);
+}
+
+.atlas-map-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 0.875rem;
+}
+
+.atlas-pan {
+    display: flex;
+    gap: 0.25rem;
+}
+
+.atlas-pan button,
+.atlas-origin-button {
+    min-width: 2rem;
+    padding: 0.3rem 0.55rem;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    background: #0f172a;
+    color: #cbd5e1;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.atlas-pan button:hover,
+.atlas-origin-button:hover {
+    border-color: #60a5fa;
+    color: #f8fafc;
+    background: rgba(59, 130, 246, 0.12);
+}
+
+.atlas-view-label {
+    color: #94a3b8;
+    font-size: 0.85rem;
+}
+
+.atlas-origin-button {
+    margin-left: auto;
+    font-size: 0.85rem;
+}
+
+.atlas-map {
+    display: grid;
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+    gap: 4px;
+}
+
+.atlas-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    background: #0b1120;
+    color: #e2e8f0;
+    font-size: 0.9rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.atlas-cell:disabled {
+    cursor: default;
+}
+
+.atlas-cell.hidden {
+    border-color: #162033;
+    background: #0b1120;
+    opacity: 0.55;
+}
+
+.atlas-cell.rarity-normal {
+    --rarity: #94a3b8;
+}
+
+.atlas-cell.rarity-rare {
+    --rarity: #3b82f6;
+}
+
+.atlas-cell.rarity-epic {
+    --rarity: #a855f7;
+}
+
+.atlas-cell.rarity-legendary {
+    --rarity: #f59e0b;
+}
+
+.atlas-cell.rarity-mythic {
+    --rarity: #ef4444;
+}
+
+.atlas-cell.revealed {
+    border-color: var(--rarity);
+    background: #172131;
+}
+
+.atlas-cell.revealed .atlas-cell-mark {
+    color: var(--rarity);
+}
+
+.atlas-cell.revealed:hover {
+    background: #1f2d44;
+}
+
+.atlas-cell.explorable {
+    box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.4);
+}
+
+.atlas-cell.explored {
+    border-color: #22c55e;
+    background: rgba(34, 197, 94, 0.14);
+}
+
+.atlas-cell.explored .atlas-cell-mark {
+    color: #22c55e;
+}
+
+.atlas-cell.origin {
+    border-color: #facc15;
+    background: rgba(250, 204, 21, 0.14);
+}
+
+.atlas-cell.origin .atlas-cell-mark {
+    color: #facc15;
+}
+
+.atlas-cell.selected {
+    outline: 2px solid #f8fafc;
+    outline-offset: 1px;
+}
+
+.atlas-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 0.875rem;
+    color: #94a3b8;
+    font-size: 0.75rem;
+}
+
+.atlas-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.atlas-legend-item::before {
+    content: "";
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 2px;
+    background: currentColor;
+}
+
+.atlas-legend-item.rarity-normal {
+    color: #94a3b8;
+}
+
+.atlas-legend-item.rarity-rare {
+    color: #3b82f6;
+}
+
+.atlas-legend-item.rarity-epic {
+    color: #a855f7;
+}
+
+.atlas-legend-item.rarity-legendary {
+    color: #f59e0b;
+}
+
+.atlas-legend-item.rarity-mythic {
+    color: #ef4444;
+}
+
+.atlas-legend-explored {
+    color: #22c55e;
+}
+
+.atlas-legend-hidden {
+    color: #475569;
+}
+
+.atlas-details {
+    padding: 1rem;
+    border: 1px solid #1e293b;
+    border-radius: 12px;
+    background: #111827;
+    color: #cbd5e1;
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.5);
+}
+
+.atlas-details-title {
+    margin: 0 0 0.75rem;
+    color: #f8fafc;
+    font-size: 1.05rem;
+}
+
+.atlas-details-rarity {
+    display: inline-block;
+    margin: 0 0 0.75rem;
+    padding: 0.15rem 0.55rem;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+
+.atlas-details-rarity.rarity-normal {
+    color: #94a3b8;
+}
+
+.atlas-details-rarity.rarity-rare {
+    color: #3b82f6;
+}
+
+.atlas-details-rarity.rarity-epic {
+    color: #a855f7;
+}
+
+.atlas-details-rarity.rarity-legendary {
+    color: #f59e0b;
+}
+
+.atlas-details-rarity.rarity-mythic {
+    color: #ef4444;
+}
+
+.atlas-details-line {
+    margin: 0.35rem 0;
+    font-size: 0.9rem;
+}
+
+.atlas-details-prize span {
+    color: #64748b;
+    font-weight: 800;
+}
+
+.atlas-details-hint {
+    margin: 0.5rem 0;
+    color: #64748b;
+    font-size: 0.85rem;
+}
+
+.atlas-explore-button {
+    width: 100%;
+    margin-top: 0.875rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid #22c55e;
+    border-radius: 8px;
+    background: rgba(34, 197, 94, 0.12);
+    color: #86efac;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.atlas-explore-button:hover {
+    background: rgba(34, 197, 94, 0.22);
+}
+
+.atlas-prize {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-top: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    background: #0f172a;
+}
+
+.atlas-prize-label {
+    color: #64748b;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.atlas-prize-value {
+    color: #f8fafc;
+    font-weight: 700;
+}

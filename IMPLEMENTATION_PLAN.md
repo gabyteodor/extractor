@@ -238,7 +238,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 **M9**: Connections & transformation (Rotator, Atom Mirror, Reverser)
 **M10**: Recipes & synthesis
 **M11**: Tech tree with inventory/container upgrades + money costs
-**M12**: Exploration (map ruins, data samples)
+**M12**: Exploration - infinite atlas grid with fixed/rolled rarities, hidden prizes, reveal/explore rules and save/load ✅ Implemented
 **M13**: Win condition (Pattern Match component) ✅ Implemented
 **M14**: Save/load (JSON export/inventory/container/money state)
 **M15**: Logging pipelines (MediatR behaviors)

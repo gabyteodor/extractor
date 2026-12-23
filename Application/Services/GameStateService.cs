@@ -35,6 +35,11 @@ public partial class GameStateService
     public TechTree TechTree { get; } = new();
 
     /// <summary>
+    /// The player's exploration atlas.
+    /// </summary>
+    public Atlas Atlas { get; } = new();
+
+    /// <summary>
     /// The server-wide win compound shared by every player.
     /// </summary>
     public WinCondition WinCondition { get; }

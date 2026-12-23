@@ -1,0 +1,213 @@
+@page "/atlas"
+@attribute [Authorize]
+@inject IMediator Mediator
+@inject GameStateService GameState
+@implements IDisposable
+
+<PageTitle>Atlas - Elemental Synthesis</PageTitle>
+
+<div class="atlas-page">
+    <div class="page-header">
+        <h1><span class="page-icon">🗺️</span>Atlas</h1>
+        <p>Explore the infinite grid around the origin. Rarer nodes hide bigger prizes.</p>
+    </div>
+
+    <div class="atlas-resources">
+        <span>Money: <strong>@GameState.Money.ToString("F0")</strong></span>
+        <span>Explored: <strong>@GameState.Atlas.ExploredCount</strong></span>
+        <span>Revealed: <strong>@GameState.Atlas.RevealedCount</strong></span>
+        <NavLink href="game" class="atlas-game-link">Open game</NavLink>
+    </div>
+
+    @if (resultMessage is not null)
+    {
+        <div class="result @(resultSucceeded ? "success" : "error")" role="@(resultSucceeded ? "status" : "alert")">
+            @resultMessage
+        </div>
+    }
+
+    <div class="atlas-layout">
+        <section class="atlas-map-panel">
+            <div class="atlas-map-toolbar">
+                <div class="atlas-pan">
+                    <button type="button" @onclick="() => Pan(0, 1)" title="Pan up">↑</button>
+                    <button type="button" @onclick="() => Pan(-1, 0)" title="Pan left">←</button>
+                    <button type="button" @onclick="() => Pan(1, 0)" title="Pan right">→</button>
+                    <button type="button" @onclick="() => Pan(0, -1)" title="Pan down">↓</button>
+                </div>
+                <span class="atlas-view-label">View centred on (@centerX, @centerY)</span>
+                <button type="button" class="atlas-origin-button" @onclick="CenterOnOrigin">Origin</button>
+            </div>
+
+            <div class="atlas-map" role="grid" aria-label="Atlas map">
+                @for (var y = centerY + ViewRadius; y >= centerY - ViewRadius; y--)
+                {
+                    @for (var x = centerX - ViewRadius; x <= centerX + ViewRadius; x++)
+                    {
+                        var cellX = x;
+                        var cellY = y;
+                        var node = GameState.Atlas.GetNode(cellX, cellY);
+                        var revealed = node?.IsRevealed == true;
+                        var explored = node?.IsExplored == true;
+                        var explorable = revealed && !explored && GameState.Atlas.IsAdjacentToExplored(cellX, cellY);
+                        <button type="button"
+                                class="atlas-cell @CellClass(node, explored, revealed, explorable) @(IsSelected(cellX, cellY) ? "selected" : "")"
+                                disabled="@(!revealed)"
+                                title="@CellTitle(node)"
+                                @onclick="() => Select(cellX, cellY)">
+                            @if (cellX == 0 && cellY == 0)
+                            {
+                                <span class="atlas-cell-mark">★</span>
+                            }
+                            else if (explored)
+                            {
+                                <span class="atlas-cell-mark">✓</span>
+                            }
+                            else if (revealed)
+                            {
+                                <span class="atlas-cell-mark">?</span>
+                            }
+                        </button>
+                    }
+                }
+            </div>
+
+            <div class="atlas-legend">
+                @foreach (var rarity in Enum.GetValues<AtlasRarity>())
+                {
+                    <span class="atlas-legend-item @RarityClass(rarity)">@rarity</span>
+                }
+                <span class="atlas-legend-item atlas-legend-explored">Explored</span>
+                <span class="atlas-legend-item atlas-legend-hidden">Uncharted</span>
+            </div>
+        </section>
+
+        <aside class="atlas-details">
+            @if (selected is null)
+            {
+                <p class="atlas-details-hint">Select a node on the map to inspect it.</p>
+            }
+            else
+            {
+                var position = selected.Value;
+                var node = GameState.Atlas.GetNode(position.X, position.Y);
+                <h2 class="atlas-details-title">Node (@position.X, @position.Y)</h2>
+
+                @if (node is null || !node.IsRevealed)
+                {
+                    <p class="atlas-details-hint">Uncharted area. Expand your explored area to reveal it.</p>
+                }
+                else if (node.IsExplored)
+                {
+                    <p class="atlas-details-rarity @RarityClass(node.Rarity)">@node.Rarity</p>
+                    <p class="atlas-details-line">Explored</p>
+                    @if (node.Prize is not null)
+                    {
+                        <div class="atlas-prize">
+                            <span class="atlas-prize-label">Prize</span>
+                            <span class="atlas-prize-value">@node.Prize.Describe()</span>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="atlas-details-rarity @RarityClass(node.Rarity)">@node.Rarity</p>
+                    <p class="atlas-details-line">Distance from origin: @GameState.Atlas.GetDistance(position.X, position.Y)</p>
+                    <p class="atlas-details-line">Explore cost: @GameState.Atlas.GetExploreCost(position.X, position.Y).ToString("F0") money</p>
+                    <p class="atlas-details-line atlas-details-prize">Prize: <span>???</span></p>
+
+                    @if (GameState.Atlas.IsAdjacentToExplored(position.X, position.Y))
+                    {
+                        <button type="button" class="atlas-explore-button" @onclick="ExploreAsync">
+                            Explore for @GameState.Atlas.GetExploreCost(position.X, position.Y).ToString("F0") money
+                        </button>
+                    }
+                    else
+                    {
+                        <p class="atlas-details-hint">Only nodes adjacent to an explored node can be explored.</p>
+                    }
+                }
+            }
+        </aside>
+    </div>
+</div>
+
+@code {
+    private const int ViewRadius = 5;
+
+    private int centerX;
+    private int centerY;
+    private (int X, int Y)? selected;
+    private string? resultMessage;
+    private bool resultSucceeded;
+
+    protected override void OnInitialized()
+    {
+        GameState.Changed += OnGameStateChanged;
+    }
+
+    private void OnGameStateChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        GameState.Changed -= OnGameStateChanged;
+    }
+
+    private void Pan(int dx, int dy)
+    {
+        centerX += dx * ViewRadius;
+        centerY += dy * ViewRadius;
+    }
+
+    private void CenterOnOrigin()
+    {
+        centerX = 0;
+        centerY = 0;
+    }
+
+    private void Select(int x, int y)
+    {
+        selected = (x, y);
+        resultMessage = null;
+    }
+
+    private bool IsSelected(int x, int y) => selected == (x, y);
+
+    private static string RarityClass(AtlasRarity rarity) =>
+        $"rarity-{rarity.ToString().ToLowerInvariant()}";
+
+    private static string CellClass(AtlasNode? node, bool explored, bool revealed, bool explorable)
+    {
+        if (node is null) return "hidden";
+        if (explored)
+        {
+            return $"explored {RarityClass(node.Rarity)}{(node.IsOrigin ? " origin" : string.Empty)}";
+        }
+
+        if (revealed)
+        {
+            return $"revealed {RarityClass(node.Rarity)}{(explorable ? " explorable" : string.Empty)}";
+        }
+
+        return "hidden";
+    }
+
+    private static string CellTitle(AtlasNode? node)
+    {
+        if (node is null || !node.IsRevealed) return "Uncharted";
+        return node.IsExplored
+            ? $"({node.X}, {node.Y}) explored - {node.Rarity}"
+            : $"({node.X}, {node.Y}) revealed - {node.Rarity}";
+    }
+
+    private async Task ExploreAsync()
+    {
+        if (selected is not { } position) return;
+
+        var response = await Mediator.Send(new ExploreAtlasNodeCommand(position.X, position.Y));
+        resultSucceeded = response.Success;
+        resultMessage = response.Success
+            ? $"Explored ({response.X}, {response.Y}) for {response.Cost:F0} money. Prize: {response.Prize ?? "none"}. Balance: {response.RemainingMoney:F0} money."
+            : $"Error: {response.Error}";
+    }
+}

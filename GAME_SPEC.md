@@ -490,8 +490,18 @@ The win compound is one per server and is shared by all players. Pattern Match i
 
 ### 6.2 Exploration
 - Player moves a cursor/view over the map.
-- Discovering a ruin grants a "data sample" or directly unlocks a tech node.
+- Ruins / research sites can later appear as special atlas prizes that grant a "data sample" or directly unlock a tech node.
 - Encourages expanding the grid outward to find nodes.
+
+**Atlas (infinite exploration grid):**
+- The atlas is an infinite grid centred on the origin `(0, 0)`, which starts explored.
+- A node is **revealed** when the player can see it but has not been there (its prize is still there), and **explored** once visited (its prize is taken).
+- Every node within **Manhattan distance 4** of the origin or of any explored node is revealed.
+- A node can be explored only when it is revealed, not yet explored, and **orthogonally adjacent** to an explored node.
+- Exploring costs **`100 × Manhattan distance from origin`** money.
+- Rarity is fixed when both coordinates are multiples of 5 (Rare), 10 (Epic), 50 (Legendary) or 100 (Mythic), with the larger divisor winning. Other nodes roll on reveal with per-100 chances: 1 Mythic, 4 Legendary, 15 Epic, 30 Rare, 50 Normal.
+- Each revealed node gets a prize: money, power-up, upgrade, compound or special. Prizes are generated per player and hidden until the node is explored. Money is granted on exploration; the other prize kinds are placeholders until their systems exist.
+- Revealed/explored nodes and their prizes are saved with the player's progress.
 
 ### 6.3 Example Tech Path
 ```
