@@ -42,7 +42,12 @@ public enum FilterType
     /// <summary>
     /// Compound Shape Filter: checks exact shape/grid footprint.
     /// </summary>
-    CompoundShapeFilter
+    CompoundShapeFilter,
+
+    /// <summary>
+    /// Compound Inert Filter: detects compounds without any open link.
+    /// </summary>
+    CompoundInertFilter
 }
 
 /// <summary>

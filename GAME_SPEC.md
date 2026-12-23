@@ -381,11 +381,13 @@ Compound filters accept **compounds** (not single atoms) and route each compound
 | **Compound Cyclic Filter** | CCF | The compound's bond graph contains a cycle | none |
 | **Compound Bound Filter** | CBF | The compound's total bond count satisfies the condition | any / exact / less / more, value 1–10000 |
 | **Compound Shape Filter** | CSF | The compound matches the drawn skeleton | exact / contains mode; per-link strength * or 1–4 |
+| **Compound Inert Filter** | IF | The compound has no open link | none |
 
 - Conditions use the same modes as EF/NF: `any` always matches, `exact` compares equality, `less` and `more` are strict comparisons.
 - A filter left on `any` routes every compound to success.
 - The Shape filter matches a skeleton drawn by the user on a grid: each drawn line is a link between two adjacent atoms, and every link can require a bond strength (`*` any, or 1–4). Matching is orientation-exact (no rotation or mirroring). In `exact` mode the compound must have exactly the drawn atoms and links; in `contains` mode the skeleton may appear anywhere inside a larger compound.
-- All five compound filters are available from game start.
+- The Inert filter considers an atom side *open* when it has 1–4 electrons and is not already used by an existing bond. A compound with no open link is inert: it goes to **success**. A compound with at least one open link goes to **fail**.
+- All compound filters are available from game start.
 - Each filter takes **10 seconds** per compound. The **Compound Filter Time Reduction** tech lowers this by 0.03s per level (max 300 levels, leaving 1 second at maximum).
 
 ### 4.10 Pattern Match (Win Condition)
@@ -454,6 +456,10 @@ With `n = |V(T)|`, `m = |V(W)|` and `e = |E(T)|`, at most `m` origin candidates 
 - A compound stays queued on an output until that output has a connector and its target can accept the compound.
 
 The win compound is one per server and is shared by all players. Pattern Match is available from game start.
+
+### 4.11 Splitter (SPL)
+
+The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards it to **2 outputs**, read in connector order. Each item goes to the next output in round-robin order; when that output is blocked (its buffer is full or its target cannot accept the item), the item goes to the other output. When both outputs are blocked, items wait in the Splitter. It performs no transformation and has no configuration; it is available from game start.
 
 ---
 

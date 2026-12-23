@@ -64,7 +64,7 @@ public class GameTick
             throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
         var byPosition = _components.ToDictionary(component => component.Position);
         ComponentsProcessed = _components.Count(component =>
-            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or EnhancerComponent or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent);
+            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or EnhancerComponent or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent);
         AtomsProduced = 0;
         _transferredByConnector.Clear();
 
@@ -411,6 +411,17 @@ public class GameTick
             }
         }
 
+        // Splitter: distribute queued matter between its two outputs in connector order.
+        foreach (var splitter in _components.OfType<SplitterComponent>())
+        {
+            splitter.Update(elapsedSeconds);
+            var outputs = _connectors.Where(c => c.From == splitter.Position).ToList();
+            if (outputs.Count > 0)
+                transferred += RouteMatterOutput(outputs[0], splitter.TryTakeFirstOutput, byPosition);
+            if (outputs.Count > 1)
+                transferred += RouteMatterOutput(outputs[1], splitter.TryTakeSecondOutput, byPosition);
+        }
+
         // Pattern Match: route queued results. Output connectors are ordered fail, success, win.
         foreach (var pattern in _components.OfType<PatternMatch>())
         {
@@ -615,6 +626,7 @@ public class GameTick
         RotatorComponent rotator => rotator.IsIdle,
         MirrorComponent mirror => mirror.IsIdle,
         ReverserComponent reverser => reverser.IsIdle,
+        SplitterComponent splitter => splitter.HasInputRoom,
         _ => false
     };
 
@@ -656,6 +668,9 @@ public class GameTick
                 return true;
             case ReverserComponent reverser:
                 reverser.EnqueueInput(matter);
+                return true;
+            case SplitterComponent splitter:
+                splitter.EnqueueInput(matter);
                 return true;
             default:
                 return false;

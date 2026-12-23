@@ -252,7 +252,7 @@ public class TechTree
             MaxLevel = FilterTimeReduction.MaximumLevel
         };
 
-        // Compound Filter time reduction: repeatable upgrade shared by all compound filters (CNF, CLF, CCF, CBF, CSF).
+        // Compound Filter time reduction: repeatable upgrade shared by all compound filters (CNF, CLF, CCF, CBF, CSF, IF).
         _nodes["cf_time_reduction"] = new TechNode(
             "cf_time_reduction",
             "Compound Filter Time Reduction",

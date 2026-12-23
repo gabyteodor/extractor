@@ -140,6 +140,34 @@ public class ProductionPanelTests
     }
 
     [Test]
+    public async Task ProductionPanel_Splitter_RendersQueueCounts()
+    {
+        var state = new GameStateService();
+        var splitter = new SplitterComponent((0, 0));
+        splitter.EnqueueInput(new Compound(new Atom(0, 0, 0, 0, 1)));
+        splitter.EnqueueInput(new Compound(new Atom(0, 0, 0, 0, 2)));
+        state.Grid.TryPlace(splitter);
+
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Contain("Splitter"));
+        Assert.That(html, Does.Contain("Output queued (first / second)"));
+        Assert.That(html, Does.Contain("1 / 1"));
+    }
+
+    [Test]
+    public async Task ProductionPanel_InertFilter_RendersRoutingDescription()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new CompoundInertFilter((0, 0)));
+
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Contain("Compound Inert Filter"));
+        Assert.That(html, Does.Contain("Inert compounds (no open links) go to success"));
+    }
+
+    [Test]
     public async Task ProductionPanel_CompoundShapeFilter_PreviewAlwaysContainsOrigin()
     {
         var state = new GameStateService();

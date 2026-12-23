@@ -57,6 +57,9 @@ public static class ComponentCatalog
         new("CSF", "Compound Shape Filter", ComponentCategory.Filters, "🧩", availableAtStart: true,
             description: "Routes a compound to success when it matches the drawn skeleton (exact or contains, per-link strength).",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
+        new("IF", "Compound Inert Filter", ComponentCategory.Filters, "🧊", availableAtStart: true,
+            description: "Routes a compound to success when it has no open links (inert); compounds that can still link go to fail.",
+            inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
 
         // Enhancer (Spec 4.4)
         new("EH", "Electron Enhancer", ComponentCategory.Enhancer, "✨", "enhancer_unlock", availableAtStart: true,
@@ -82,6 +85,9 @@ public static class ComponentCatalog
         new("PM", "Pattern Match", ComponentCategory.Transformation, "🏁", availableAtStart: true,
             description: "Win condition component. Compares an incoming compound with the win compound: no match goes to fail, a subcompound to success, an identical compound to win.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 4),
+        new("SPL", "Splitter", ComponentCategory.Transformation, "🔀", availableAtStart: true,
+            description: "Routes matter from 1 input to 2 outputs in connector order, alternating between them and falling back when one is blocked.",
+            inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
 
         // Storage (Container)
         new("CON", "Container", ComponentCategory.Production, "📦", null, availableAtStart: true,

@@ -53,6 +53,7 @@ Compound Length Filter	CLF	Routes to success when the compound’s atom count sa
 Compound Cyclic Filter	CCF	Routes to success when the compound’s bond graph contains a cycle; no configuration
 Compound Bound Filter	CBF	Routes to success when the compound’s total bond count satisfies the condition (any/exact/less/more, 1–10000)
 Compound Shape Filter	CSF	Routes to success when the compound matches the user-drawn skeleton (exact or contains; per-link strength * or 1–4)
+Compound Inert Filter	IF	Routes a compound to success when it has no open link (no atom side with 1–4 electrons left unused by a bond); compounds that can still link go to fail; no configuration
 
 Enhancer (GAME_SPEC.md §4.4)
 
@@ -67,6 +68,7 @@ Compound Fuser	CF	Fuses 2 compounds using a 6-step fusion algorithm with overlap
 Rotator	ROT	Rotates electron areas: Top←Right, Right←Bottom, Bottom←Left, Left←Top (clockwise, default) or the reverse (counter-clockwise)
 Atom Mirror	MIR	Swaps Top↔Bottom and Left↔Right electrons
 Reverser	REV	Fully reverses all electron areas
+Splitter	SPL	Routes matter from 1 input to 2 outputs in connector order, alternating between them and falling back when one is blocked
 
 Processor outputs route through connectors to any compatible processing input (another processor or a container), not only to storage. A blocked input applies backpressure to the upstream output buffer.
 

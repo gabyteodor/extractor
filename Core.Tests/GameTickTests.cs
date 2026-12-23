@@ -58,6 +58,32 @@ public class GameTickTests
     }
 
     [Test]
+    public void GameTick_Splitter_DistributesMatterBetweenTwoOutputs()
+    {
+        var source = new MatterContainer((0, 0));
+        source.TryAdd(new Compound(new Atom(0, 0, 0, 0, 1)));
+        source.TryAdd(new Compound(new Atom(0, 0, 0, 0, 2)));
+        var splitter = new SplitterComponent((1, 0));
+        var first = new MatterContainer((2, 0));
+        var second = new MatterContainer((1, -1));
+
+        var components = new List<Component> { source, splitter, first, second };
+        var connectors = new List<Connector>
+        {
+            new((0, 0), PortSide.Right, (1, 0), PortSide.Left, Array.Empty<(int X, int Y)>()),
+            new((1, 0), PortSide.Right, (2, 0), PortSide.Left, Array.Empty<(int X, int Y)>()),
+            new((1, 0), PortSide.Bottom, (1, -1), PortSide.Top, Array.Empty<(int X, int Y)>())
+        };
+
+        var tick = new GameTick(components, null, connectors);
+        tick.Tick(0.5);
+
+        Assert.That(first.Count, Is.EqualTo(1));
+        Assert.That(second.Count, Is.EqualTo(1));
+        Assert.That(source.Count, Is.EqualTo(0));
+    }
+
+    [Test]
     public void GameTick_CompoundFilter_MatchingCompound_RoutesToSuccessOutput()
     {
         var source = new MatterContainer((0, 0));

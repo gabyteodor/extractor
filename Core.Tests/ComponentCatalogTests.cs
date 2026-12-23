@@ -17,9 +17,9 @@ public class ComponentCatalogTests
         string[] expected =
         {
             "EE", "CS", "AP", "AA",
-            "EF", "NF", "CNF", "CLF", "CCF", "CBF", "CSF",
+            "EF", "NF", "CNF", "CLF", "CCF", "CBF", "CSF", "IF",
             "EH",
-            "FZ", "CF", "ROT", "MIR", "REV", "PM",
+            "FZ", "CF", "ROT", "MIR", "REV", "PM", "SPL",
             "CON"
         };
 

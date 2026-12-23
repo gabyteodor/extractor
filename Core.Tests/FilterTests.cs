@@ -12,10 +12,10 @@ namespace ElementalSynthesis.Core.Tests;
 public class FilterTests
 {
     [Test]
-    public void FilterTypes_Enum_HasSevenValues()
+    public void FilterTypes_Enum_HasEightValues()
     {
         var values = System.Enum.GetValues(typeof(FilterType));
-        Assert.That(values.Length, Is.EqualTo(7));
+        Assert.That(values.Length, Is.EqualTo(8));
     }
 
     [Test]
@@ -152,6 +152,71 @@ public class FilterTests
         var result = filter.Evaluate(Square());
 
         Assert.That(result, Is.True);
+    }
+
+    [Test]
+    public void CompoundInertFilter_EvaluateFullyBondedCompound_ReturnsTrue()
+    {
+        var filter = new CompoundInertFilter((0, 0));
+
+        var result = filter.Evaluate(BondedPair());
+
+        Assert.That(result, Is.True);
+    }
+
+    [Test]
+    public void CompoundInertFilter_EvaluateUnbondedElectronSide_ReturnsFalse()
+    {
+        var filter = new CompoundInertFilter((0, 0));
+        var compound = BondedPair();
+        compound.Atoms[0].Atom.Top = 1;
+
+        var result = filter.Evaluate(compound);
+
+        Assert.That(result, Is.False);
+    }
+
+    [Test]
+    public void CompoundInertFilter_EvaluateVerticalBond_ReturnsTrue()
+    {
+        var filter = new CompoundInertFilter((0, 0));
+
+        var result = filter.Evaluate(VerticalBondedPair());
+
+        Assert.That(result, Is.True);
+    }
+
+    [Test]
+    public void CompoundInertFilter_EvaluateZeroElectronSides_ReturnsTrue()
+    {
+        var filter = new CompoundInertFilter((0, 0));
+
+        var result = filter.Evaluate(new Compound(new Atom(0, 0, 0, 0, 1)));
+
+        Assert.That(result, Is.True);
+    }
+
+    [Test]
+    public void CompoundInertFilter_CountOpenLinks_CountsOnlyUnbondedElectronSides()
+    {
+        var compound = BondedPair();
+        compound.Atoms[0].Atom.Top = 2;
+        compound.Atoms[1].Atom.Bottom = 3;
+
+        var result = CompoundInertFilter.CountOpenLinks(compound);
+
+        Assert.That(result, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void CompoundInertFilter_CountOpenLinks_FourElectronSideIsOpen()
+    {
+        var compound = BondedPair();
+        compound.Atoms[0].Atom.Top = 4;
+
+        var result = CompoundInertFilter.CountOpenLinks(compound);
+
+        Assert.That(result, Is.EqualTo(1));
     }
 
     [Test]
@@ -416,6 +481,24 @@ public class FilterTests
         public DefaultFilter() : base(FilterType.ElectronFilter)
         {
         }
+    }
+
+    private static Compound BondedPair()
+    {
+        var compound = new Compound("*-*");
+        compound.Atoms.Add(new PositionedAtom(new Atom(0, 1, 0, 0, 1), 0, 0));
+        compound.Atoms.Add(new PositionedAtom(new Atom(0, 0, 0, 1, 1), 1, 0));
+        compound.Bonds.Add(new CompoundBond((0, 0), (1, 0), 1));
+        return compound;
+    }
+
+    private static Compound VerticalBondedPair()
+    {
+        var compound = new Compound("| |");
+        compound.Atoms.Add(new PositionedAtom(new Atom(0, 0, 1, 0, 1), 0, 1));
+        compound.Atoms.Add(new PositionedAtom(new Atom(1, 0, 0, 0, 1), 0, 0));
+        compound.Bonds.Add(new CompoundBond((0, 0), (0, 1), 1));
+        return compound;
     }
 
     private static Compound HorizontalPair(int firstNucleus, int secondNucleus, int bondStrength = 1)

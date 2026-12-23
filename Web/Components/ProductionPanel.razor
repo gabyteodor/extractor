@@ -229,9 +229,9 @@
             <CompoundShapeEditor MatchMode="@shapeFilter.MatchMode" Links="@shapeFilter.Links"
                                  ConfigurationChanged="OnCompoundShapeChanged" />
         }
-        else
+        else if (Description(compoundFilter) is { } description)
         {
-            <p class="production-empty">Cyclic compounds go to success; acyclic compounds go to fail.</p>
+            <p class="production-empty">@description</p>
         }
 
         <button class="production-action" disabled="@(compoundFilter.TimeReductionLevel >= CompoundFilterComponent.MaximumTimeReductionLevel)" @onclick="UpgradeCompoundFilterTime">
@@ -362,6 +362,14 @@
             @(aaFilter.TimeReductionLevel >= 99 ? "Maximum reduction" : $"Upgrade time reduction — {50 * (aaFilter.TimeReductionLevel + 1):F0} money")
         </button>
     }
+    else if (SelectedComponent is SplitterComponent splitter)
+    {
+        <div class="production-summary">
+            <div><span>Input queued</span><strong>@splitter.InputCount</strong></div>
+            <div><span>Output queued (first / second)</span><strong>@splitter.OutputCountAt(0) / @splitter.OutputCountAt(1)</strong></div>
+        </div>
+        <p class="production-empty">Items alternate between the two outputs in connector order; a blocked output falls back to the other one.</p>
+    }
     else if (SelectedComponent is MatterContainer container)
     {
         <div class="container-heading">
@@ -428,7 +436,7 @@
     private string? error;
 
     private IEnumerable<Component> InspectableComponents => GameState.Grid.Components
-        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or EnhancerComponent or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or MatterContainer)
+        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or EnhancerComponent or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent or MatterContainer)
         .OrderBy(component => component.Position.Y).ThenBy(component => component.Position.X);
 
     private Component? SelectedComponent => SelectedPosition is { } position
@@ -583,6 +591,13 @@
         CompoundNumberFilter numberFilter => (numberFilter.Mode, numberFilter.Value, 99),
         CompoundLengthFilter lengthFilter => (lengthFilter.Mode, lengthFilter.Value, 99),
         CompoundBoundFilter boundFilter => (boundFilter.Mode, boundFilter.Value, CompoundBoundFilter.MaximumValue),
+        _ => null
+    };
+
+    private static string? Description(CompoundFilterComponent filter) => filter switch
+    {
+        CompoundCyclicFilter => "Cyclic compounds go to success; acyclic compounds go to fail.",
+        CompoundInertFilter => "Inert compounds (no open links) go to success; compounds with open links go to fail.",
         _ => null
     };
 

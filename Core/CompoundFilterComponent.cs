@@ -59,7 +59,7 @@ public abstract class CompoundFilterComponent : Component
     /// <summary>
     /// Creates a compound filter component at a grid position.
     /// </summary>
-    /// <param name="typeId">The component type identifier (CNF, CLF, CCF, CBF, CSF).</param>
+    /// <param name="typeId">The component type identifier (CNF, CLF, CCF, CBF, CSF, IF).</param>
     /// <param name="position">The grid position.</param>
     /// <param name="rotation">The component rotation in degrees.</param>
     protected CompoundFilterComponent(string typeId, (int X, int Y) position, int rotation)
