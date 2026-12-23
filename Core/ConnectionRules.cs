@@ -162,7 +162,7 @@ public static class ConnectionRules
         {
             "AP" => PortPayload.Electron | PortPayload.Nucleus,
             "AA" or "EF" or "NF" or "EH" or "FZ" or "ROT" or "MIR" or "REV" => PortPayload.Atom,
-            "CNF" or "CLF" or "CCF" or "CBF" or "CSF" or "IF" or "CF" or "PM" => PortPayload.Compound,
+            "CNF" or "CLF" or "CCF" or "CBF" or "CSF" or "IF" or "CF" or "PM" or "LE" => PortPayload.Compound,
             "CON" or "SPL" => PortPayload.Matter,
             _ => PortPayload.None
         };
@@ -175,7 +175,7 @@ public static class ConnectionRules
             "EE" => PortPayload.Electron,
             "CS" => PortPayload.Nucleus,
             "AP" or "AA" or "EF" or "NF" or "EH" or "ROT" or "MIR" or "REV" => PortPayload.Atom,
-            "CNF" or "CLF" or "CCF" or "CBF" or "CSF" or "IF" or "FZ" or "CF" or "PM" => PortPayload.Compound,
+            "CNF" or "CLF" or "CCF" or "CBF" or "CSF" or "IF" or "FZ" or "CF" or "PM" or "LE" => PortPayload.Compound,
             "CON" or "SPL" => PortPayload.Matter,
             _ => PortPayload.None
         };

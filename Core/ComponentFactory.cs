@@ -36,6 +36,7 @@ public static class ComponentFactory
             "CSF" => new CompoundShapeFilter(position, rotation),
             "IF" => new CompoundInertFilter(position, rotation),
             "EH" => new EnhancerComponent(position, rotation),
+            "LE" => new LinkEnhancer(position, rotation),
             "FZ" => new AtomicFuser(position, rotation),
             "CF" => new CompoundFuser(position, rotation),
             "ROT" => new RotatorComponent(position, rotation),

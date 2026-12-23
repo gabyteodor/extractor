@@ -65,6 +65,9 @@ public static class ComponentCatalog
         new("EH", "Electron Enhancer", ComponentCategory.Enhancer, "✨", "enhancer_unlock", availableAtStart: true,
             description: "Adds 1 electron to the Top area of an atom (max 4) and passes it through.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 2),
+        new("LE", "Link Enhancer", ComponentCategory.Enhancer, "🪢", null, availableAtStart: true,
+            description: "Creates one possible link between two adjacent atoms of a compound. Compounds with no possible link pass through unchanged.",
+            inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 2),
 
         // Transformation (Spec 4.5 - 4.7)
         new("FZ", "Atomic Fuser", ComponentCategory.Transformation, "⚗️", "fz_unlock", availableAtStart: true,

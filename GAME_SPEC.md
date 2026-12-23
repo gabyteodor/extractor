@@ -299,6 +299,7 @@ component {
 | Component | Role | Inputs | Outputs | Unlock |
 |-----------|------|--------|---------|--------|
 | **EH** (Electron Enhancer) | Adds 1 electron to the Top area | 1 | 1 | Tech tree |
+| **LE** (Link Enhancer) | Creates one possible link between two atoms of a compound | 1 | 1 | Start |
 
 **EH Logic:**
 - Consumes **10 identical atoms** (same nucleus number and same electron configuration) and outputs **1 atom**.
@@ -306,6 +307,12 @@ component {
 - The output adds **1 electron to the Top area** (capped at 4). The other electron areas and the nucleus number are unchanged:
   - Example: 10× `X(2,0,0,0)` → `X(3,0,0,0)`
   - Example: 10× `X(3,1,0,2)` → `X(4,1,0,2)`
+
+**LE Logic:**
+- Accepts **1 compound** and outputs **1 compound**. The LE is available from game start.
+- A **possible link** exists between two atoms of the compound when they are orthogonally adjacent, neither facing side is already used by a bond, and both facing sides have the same electron count `e` in 1–4 (Section 3.4.3). The created bond has strength `e`; the atoms' electron areas are unchanged, since all `e` electrons on each side are committed to the bond.
+- Each operation creates **exactly one link**, chosen uniformly at random when several are possible. Compounds with no possible link are passed through **unchanged**.
+- Takes **10 seconds** per compound. The **Compound Filter Time Reduction** tech lowers this by 0.03s per level (max 300 levels, leaving 1 second at maximum).
 
 ### 4.5 Atomic Fuser (FZ)
 **FZ (Atomic Fuser)** - Fuses 2 atoms into one compound.

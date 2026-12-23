@@ -318,6 +318,26 @@
             }
         </div>
     }
+    else if (SelectedComponent is LinkEnhancer linkEnhancer)
+    {
+        <div class="production-summary">
+            <div><span>Processing time</span><strong>@linkEnhancer.ProcessingTimeSeconds.ToString("0.00") s</strong></div>
+            <div><span>Time reduction</span><strong>@linkEnhancer.TimeReductionLevel / @LinkEnhancer.MaximumTimeReductionLevel</strong></div>
+            <div><span>In flight / Output queued</span><strong>@linkEnhancer.PendingCount / @linkEnhancer.OutputCount</strong></div>
+            <div><span>Last enhanced</span></div>
+            @if (linkEnhancer.LastEnhanced is not null)
+            {
+                <CompoundView Compound="linkEnhancer.LastEnhanced" AtomSize="56" BondLength="8" />
+            }
+            else
+            {
+                <strong>—</strong>
+            }
+        </div>
+        <button class="production-action" disabled="@(linkEnhancer.TimeReductionLevel >= LinkEnhancer.MaximumTimeReductionLevel)" @onclick="UpgradeCompoundFilterTime">
+            @(linkEnhancer.TimeReductionLevel >= LinkEnhancer.MaximumTimeReductionLevel ? "Maximum reduction" : $"Upgrade time reduction — {50 * (linkEnhancer.TimeReductionLevel + 1):F0} money")
+        </button>
+    }
     else if (SelectedComponent is AtomicFuser fuser)
     {
         <div class="production-summary">
@@ -436,7 +456,7 @@
     private string? error;
 
     private IEnumerable<Component> InspectableComponents => GameState.Grid.Components
-        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or EnhancerComponent or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent or MatterContainer)
+        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or EnhancerComponent or LinkEnhancer or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent or MatterContainer)
         .OrderBy(component => component.Position.Y).ThenBy(component => component.Position.X);
 
     private Component? SelectedComponent => SelectedPosition is { } position

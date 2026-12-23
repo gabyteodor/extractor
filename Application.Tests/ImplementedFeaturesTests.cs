@@ -83,11 +83,13 @@ public class ImplementedFeaturesTests
         var nf = new NucleusFilterComponent((1, 0));
         var aa = new AtomAcceleratorComponent((2, 0));
         var cnf = new CompoundNumberFilter((4, 0));
+        var le = new LinkEnhancer((5, 0));
         var container = new MatterContainer((3, 0));
         state.Grid.TryPlace(ef);
         state.Grid.TryPlace(nf);
         state.Grid.TryPlace(aa);
         state.Grid.TryPlace(cnf);
+        state.Grid.TryPlace(le);
         state.Grid.TryPlace(container);
 
         state.TechTree.GetNode("ef_time_reduction")!.CurrentLevel = 3;
@@ -104,6 +106,7 @@ public class ImplementedFeaturesTests
         Assert.That(nf.TimeReductionLevel, Is.EqualTo(2));
         Assert.That(aa.TimeReductionLevel, Is.EqualTo(1));
         Assert.That(cnf.TimeReductionLevel, Is.EqualTo(2));
+        Assert.That(le.TimeReductionLevel, Is.EqualTo(2));
         Assert.That(container.Capacity, Is.EqualTo(70));
         Assert.That(state.Inventory.Slots.Length, Is.EqualTo(12));
     }

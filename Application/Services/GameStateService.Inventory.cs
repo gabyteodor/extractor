@@ -456,6 +456,8 @@ public partial class GameStateService
                 filter.TimeReductionLevel = nfLevel;
             foreach (var filter in Grid.Components.OfType<CompoundFilterComponent>())
                 filter.TimeReductionLevel = cfLevel;
+            foreach (var enhancer in Grid.Components.OfType<LinkEnhancer>())
+                enhancer.TimeReductionLevel = cfLevel;
             foreach (var accelerator in Grid.Components.OfType<AtomAcceleratorComponent>())
                 accelerator.TimeReductionLevel = aaLevel;
 

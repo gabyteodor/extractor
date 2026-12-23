@@ -5,7 +5,6 @@ Ideas noted for later - not scheduled and listed in capture order, not priority 
 - **Alarm component** - has a trigger and an action to execute when the trigger fires.
 - **Atom Collider (AC)** - smash 2 atoms and get an atom with sides equal to the sum of the collided atoms.
 - **Achievements** - e.g. "build a square", "build a cycle".
-- **Link enhancer (LE)** - if there is a possible link between 2 atoms of the same compound, this creates it.
 - **Compound enricher (CE)** - upgrades an atom with a 0 electron side to a non-zero electron side. Has a chance of succeeding and a chance of breaking the compound.
 - **Compound enhancer** - 2 ins 1 out: joins an atom with a compound on a random possible link. If the link is not possible, the atom is dropped and the compound waits for a new atom. 1 s between operations, has last successful preview, linking is random if multiple found.
 - **Power ups** - obtained from exploration and from selling containers of certain combinations.

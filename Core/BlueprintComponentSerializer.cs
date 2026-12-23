@@ -137,6 +137,9 @@ internal static class BlueprintComponentSerializer
                         break;
                 }
                 break;
+            case LinkEnhancer enhancer:
+                data.TimeReductionLevel = enhancer.TimeReductionLevel;
+                break;
             case RotatorComponent rotator:
                 data.Direction = rotator.Direction;
                 break;
@@ -211,6 +214,9 @@ internal static class BlueprintComponentSerializer
                         shapeFilter.SetLinks(CompoundShapeFilter.DecodeSkeleton(data.Skeleton));
                         break;
                 }
+                break;
+            case LinkEnhancer enhancer:
+                enhancer.TimeReductionLevel = data.TimeReductionLevel;
                 break;
             case RotatorComponent rotator:
                 rotator.Direction = string.IsNullOrWhiteSpace(data.Direction) ? "clockwise" : data.Direction;

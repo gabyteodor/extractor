@@ -156,6 +156,20 @@ public class ProductionPanelTests
     }
 
     [Test]
+    public async Task ProductionPanel_LinkEnhancer_RendersProcessingSummary()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new LinkEnhancer((0, 0)));
+
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Contain("Link Enhancer"));
+        Assert.That(html, Does.Contain("Processing time"));
+        Assert.That(html, Does.Contain("In flight / Output queued"));
+        Assert.That(html, Does.Contain("Upgrade time reduction"));
+    }
+
+    [Test]
     public async Task ProductionPanel_InertFilter_RendersRoutingDescription()
     {
         var state = new GameStateService();

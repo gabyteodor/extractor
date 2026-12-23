@@ -242,7 +242,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 **M5**: Production components (EE, CS, AP with probability distribution)
 **M6**: Server-side game tick loop - processor-to-processor routing ✅ Implemented
 **M7**: Filter components (EF, NF)
-**M8**: Enhancer component (EH)
+**M8**: Enhancer components (EH, LE) ✅ Implemented
 **M9**: Connections & transformation (Rotator, Atom Mirror, Reverser)
 **M10**: Recipes & synthesis
 **M11**: Tech tree with inventory/container upgrades + money costs

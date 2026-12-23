@@ -59,6 +59,7 @@ Enhancer (GAME_SPEC.md §4.4)
 
 Component	ID	Description
 Electron Enhancer	EH	Adds 1 electron to the Top area (10 identical atoms → 1 atom)
+Link Enhancer	LE	Creates one possible link between 2 adjacent atoms of a compound; passes the compound through unchanged when no link is possible. Timed (10s, shared compound filter time reduction).
 
 Transformation (GAME_SPEC.md §4.5–4.7)
 

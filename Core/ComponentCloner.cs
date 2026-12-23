@@ -83,6 +83,9 @@ public static class ComponentCloner
                         break;
                 }
                 break;
+            case LinkEnhancer enhancer when copy is LinkEnhancer enhancerTarget:
+                enhancerTarget.TimeReductionLevel = enhancer.TimeReductionLevel;
+                break;
             case RotatorComponent rotator when copy is RotatorComponent target:
                 target.Direction = rotator.Direction;
                 break;

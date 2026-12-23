@@ -7,9 +7,9 @@ using System;
 namespace ElementalSynthesis.Core;
 
 /// <summary>
-/// Time reduction shared by every filter (Electron, Nucleus and Compound).
-/// Each tech level removes <see cref="SecondsPerLevel"/> from the base 10s,
-/// and <see cref="MaximumLevel"/> levels leave a 1 second minimum.
+/// Time reduction shared by the timed filters (Electron, Nucleus and Compound)
+/// and the Link Enhancer. Each tech level removes <see cref="SecondsPerLevel"/>
+/// from the base 10s, and <see cref="MaximumLevel"/> levels leave a 1 second minimum.
 /// </summary>
 public static class FilterTimeReduction
 {

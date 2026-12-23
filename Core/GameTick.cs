@@ -64,7 +64,7 @@ public class GameTick
             throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
         var byPosition = _components.ToDictionary(component => component.Position);
         ComponentsProcessed = _components.Count(component =>
-            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or EnhancerComponent or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent);
+            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or EnhancerComponent or LinkEnhancer or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent);
         AtomsProduced = 0;
         _transferredByConnector.Clear();
 
@@ -411,6 +411,34 @@ public class GameTick
             }
         }
 
+        // Link Enhancer: enqueue from compound sources, process, then route the result.
+        foreach (var enhancer in _components.OfType<LinkEnhancer>())
+        {
+            foreach (var connector in _connectors.Where(c => c.To == enhancer.Position))
+            {
+                // Backpressure: accept one compound at a time.
+                if (enhancer.PendingCount > 0) break;
+                if (!byPosition.TryGetValue(connector.From, out var source)) continue;
+
+                var matter = TakeSingleCompound(source);
+                if (matter is null) continue;
+
+                enhancer.EnqueueInput(matter);
+                RecordTransfer(connector);
+                transferred++;
+            }
+            enhancer.Update(elapsedSeconds);
+        }
+
+        foreach (var enhancer in _components.OfType<LinkEnhancer>())
+        {
+            foreach (var connector in _connectors.Where(c => c.From == enhancer.Position))
+            {
+                if (byPosition.TryGetValue(connector.To, out var target))
+                    transferred += RouteCompoundOutput(target, enhancer.TryTakeOutput, connector);
+            }
+        }
+
         // Splitter: distribute queued matter between its two outputs in connector order.
         foreach (var splitter in _components.OfType<SplitterComponent>())
         {
@@ -573,6 +601,7 @@ public class GameTick
         MatterContainer container => !container.IsFull,
         CompoundFuser fuser => fuser.IsIdle,
         CompoundFilterComponent filter => filter.PendingCount == 0,
+        LinkEnhancer enhancer => enhancer.IsIdle,
         PatternMatch => true,
         _ => false
     };
@@ -588,6 +617,9 @@ public class GameTick
                 return true;
             case CompoundFilterComponent filter:
                 filter.EnqueueInput(matter);
+                return true;
+            case LinkEnhancer enhancer:
+                enhancer.EnqueueInput(matter);
                 return true;
             case PatternMatch pattern:
                 pattern.Accept(matter, _winCompound);
@@ -608,6 +640,9 @@ public class GameTick
             case AtomicFuser fuser:
                 fuser.TryTakeOutput(out matter);
                 break;
+            case LinkEnhancer enhancer:
+                enhancer.TryTakeOutput(out matter);
+                break;
         }
         return matter;
     }
@@ -618,6 +653,7 @@ public class GameTick
         ElectronFilterComponent filter => filter.PendingCount == 0,
         NucleusFilterComponent filter => filter.PendingCount == 0,
         CompoundFilterComponent filter => filter.PendingCount == 0,
+        LinkEnhancer enhancer => enhancer.IsIdle,
         PatternMatch => true,
         AtomAcceleratorComponent accelerator => accelerator.IsIdle,
         EnhancerComponent enhancer => enhancer.IsIdle,
@@ -644,6 +680,9 @@ public class GameTick
                 return true;
             case CompoundFilterComponent filter:
                 filter.EnqueueInput(matter);
+                return true;
+            case LinkEnhancer enhancer:
+                enhancer.EnqueueInput(matter);
                 return true;
             case PatternMatch pattern:
                 pattern.Accept(matter, _winCompound);
