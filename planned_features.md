@@ -14,3 +14,4 @@ Ideas noted for later - not scheduled and listed in capture order, not priority 
 - **Link enhancer (LE)** - if there is a possible link between 2 atoms of the same compound, this creates it.
 - **Compound enricher (CE)** - upgrades an atom with a 0 electron side to a non-zero electron side. Has a chance of succeeding and a chance of breaking the compound.
 - **Splitter** - has 1 input and 2 outputs, permitting one container to have 2 outs.
+- **Compound enhancer** - 2 ins 1 out: joins an atom with a compound on a random possible link. If the link is not possible, the atom is dropped and the compound waits for a new atom. 1 s between operations, has last successful preview, linking is random if multiple found.
