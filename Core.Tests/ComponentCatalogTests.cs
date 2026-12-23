@@ -16,9 +16,9 @@ public class ComponentCatalogTests
     {
         string[] expected =
         {
-            "EE", "CS", "AP", "AA",
+            "EE", "CS", "AP", "AA", "AC",
             "EF", "NF", "CNF", "CLF", "CCF", "CBF", "CSF", "IF",
-            "EH", "LE",
+            "EH", "LE", "CE",
             "FZ", "CF", "ROT", "MIR", "REV", "PM", "SPL",
             "CON"
         };
@@ -35,7 +35,7 @@ public class ComponentCatalogTests
     {
         var production = ComponentCatalog.ByCategory(ComponentCategory.Production);
 
-        Assert.That(production.Select(e => e.TypeId), Is.EqualTo(new[] { "EE", "CS", "AP", "AA", "CON" }));
+        Assert.That(production.Select(e => e.TypeId), Is.EqualTo(new[] { "EE", "CS", "AP", "AA", "AC", "CON" }));
     }
 
     [Test]

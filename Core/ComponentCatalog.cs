@@ -34,6 +34,9 @@ public static class ComponentCatalog
         new("AA", "Atom Accelerator", ComponentCategory.Production, "💥", "aa_unlock", availableAtStart: true,
             description: "Fuses 2 same-type atoms into 1 atom with nucleus X→2X using exponential probability. 2X must be < 100.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
+        new("AC", "Atom Collider", ComponentCategory.Production, "💢", null, availableAtStart: true,
+            description: "Collides 2 atoms with the same nucleus into 1 atom: each electron area is the sum of the inputs, capped at 4.",
+            inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
 
         // Filters (Spec 4.3 and 4.9)
         new("EF", "Electron Filter", ComponentCategory.Filters, "🎛️", availableAtStart: true,
@@ -67,6 +70,9 @@ public static class ComponentCatalog
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 2),
         new("LE", "Link Enhancer", ComponentCategory.Enhancer, "🪢", null, availableAtStart: true,
             description: "Creates one possible link between two adjacent atoms of a compound. Compounds with no possible link pass through unchanged.",
+            inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 2),
+        new("CE", "Compound Enricher", ComponentCategory.Enhancer, "🧬", null, availableAtStart: true,
+            description: "Adds electrons to a random 0-electron side of a compound, with a chance to break it instead.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 2),
 
         // Transformation (Spec 4.5 - 4.7)

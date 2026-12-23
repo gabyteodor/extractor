@@ -20,6 +20,34 @@ public class ImplementedFeaturesTests
     }
 
     [Test]
+    public void GameStateService_TryUpgradeAtomColliderTime_UpdatesComponent()
+    {
+        var state = new GameStateService { Money = 100 };
+        var ac = new AtomColliderComponent((0, 0));
+        state.Grid.TryPlace(ac);
+
+        Assert.That(state.TryUpgradeAtomColliderTime(out var error), Is.True);
+        Assert.That(error, Is.Null);
+        Assert.That(ac.TimeReductionLevel, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task UpgradeAtomColliderTimeHandler_UpgradesPlacedCollider()
+    {
+        var state = new GameStateService { Money = 100 };
+        var ac = new AtomColliderComponent((0, 0));
+        state.Grid.TryPlace(ac);
+
+        var response = await new UpgradeAtomColliderTimeHandler(state).Handle(
+            new UpgradeAtomColliderTimeCommand(), CancellationToken.None);
+
+        Assert.That(response.Success, Is.True);
+        Assert.That(response.NewLevel, Is.EqualTo(1));
+        Assert.That(ac.TimeReductionLevel, Is.EqualTo(1));
+        Assert.That(state.Money, Is.EqualTo(50));
+    }
+
+    [Test]
     public void GameStateService_TryConfigureRotator_UpdatesDirection()
     {
         var state = new GameStateService();
@@ -82,20 +110,26 @@ public class ImplementedFeaturesTests
         var ef = new ElectronFilterComponent((0, 0));
         var nf = new NucleusFilterComponent((1, 0));
         var aa = new AtomAcceleratorComponent((2, 0));
+        var ac = new AtomColliderComponent((6, 0));
         var cnf = new CompoundNumberFilter((4, 0));
         var le = new LinkEnhancer((5, 0));
+        var ce = new CompoundEnricher((7, 0));
         var container = new MatterContainer((3, 0));
         state.Grid.TryPlace(ef);
         state.Grid.TryPlace(nf);
         state.Grid.TryPlace(aa);
+        state.Grid.TryPlace(ac);
         state.Grid.TryPlace(cnf);
         state.Grid.TryPlace(le);
+        state.Grid.TryPlace(ce);
         state.Grid.TryPlace(container);
 
         state.TechTree.GetNode("ef_time_reduction")!.CurrentLevel = 3;
         state.TechTree.GetNode("nf_time_reduction")!.CurrentLevel = 2;
         state.TechTree.GetNode("aa_time_reduction")!.CurrentLevel = 1;
+        state.TechTree.GetNode("ac_time_reduction")!.CurrentLevel = 3;
         state.TechTree.GetNode("cf_time_reduction")!.CurrentLevel = 2;
+        state.TechTree.GetNode("ce_success")!.CurrentLevel = 4;
         state.TechTree.GetNode("container_capacity")!.CurrentLevel = 2;
         state.TechTree.GetNode("inventory11")!.IsPurchased = true;
         state.TechTree.GetNode("inventory12")!.IsPurchased = true;
@@ -105,10 +139,43 @@ public class ImplementedFeaturesTests
         Assert.That(ef.TimeReductionLevel, Is.EqualTo(3));
         Assert.That(nf.TimeReductionLevel, Is.EqualTo(2));
         Assert.That(aa.TimeReductionLevel, Is.EqualTo(1));
+        Assert.That(ac.TimeReductionLevel, Is.EqualTo(3));
         Assert.That(cnf.TimeReductionLevel, Is.EqualTo(2));
         Assert.That(le.TimeReductionLevel, Is.EqualTo(2));
+        Assert.That(ce.TimeReductionLevel, Is.EqualTo(2));
+        Assert.That(ce.SuccessChanceLevel, Is.EqualTo(4));
+        Assert.That(ce.SuccessChancePercent, Is.EqualTo(54));
         Assert.That(container.Capacity, Is.EqualTo(70));
         Assert.That(state.Inventory.Slots.Length, Is.EqualTo(12));
+    }
+
+    [Test]
+    public void GameStateService_TryUpgradeCompoundEnricherSuccess_UpdatesComponent()
+    {
+        var state = new GameStateService { Money = 100 };
+        var ce = new CompoundEnricher((0, 0));
+        state.Grid.TryPlace(ce);
+
+        Assert.That(state.TryUpgradeCompoundEnricherSuccess(out var error), Is.True);
+        Assert.That(error, Is.Null);
+        Assert.That(ce.SuccessChanceLevel, Is.EqualTo(1));
+        Assert.That(ce.SuccessChancePercent, Is.EqualTo(51));
+    }
+
+    [Test]
+    public async Task UpgradeCompoundEnricherSuccessHandler_UpgradesPlacedEnricher()
+    {
+        var state = new GameStateService { Money = 100 };
+        var ce = new CompoundEnricher((0, 0));
+        state.Grid.TryPlace(ce);
+
+        var response = await new UpgradeCompoundEnricherSuccessHandler(state).Handle(
+            new UpgradeCompoundEnricherSuccessCommand(), CancellationToken.None);
+
+        Assert.That(response.Success, Is.True);
+        Assert.That(response.NewLevel, Is.EqualTo(1));
+        Assert.That(ce.SuccessChanceLevel, Is.EqualTo(1));
+        Assert.That(state.Money, Is.EqualTo(50));
     }
 
     [Test]

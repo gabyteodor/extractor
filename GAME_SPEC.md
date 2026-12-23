@@ -264,6 +264,7 @@ component {
 | **CS** (Core Stabilizer) | Produces element X per second | none | 1 (element X output, side configurable per instance) | Tech tree |
 | **AP** (Atom Producer) | Combines EE and CS inputs into atoms | 1–4 EE + 1 CS | 1 (produced atom) | Tech tree |
 | **AA** (Atom Accelerator) | Slams 2 same-type atoms together to create heavier atoms | 2 atoms of same type X | 1 atom with nucleus X–2X (electrons preserved) | Tech tree |
+| **AC** (Atom Collider) | Collides 2 same-nucleus atoms into 1 atom with summed electron areas | 2 atoms of the same nucleus X | 1 atom with nucleus X (each side is the sum, max 4) | Start |
 
 **AP Probability Distribution:**
 - 50%: attach 1 electron to a randomly chosen side
@@ -280,6 +281,12 @@ component {
 - Example probabilities: X=1 → P(1)=62.5%, P(2)=37.5%; X=10 → P(10)≈40.15%, P(11)≈24.09%, …, P(20)≈0.24% (very rare but possible)
 - The **electrons** keep the same composition/arrangement from the input atoms — only the nucleus number changes
 - If 2X ≥ 100, the component cannot be used (or wraps/modulo applies, per tech tree limits)
+
+**AC (Atom Collider) Logic:**
+- Takes **2 atoms with the same nucleus number X** as input. A pair with different nucleus numbers fails: both atoms are discarded and no output is produced.
+- Produces **1 atom** that keeps nucleus number X.
+- Each electron area of the result is the sum of the same area on both inputs, capped at 4: `Top = min(4, a1.Top + a2.Top)`, and likewise Right, Bottom and Left.
+- Takes **10 seconds** per collision. The **AC Time Reduction** tech lowers this by 0.01s per level (max 99 levels).
 
 **Starter Configuration:** The game begins with 1 EE and 1 CS that produces element 1.
 
@@ -300,6 +307,7 @@ component {
 |-----------|------|--------|---------|--------|
 | **EH** (Electron Enhancer) | Adds 1 electron to the Top area | 1 | 1 | Tech tree |
 | **LE** (Link Enhancer) | Creates one possible link between two atoms of a compound | 1 | 1 | Start |
+| **CE** (Compound Enricher) | Adds electrons to a random 0-electron side of a compound, with a chance to break it | 1 compound | 1 compound (none when broken) | Start |
 
 **EH Logic:**
 - Consumes **10 identical atoms** (same nucleus number and same electron configuration) and outputs **1 atom**.
@@ -313,6 +321,15 @@ component {
 - A **possible link** exists between two atoms of the compound when they are orthogonally adjacent, neither facing side is already used by a bond, and both facing sides have the same electron count `e` in 1–4 (Section 3.4.3). The created bond has strength `e`; the atoms' electron areas are unchanged, since all `e` electrons on each side are committed to the bond.
 - Each operation creates **exactly one link**, chosen uniformly at random when several are possible. Compounds with no possible link are passed through **unchanged**.
 - Takes **10 seconds** per compound. The **Compound Filter Time Reduction** tech lowers this by 0.03s per level (max 300 levels, leaving 1 second at maximum).
+
+**CE Logic:**
+- Accepts **1 compound** and outputs **1 compound**. Available from game start.
+- Targets every atom side with **0 electrons**: one is chosen uniformly at random. If the compound has no 0-electron side, it passes through **unchanged**.
+- One operation has two outcomes:
+  - **Success** (50% base): the chosen side gains a random **1–4 electrons** (an area holds at most 4).
+  - **Break** (the remainder): the compound is **destroyed** and nothing is output.
+- The **CE Success Chance** tech raises the success chance by 1% per level (45 levels max), from 50% up to 95%.
+- Takes **10 seconds** per compound. The **Compound Filter Time Reduction** tech lowers this by 0.03s per level (max 300 levels).
 
 ### 4.5 Atomic Fuser (FZ)
 **FZ (Atomic Fuser)** - Fuses 2 atoms into one compound.

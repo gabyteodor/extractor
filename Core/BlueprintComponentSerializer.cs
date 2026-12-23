@@ -99,6 +99,9 @@ internal static class BlueprintComponentSerializer
             case AtomAcceleratorComponent accelerator:
                 data.TimeReductionLevel = accelerator.TimeReductionLevel;
                 break;
+            case AtomColliderComponent collider:
+                data.TimeReductionLevel = collider.TimeReductionLevel;
+                break;
             case ElectronFilterComponent filter:
                 data.TimeReductionLevel = filter.TimeReductionLevel;
                 data.TopMode = filter.TopMode;
@@ -140,6 +143,9 @@ internal static class BlueprintComponentSerializer
             case LinkEnhancer enhancer:
                 data.TimeReductionLevel = enhancer.TimeReductionLevel;
                 break;
+            case CompoundEnricher enricher:
+                data.TimeReductionLevel = enricher.TimeReductionLevel;
+                break;
             case RotatorComponent rotator:
                 data.Direction = rotator.Direction;
                 break;
@@ -176,6 +182,9 @@ internal static class BlueprintComponentSerializer
                 break;
             case AtomAcceleratorComponent accelerator:
                 accelerator.TimeReductionLevel = data.TimeReductionLevel;
+                break;
+            case AtomColliderComponent collider:
+                collider.TimeReductionLevel = data.TimeReductionLevel;
                 break;
             case ElectronFilterComponent filter:
                 filter.TimeReductionLevel = data.TimeReductionLevel;
@@ -217,6 +226,9 @@ internal static class BlueprintComponentSerializer
                 break;
             case LinkEnhancer enhancer:
                 enhancer.TimeReductionLevel = data.TimeReductionLevel;
+                break;
+            case CompoundEnricher enricher:
+                enricher.TimeReductionLevel = data.TimeReductionLevel;
                 break;
             case RotatorComponent rotator:
                 rotator.Direction = string.IsNullOrWhiteSpace(data.Direction) ? "clockwise" : data.Direction;

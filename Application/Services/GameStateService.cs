@@ -376,6 +376,88 @@ public partial class GameStateService
     }
 
     /// <summary>
+    /// Upgrades the global Atom Collider processing-time reduction.
+    /// </summary>
+    public bool TryUpgradeAtomColliderTime(out string? error)
+    {
+        error = null;
+        lock (_syncRoot)
+        {
+            var node = TechTree.GetNode("ac_time_reduction");
+            if (node is null)
+            {
+                error = "Atom Collider time reduction tech node not found.";
+                return false;
+            }
+
+            var currentLevel = node.CurrentLevel;
+            if (currentLevel >= AtomColliderComponent.MaximumTimeReductionLevel)
+            {
+                error = $"Atom Collider time reduction is already at maximum level ({AtomColliderComponent.MaximumTimeReductionLevel}).";
+                return false;
+            }
+
+            var costMoney = 50 * (currentLevel + 1);
+
+            if (Money < costMoney)
+            {
+                error = $"Not enough money. Need {costMoney:F0} to upgrade to level {currentLevel + 1}.";
+                return false;
+            }
+
+            Money -= costMoney;
+            node.CurrentLevel++;
+            node.IsPurchased = true;
+            node.IsUnlocked = true;
+        }
+
+        ApplyPurchasedTechEffects();
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
+    /// Upgrades the global Compound Enricher success chance.
+    /// </summary>
+    public bool TryUpgradeCompoundEnricherSuccess(out string? error)
+    {
+        error = null;
+        lock (_syncRoot)
+        {
+            var node = TechTree.GetNode("ce_success");
+            if (node is null)
+            {
+                error = "Compound Enricher success chance tech node not found.";
+                return false;
+            }
+
+            var currentLevel = node.CurrentLevel;
+            if (currentLevel >= CompoundEnricher.MaximumSuccessChanceLevel)
+            {
+                error = $"Compound Enricher success chance is already at maximum level ({CompoundEnricher.MaximumSuccessChanceLevel}).";
+                return false;
+            }
+
+            var costMoney = 50 * (currentLevel + 1);
+
+            if (Money < costMoney)
+            {
+                error = $"Not enough money. Need {costMoney:F0} to upgrade to level {currentLevel + 1}.";
+                return false;
+            }
+
+            Money -= costMoney;
+            node.CurrentLevel++;
+            node.IsPurchased = true;
+            node.IsUnlocked = true;
+        }
+
+        ApplyPurchasedTechEffects();
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
     /// Configures a Rotator's direction.
     /// </summary>
     public bool TryConfigureRotator((int X, int Y) position, string direction, out string? error)

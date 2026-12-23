@@ -140,6 +140,35 @@ public class ProductionPanelTests
     }
 
     [Test]
+    public async Task ProductionPanel_AtomCollider_RendersProcessingSummary()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new AtomColliderComponent((0, 0)));
+
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Contain("Atom Collider"));
+        Assert.That(html, Does.Contain("Processing time"));
+        Assert.That(html, Does.Contain("10.00 s"));
+        Assert.That(html, Does.Contain("Input atoms"));
+        Assert.That(html, Does.Contain("Upgrade time reduction"));
+    }
+
+    [Test]
+    public async Task ProductionPanel_CompoundEnricher_RendersSuccessChance()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new CompoundEnricher((0, 0)) { SuccessChanceLevel = 5 });
+
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Contain("Compound Enricher"));
+        Assert.That(html, Does.Contain("Success chance"));
+        Assert.That(html, Does.Contain("55%"));
+        Assert.That(html, Does.Contain("Upgrade success chance"));
+    }
+
+    [Test]
     public async Task ProductionPanel_Splitter_RendersQueueCounts()
     {
         var state = new GameStateService();

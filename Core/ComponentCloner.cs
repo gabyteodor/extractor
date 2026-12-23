@@ -44,6 +44,9 @@ public static class ComponentCloner
             case AtomAcceleratorComponent accelerator when copy is AtomAcceleratorComponent target:
                 target.TimeReductionLevel = accelerator.TimeReductionLevel;
                 break;
+            case AtomColliderComponent collider when copy is AtomColliderComponent colliderTarget:
+                colliderTarget.TimeReductionLevel = collider.TimeReductionLevel;
+                break;
             case ElectronFilterComponent filter when copy is ElectronFilterComponent target:
                 target.TimeReductionLevel = filter.TimeReductionLevel;
                 target.TopMode = filter.TopMode;
@@ -85,6 +88,10 @@ public static class ComponentCloner
                 break;
             case LinkEnhancer enhancer when copy is LinkEnhancer enhancerTarget:
                 enhancerTarget.TimeReductionLevel = enhancer.TimeReductionLevel;
+                break;
+            case CompoundEnricher enricher when copy is CompoundEnricher enricherTarget:
+                enricherTarget.TimeReductionLevel = enricher.TimeReductionLevel;
+                enricherTarget.SuccessChanceLevel = enricher.SuccessChanceLevel;
                 break;
             case RotatorComponent rotator when copy is RotatorComponent target:
                 target.Direction = rotator.Direction;

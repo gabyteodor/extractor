@@ -448,7 +448,9 @@ public partial class GameStateService
             var efLevel = TechTree.GetNode("ef_time_reduction")?.CurrentLevel ?? 0;
             var nfLevel = TechTree.GetNode("nf_time_reduction")?.CurrentLevel ?? 0;
             var aaLevel = TechTree.GetNode("aa_time_reduction")?.CurrentLevel ?? 0;
+            var acLevel = TechTree.GetNode("ac_time_reduction")?.CurrentLevel ?? 0;
             var cfLevel = TechTree.GetNode("cf_time_reduction")?.CurrentLevel ?? 0;
+            var ceLevel = TechTree.GetNode("ce_success")?.CurrentLevel ?? 0;
 
             foreach (var filter in Grid.Components.OfType<ElectronFilterComponent>())
                 filter.TimeReductionLevel = efLevel;
@@ -458,8 +460,15 @@ public partial class GameStateService
                 filter.TimeReductionLevel = cfLevel;
             foreach (var enhancer in Grid.Components.OfType<LinkEnhancer>())
                 enhancer.TimeReductionLevel = cfLevel;
+            foreach (var enricher in Grid.Components.OfType<CompoundEnricher>())
+            {
+                enricher.TimeReductionLevel = cfLevel;
+                enricher.SuccessChanceLevel = ceLevel;
+            }
             foreach (var accelerator in Grid.Components.OfType<AtomAcceleratorComponent>())
                 accelerator.TimeReductionLevel = aaLevel;
+            foreach (var collider in Grid.Components.OfType<AtomColliderComponent>())
+                collider.TimeReductionLevel = acLevel;
 
             var targetSlots = 10
                 + (TechTree.GetNode("inventory11")?.IsPurchased == true ? 1 : 0)

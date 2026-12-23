@@ -64,7 +64,7 @@ public class GameTick
             throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
         var byPosition = _components.ToDictionary(component => component.Position);
         ComponentsProcessed = _components.Count(component =>
-            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or EnhancerComponent or LinkEnhancer or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent);
+            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or AtomColliderComponent or EnhancerComponent or LinkEnhancer or CompoundEnricher or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent);
         AtomsProduced = 0;
         _transferredByConnector.Clear();
 
@@ -203,6 +203,35 @@ public class GameTick
         {
             foreach (var connector in _connectors.Where(c => c.From == accelerator.Position))
                 transferred += RouteMatterOutput(connector, accelerator.TryTakeOutput, byPosition);
+        }
+
+        // Atom Collider: enqueue, process, route.
+        foreach (var collider in _components.OfType<AtomColliderComponent>())
+        {
+            foreach (var connector in _connectors.Where(c => c.To == collider.Position))
+            {
+                if (!byPosition.TryGetValue(connector.From, out var source) || source is not AtomProducer producer)
+                    continue;
+
+                // Backpressure: only accept new input when the collider is idle (not processing).
+                if (collider.IsIdle)
+                {
+                    var matter = producer.TakeOutput();
+                    if (matter is not null)
+                    {
+                        collider.EnqueueInput(matter);
+                        RecordTransfer(connector);
+                        transferred++;
+                    }
+                }
+            }
+            collider.Update(elapsedSeconds);
+        }
+
+        foreach (var collider in _components.OfType<AtomColliderComponent>())
+        {
+            foreach (var connector in _connectors.Where(c => c.From == collider.Position))
+                transferred += RouteMatterOutput(connector, collider.TryTakeOutput, byPosition);
         }
 
         // Rotator: enqueue, process, route.
@@ -439,6 +468,34 @@ public class GameTick
             }
         }
 
+        // Compound Enricher: enqueue from compound sources, process, then route the result.
+        foreach (var enricher in _components.OfType<CompoundEnricher>())
+        {
+            foreach (var connector in _connectors.Where(c => c.To == enricher.Position))
+            {
+                // Backpressure: accept one compound at a time.
+                if (enricher.PendingCount > 0) break;
+                if (!byPosition.TryGetValue(connector.From, out var source)) continue;
+
+                var matter = TakeSingleCompound(source);
+                if (matter is null) continue;
+
+                enricher.EnqueueInput(matter);
+                RecordTransfer(connector);
+                transferred++;
+            }
+            enricher.Update(elapsedSeconds);
+        }
+
+        foreach (var enricher in _components.OfType<CompoundEnricher>())
+        {
+            foreach (var connector in _connectors.Where(c => c.From == enricher.Position))
+            {
+                if (byPosition.TryGetValue(connector.To, out var target))
+                    transferred += RouteCompoundOutput(target, enricher.TryTakeOutput, connector);
+            }
+        }
+
         // Splitter: distribute queued matter between its two outputs in connector order.
         foreach (var splitter in _components.OfType<SplitterComponent>())
         {
@@ -602,6 +659,7 @@ public class GameTick
         CompoundFuser fuser => fuser.IsIdle,
         CompoundFilterComponent filter => filter.PendingCount == 0,
         LinkEnhancer enhancer => enhancer.IsIdle,
+        CompoundEnricher enricher => enricher.IsIdle,
         PatternMatch => true,
         _ => false
     };
@@ -620,6 +678,9 @@ public class GameTick
                 return true;
             case LinkEnhancer enhancer:
                 enhancer.EnqueueInput(matter);
+                return true;
+            case CompoundEnricher enricher:
+                enricher.EnqueueInput(matter);
                 return true;
             case PatternMatch pattern:
                 pattern.Accept(matter, _winCompound);
@@ -643,6 +704,9 @@ public class GameTick
             case LinkEnhancer enhancer:
                 enhancer.TryTakeOutput(out matter);
                 break;
+            case CompoundEnricher enricher:
+                enricher.TryTakeOutput(out matter);
+                break;
         }
         return matter;
     }
@@ -654,8 +718,10 @@ public class GameTick
         NucleusFilterComponent filter => filter.PendingCount == 0,
         CompoundFilterComponent filter => filter.PendingCount == 0,
         LinkEnhancer enhancer => enhancer.IsIdle,
+        CompoundEnricher enricher => enricher.IsIdle,
         PatternMatch => true,
         AtomAcceleratorComponent accelerator => accelerator.IsIdle,
+        AtomColliderComponent collider => collider.IsIdle,
         EnhancerComponent enhancer => enhancer.IsIdle,
         AtomicFuser fuser => fuser.IsIdle,
         CompoundFuser compoundFuser => compoundFuser.IsIdle,
@@ -684,11 +750,17 @@ public class GameTick
             case LinkEnhancer enhancer:
                 enhancer.EnqueueInput(matter);
                 return true;
+            case CompoundEnricher enricher:
+                enricher.EnqueueInput(matter);
+                return true;
             case PatternMatch pattern:
                 pattern.Accept(matter, _winCompound);
                 return true;
             case AtomAcceleratorComponent accelerator:
                 accelerator.EnqueueInput(matter);
+                return true;
+            case AtomColliderComponent collider:
+                collider.EnqueueInput(matter);
                 return true;
             case EnhancerComponent enhancer:
                 enhancer.EnqueueInput(matter);

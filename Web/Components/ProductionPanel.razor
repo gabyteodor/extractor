@@ -338,6 +338,27 @@
             @(linkEnhancer.TimeReductionLevel >= LinkEnhancer.MaximumTimeReductionLevel ? "Maximum reduction" : $"Upgrade time reduction — {50 * (linkEnhancer.TimeReductionLevel + 1):F0} money")
         </button>
     }
+    else if (SelectedComponent is CompoundEnricher enricher)
+    {
+        <div class="production-summary">
+            <div><span>Success chance</span><strong>@enricher.SuccessChancePercent%</strong></div>
+            <div><span>Success tech level</span><strong>@enricher.SuccessChanceLevel / @CompoundEnricher.MaximumSuccessChanceLevel</strong></div>
+            <div><span>Processing time</span><strong>@enricher.ProcessingTimeSeconds.ToString("0.00") s</strong></div>
+            <div><span>In flight / Output queued</span><strong>@enricher.PendingCount / @enricher.OutputCount</strong></div>
+            <div><span>Last enriched</span></div>
+            @if (enricher.LastEnriched is not null)
+            {
+                <CompoundView Compound="enricher.LastEnriched" AtomSize="56" BondLength="8" />
+            }
+            else
+            {
+                <strong>—</strong>
+            }
+        </div>
+        <button class="production-action" disabled="@(enricher.SuccessChanceLevel >= CompoundEnricher.MaximumSuccessChanceLevel)" @onclick="UpgradeCompoundEnricherSuccess">
+            @(enricher.SuccessChanceLevel >= CompoundEnricher.MaximumSuccessChanceLevel ? "Maximum success chance" : $"Upgrade success chance — {50 * (enricher.SuccessChanceLevel + 1):F0} money")
+        </button>
+    }
     else if (SelectedComponent is AtomicFuser fuser)
     {
         <div class="production-summary">
@@ -380,6 +401,18 @@
         </div>
         <button class="production-action" disabled="@(aaFilter.TimeReductionLevel >= 99)" @onclick="UpgradeAtomAcceleratorTime">
             @(aaFilter.TimeReductionLevel >= 99 ? "Maximum reduction" : $"Upgrade time reduction — {50 * (aaFilter.TimeReductionLevel + 1):F0} money")
+        </button>
+    }
+    else if (SelectedComponent is AtomColliderComponent collider)
+    {
+        <div class="production-summary">
+            <div><span>Processing time</span><strong>@collider.ProcessingTimeSeconds.ToString("0.00") s</strong></div>
+            <div><span>Time reduction</span><strong>@collider.TimeReductionLevel / @AtomColliderComponent.MaximumTimeReductionLevel</strong></div>
+            <div><span>Input atoms</span><strong>@collider.InputCount</strong></div>
+            <div><span>Output queued</span><strong>@collider.OutputCount</strong></div>
+        </div>
+        <button class="production-action" disabled="@(collider.TimeReductionLevel >= AtomColliderComponent.MaximumTimeReductionLevel)" @onclick="UpgradeAtomColliderTime">
+            @(collider.TimeReductionLevel >= AtomColliderComponent.MaximumTimeReductionLevel ? "Maximum reduction" : $"Upgrade time reduction — {50 * (collider.TimeReductionLevel + 1):F0} money")
         </button>
     }
     else if (SelectedComponent is SplitterComponent splitter)
@@ -456,7 +489,7 @@
     private string? error;
 
     private IEnumerable<Component> InspectableComponents => GameState.Grid.Components
-        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or EnhancerComponent or LinkEnhancer or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent or MatterContainer)
+        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or AtomColliderComponent or EnhancerComponent or LinkEnhancer or CompoundEnricher or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent or MatterContainer)
         .OrderBy(component => component.Position.Y).ThenBy(component => component.Position.X);
 
     private Component? SelectedComponent => SelectedPosition is { } position
@@ -603,6 +636,18 @@
     private async Task UpgradeAtomAcceleratorTime()
     {
         var response = await Mediator.Send(new UpgradeAtomAcceleratorTimeCommand());
+        error = response.Error;
+    }
+
+    private async Task UpgradeAtomColliderTime()
+    {
+        var response = await Mediator.Send(new UpgradeAtomColliderTimeCommand());
+        error = response.Error;
+    }
+
+    private async Task UpgradeCompoundEnricherSuccess()
+    {
+        var response = await Mediator.Send(new UpgradeCompoundEnricherSuccessCommand());
         error = response.Error;
     }
 

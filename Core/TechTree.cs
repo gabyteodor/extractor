@@ -279,6 +279,32 @@ public class TechTree
             MaxLevel = 99
         };
 
+        // Atom Collider time reduction: repeatable upgrade that reduces AC processing time by 0.01s per level.
+        _nodes["ac_time_reduction"] = new TechNode(
+            "ac_time_reduction",
+            "AC Time Reduction",
+            "Reduces Atom Collider processing time by 0.01s per level (max 99).",
+            costAtoms: 0,
+            costMoney: 50)
+        {
+            IsUnlocked = true,
+            IsRepeatable = true,
+            MaxLevel = 99
+        };
+
+        // Compound Enricher success chance: repeatable upgrade, +1% per level up to 95%.
+        _nodes["ce_success"] = new TechNode(
+            "ce_success",
+            "CE Success Chance",
+            "Increases the Compound Enricher success chance by 1% per level (max 45 levels, up to 95%).",
+            costAtoms: 0,
+            costMoney: 50)
+        {
+            IsUnlocked = true,
+            IsRepeatable = true,
+            MaxLevel = CompoundEnricher.MaximumSuccessChanceLevel
+        };
+
         // Container capacity: repeatable upgrade that raises every container's capacity by 10 items per level.
         _nodes["container_capacity"] = new TechNode(
             "container_capacity",

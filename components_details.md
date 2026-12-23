@@ -28,6 +28,13 @@ TT=>reduce time (1-99) levels each level is -0.01s
 UI=>input atoms, processing time, time-reduction level + upgrade button
 Backpressure: accept input only when idle (like EF/NF)
 
+Atom Collider	AC	Collides 2 atoms with the same nucleus number into 1 atom; each electron area is the sum of the inputs (capped at 4), nucleus unchanged
+A pair with different nucleus numbers fails and is discarded. This is a timed operation. each collision takes 10s
+UPG=>none
+TT=>reduce time (1-99) levels each level is -0.01s (own tech)
+UI=>input atoms, processing time, time-reduction level + upgrade button
+Backpressure: accept input only when idle
+
 Component	ID	Description
 Electron Filter	EF	Routes to success if per-side electron conditions are met
 This is a timed operation. each filter takes 10s
@@ -60,6 +67,7 @@ Enhancer (GAME_SPEC.md §4.4)
 Component	ID	Description
 Electron Enhancer	EH	Adds 1 electron to the Top area (10 identical atoms → 1 atom)
 Link Enhancer	LE	Creates one possible link between 2 adjacent atoms of a compound; passes the compound through unchanged when no link is possible. Timed (10s, shared compound filter time reduction).
+Compound Enricher	CE	Adds 1–4 electrons to a random 0-electron side of a compound; 50% success (up to 95% with CE Success Chance tech), otherwise the compound is destroyed. Timed (10s, shared compound filter time reduction).
 
 Transformation (GAME_SPEC.md §4.5–4.7)
 

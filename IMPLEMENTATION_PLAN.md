@@ -38,6 +38,13 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - **Limit**: 2X ≥ 100 not allowed
 - **Deliverable**: AA component, probability calculator
 
+**2.2b Atom Collider (Spec: Section 4.2)**
+- AC takes 2 atoms with the same nucleus X, produces 1 atom with nucleus X
+- Each electron area is the sum of the inputs on that side, capped at 4
+- Different nucleus numbers fail and both atoms are discarded
+- Timed (10s), own AC Time Reduction tech (0.01s per level, max 99)
+- **Deliverable**: AC component, collision rule
+
 **2.3 Atomic Fuser (Spec: Section 4.5)**
 - FZ: fuses 2 atoms into 1 compound
 - Random valid fusion direction following linking rules
@@ -242,7 +249,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 **M5**: Production components (EE, CS, AP with probability distribution)
 **M6**: Server-side game tick loop - processor-to-processor routing ✅ Implemented
 **M7**: Filter components (EF, NF)
-**M8**: Enhancer components (EH, LE) ✅ Implemented
+**M8**: Enhancer components (EH, LE, CE) ✅ Implemented
 **M9**: Connections & transformation (Rotator, Atom Mirror, Reverser)
 **M10**: Recipes & synthesis
 **M11**: Tech tree with inventory/container upgrades + money costs
