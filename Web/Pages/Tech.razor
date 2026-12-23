@@ -1,7 +1,10 @@
 @page "/tech"
 @attribute [Authorize]
+@using Microsoft.AspNetCore.Hosting
+@using Microsoft.Extensions.Hosting
 @inject IMediator Mediator
 @inject GameStateService GameState
+@inject IWebHostEnvironment Environment
 
 <PageTitle>Tech Tree - Elemental Synthesis</PageTitle>
 
@@ -34,6 +37,16 @@
             </button>
         }
     </div>
+
+    @if (Environment.IsDevelopment())
+    {
+        <div class="tech-debug">
+            <button type="button" class="tech-node upgradeable" @onclick="Playergod"
+                    title="Development only: unlocks and maxes every tech node for free">
+                Playergod - upgrade all research
+            </button>
+        </div>
+    }
 
     @if (!string.IsNullOrEmpty(purchaseResult))
     {
@@ -82,5 +95,15 @@
             purchaseSuccess = false;
             purchaseResult = $"Error: {response.Error}";
         }
+    }
+
+    private async Task Playergod()
+    {
+        var response = await Mediator.Send(new PlayergodCommand());
+
+        purchaseSuccess = response.Success;
+        purchaseResult = response.Success
+            ? $"Playergod: upgraded {response.ChangedNodes} tech node(s)."
+            : "Playergod failed.";
     }
 }

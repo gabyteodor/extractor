@@ -179,6 +179,38 @@ public class MatterContainerTests
         Assert.That(container.Capacity, Is.EqualTo(2));
     }
 
+    [Test]
+    public void Container_Clear_EmptiesItemsAndReportsCount()
+    {
+        var container = new MatterContainer((0, 0), capacity: 3);
+        container.TryAdd(new Compound(new Atom(1, 0, 0, 0, 7)));
+        container.TryAdd(new Compound(new Atom(0, 0, 1, 0, 12)));
+        container.TryAdd(new Compound(new Atom(1, 0, 0, 0, 7)));
+
+        var purged = container.Clear();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(purged, Is.EqualTo(3));
+            Assert.That(container.Count, Is.Zero);
+            Assert.That(container.Items, Is.Empty);
+            Assert.That(container.IsFull, Is.False);
+        });
+    }
+
+    [Test]
+    public void Container_Clear_FullContainer_ResetsWaitingOutputState()
+    {
+        var container = new MatterContainer((0, 0), capacity: 1);
+        container.TryAdd(new Compound(new Atom(4, 0, 0, 0, 5)));
+        Assert.That(container.TryAdd(new Compound(new Atom(1, 0, 0, 0, 7))), Is.False);
+        Assert.That(container.State, Is.EqualTo(ComponentState.WaitingOutput));
+
+        container.Clear();
+
+        Assert.That(container.State, Is.EqualTo(ComponentState.Idle));
+    }
+
     private static Compound DeepCopy(Compound source)
     {
         var copy = new Compound(source.Notation);

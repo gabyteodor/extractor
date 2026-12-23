@@ -152,6 +152,30 @@ public class ProductionPanelTests
         Assert.That(html, Does.Contain("shape-node origin"));
     }
 
+    [Test]
+    public async Task ProductionPanel_EmptyContainer_DoesNotRenderPurgeButton()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new MatterContainer((0, 0)));
+
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Not.Contain("Purge"));
+    }
+
+    [Test]
+    public async Task ProductionPanel_ContainerWithItems_RendersPurgeButton()
+    {
+        var state = new GameStateService();
+        var container = new MatterContainer((0, 0), capacity: 2);
+        container.TryAdd(new Compound(new Atom(4, 0, 0, 0, 5)));
+        state.Grid.TryPlace(container);
+
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Contain("Purge 1 item(s)"));
+    }
+
     private static async Task<string> RenderPanel(GameStateService state, (int X, int Y)? selectedPosition = null)
     {
         var services = new ServiceCollection();

@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inject IMediator Mediator
 @inject GameStateService GameState
+@inject GameSettings Settings
 @implements IDisposable
 
 <PageTitle>Inventory - Elemental Synthesis</PageTitle>
@@ -18,7 +19,7 @@
         <NavLink href="game" class="inventory-game-link">Open game</NavLink>
     </div>
 
-    @if (operationResult is not null)
+    @if (operationResult is not null && !(operationWarning && Settings.HideWarnings))
     {
         <div class="result @(operationSucceeded ? (operationWarning ? "warning" : "success") : "error")"
              role="@(operationSucceeded ? "status" : "alert")">
@@ -100,6 +101,14 @@
                                     @onclick="async () => await SellContainer(index)">
                                 Sell for @AtomMoneyCalculator.CalculateMoney(storedContainer).ToString("F0")
                             </button>
+                            @if (storedContainer.Count > 0)
+                            {
+                                <button class="inventory-purge" disabled="@busy"
+                                        title="Empty the container but keep it in inventory"
+                                        @onclick="async () => await PurgeContainer(index)">
+                                    Purge @storedContainer.Count item(s)
+                                </button>
+                            }
                         }
                     </div>
                 }
@@ -139,6 +148,18 @@
             operationSucceeded = response.Success;
             operationResult = response.Success
                 ? $"Sold container contents for {response.MoneyEarned:F0} money. Balance: {response.RemainingMoney:F0}."
+                : response.Error;
+        });
+    }
+
+    private async Task PurgeContainer(int slotIndex)
+    {
+        await RunOperation(async () =>
+        {
+            var response = await Mediator.Send(new PurgeInventoryContainerCommand(slotIndex));
+            operationSucceeded = response.Success;
+            operationResult = response.Success
+                ? $"Purged {response.PurgedCount} item(s) from the container."
                 : response.Error;
         });
     }

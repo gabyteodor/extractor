@@ -263,6 +263,61 @@ public partial class GameStateService
     }
 
     /// <summary>
+    /// Empties a container stored in an inventory slot without removing the
+    /// container itself.
+    /// </summary>
+    /// <param name="slotIndex">Zero-based inventory slot.</param>
+    /// <param name="purgedCount">Number of atoms or compounds removed.</param>
+    /// <param name="error">Failure reason, or null on success.</param>
+    /// <returns>true when the container was found and purged.</returns>
+    public bool TryPurgeInventoryContainer(int slotIndex, out int purgedCount, out string? error)
+    {
+        purgedCount = 0;
+        error = null;
+
+        lock (_syncRoot)
+        {
+            if (Inventory.GetComponent(slotIndex) is not MatterContainer container)
+            {
+                error = $"No container in inventory slot {slotIndex + 1}";
+                return false;
+            }
+
+            purgedCount = container.Clear();
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
+    /// Empties a container placed on the grid without removing the container itself.
+    /// </summary>
+    /// <param name="position">Grid position of the container.</param>
+    /// <param name="purgedCount">Number of atoms or compounds removed.</param>
+    /// <param name="error">Failure reason, or null on success.</param>
+    /// <returns>true when the container was found and purged.</returns>
+    public bool TryPurgeGridContainer((int X, int Y) position, out int purgedCount, out string? error)
+    {
+        purgedCount = 0;
+        error = null;
+
+        lock (_syncRoot)
+        {
+            if (Grid.GetAt(position.X, position.Y) is not MatterContainer container)
+            {
+                error = $"No container at ({position.X}, {position.Y})";
+                return false;
+            }
+
+            purgedCount = container.Clear();
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
     /// Gets the current Nucleus Enhancer level (starts at 1). This is the maximum
     /// nucleus number a Core Stabilizer can be configured to produce.
     /// </summary>

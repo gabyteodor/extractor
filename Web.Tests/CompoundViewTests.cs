@@ -124,6 +124,23 @@ public class CompoundViewTests
         Assert.That(html, Does.Contain("(1,2)"));
     }
 
+    [Test]
+    public async Task CompoundView_RendersEnlargeButton_WithoutStartingEnlarged()
+    {
+        var compound = new Compound(new Atom(1, 2, 3, 4, 17));
+
+        var html = await RenderCompound(compound);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(html, Does.Contain("Enlarge compound preview"));
+            Assert.That(html, Does.Contain("compound-enlarge"));
+            Assert.That(html, Does.Not.Contain("compound-preview-enlarged"));
+            // Zoom levels belong to the enlarged popup only.
+            Assert.That(html, Does.Not.Contain("compound-zoom"));
+        });
+    }
+
     private static Task<string> RenderCompound(Compound compound, bool showZeroElectrons = false) =>
         RenderComponent<CompoundView>(
             new Dictionary<string, object?>

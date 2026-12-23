@@ -81,6 +81,7 @@ Inventory (GAME_SPEC.md §8.2)
 - The grid's move-to-inventory button stores the current selection (one component or an area selection), 1 slot per component. Connectors attached to moved components are permanently removed; locked components stay on the grid.
 - The Inventory page lists stored components and containers. Restore reuses the original grid cell when it is available; otherwise it uses the first free cell and shows a warning with the location used.
 - Containers keep their stored atoms/compounds in inventory and can be sold from the Inventory page.
+- A container can be purged (emptied) in one action from its grid inspector or the Inventory page; the container and its capacity stay.
 
 Atlas (GAME_SPEC.md §6.2)
 

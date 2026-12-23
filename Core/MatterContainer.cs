@@ -160,6 +160,21 @@ public class MatterContainer : Component
     }
 
     /// <summary>
+    /// Empties the container in one action, keeping the container and its capacity.
+    /// </summary>
+    /// <returns>The number of purged atoms or compounds.</returns>
+    public int Clear()
+    {
+        lock (_syncRoot)
+        {
+            var purged = _items.Count;
+            _items.Clear();
+            if (State == ComponentState.WaitingOutput) State = ComponentState.Idle;
+            return purged;
+        }
+    }
+
+    /// <summary>
     /// Sets the maximum number of stored items, never below the current count.
     /// </summary>
     /// <param name="capacity">The new capacity.</param>

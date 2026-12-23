@@ -431,3 +431,4 @@ blueprints.json
 # Per-user runtime data (blueprints and game saves)
 Web/blueprints/
 Web/saves/
+Web/settings/

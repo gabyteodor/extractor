@@ -3,6 +3,7 @@
 @attribute [Authorize]
 @inject IMediator Mediator
 @inject GameStateService GameState
+@inject GameSettings Settings
 
 <PageTitle>Elemental Synthesis - Game</PageTitle>
 
@@ -13,7 +14,9 @@
                   SelectedPosition="@selectedComponentPosition"
                   SelectedPositionChanged="@OnComponentSelectionChanged"
                   SelectedBlueprint="@selectedBlueprint"
-                  SelectedBlueprintChanged="@OnBlueprintChanged" />
+                  SelectedBlueprintChanged="@OnBlueprintChanged"
+                  HideWarnings="@Settings.HideWarnings"
+                  HideAnimations="@Settings.HideAnimations" />
         <div class="game-side">
             <InfoPanel />
             <ProductionPanel SelectedPosition="@selectedComponentPosition"

@@ -1138,3 +1138,16 @@ a.active::before {
     font-size: 0.9rem;
     line-height: 1.5;
 }
+
+/* User setting: disable every UI and game animation. */
+.no-animations *,
+.no-animations *::before,
+.no-animations *::after {
+    animation: none !important;
+    transition: none !important;
+}
+
+/* Development-only debug actions on the Tech page. */
+.tech-debug {
+    margin-top: 1rem;
+}

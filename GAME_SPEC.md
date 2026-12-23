@@ -512,6 +512,9 @@ Start: EE, CS, AP, Rotator, Atom Mirror, Storage, Output Beacon, Pattern Match
                     └─ Target Synthesis (3 ruins + 12 points) → can make target compound
 ```
 
+### 6.4 Development Debug
+In the **Development** environment the Tech page shows a **Playergod** button that unlocks and maxes every tech node for free (repeatable nodes go to their maximum level; nodes without a maximum reach at least level 1). It is a development-only cheat and is never shown in Production.
+
 ---
 
 ## 7. Goal & Progression
@@ -558,6 +561,7 @@ Inventory slots can hold **containers**. A container stores atoms and compounds;
 - A container accepts atoms and compounds until its capacity is reached.
 - When full, no more items can be pushed into it; the full indicator shows.
 - Stored items are withdrawn in FIFO order via the output port.
+- A container can be **purged** (emptied) in one action from its inspector on the grid or from the Inventory page. Purging removes every stored atom/compound but keeps the container and its capacity.
 
 ---
 
@@ -825,7 +829,7 @@ MediatR pipeline behaviors (`IPipelineBehavior<TRequest, TResponse>`) wrap every
 4. **Build Mode** — Select component from palette → click cell to place → click port to start connection → click target port to finish.
 5. **Tech Panel** — Show unlocked nodes, available unlocks, tech points, exploration sites found.
 6. **Pause / Save Menu** — Save, load, settings, return to main menu.
-7. **Settings** — Display preferences, such as whether zero electron counts are drawn in compound previews (default: off). Compound previews also offer a copy button for their notation so a compound can be reported or inspected.
+7. **Settings** — Display preferences: whether zero electron counts are drawn in compound previews (default: off), hiding UI/game animations, and hiding warning indicators/messages. Display preferences are stored per player on the server and restored between sessions (Section 25.4). Compound previews also offer a copy button for their notation and can be enlarged in a popup with zoom levels, so even tall compounds stay reachable by scrolling.
 
 **UI testing:** Every Blazor component and page in the Web project is covered by tests in `Web.Tests` using NUnit (with `HtmlRenderer` where rendering is needed). UI is treated as a pure projection of server state; tests verify rendering, user interactions (place, rotate, connect), and that actions correctly delegate to the Application layer.
 
@@ -1146,7 +1150,7 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 
 ### 25.4 Per-User Isolation
 - `GameStateService` is scoped per Blazor circuit and resolved from `GameSessionManager` by the authenticated user id: grid, inventory, tech tree, money and atoms are per player.
-- `GameSettings` and the blueprint library are per player as well; blueprints persist at `blueprints/{userId}.json`.
+- `GameSettings` and the blueprint library are per player as well; blueprints persist at `blueprints/{userId}.json` and display settings at `settings/{userId}.json`.
 - The shared `GameLoopService` advances every player's production independently.
 - Game progress is autosaved per player to `saves/{userId}.json` every 10 seconds and on graceful shutdown, and restored when the player's session is first created (Section 11.1).
 

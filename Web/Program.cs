@@ -69,8 +69,10 @@ builder.Services.AddScoped(sp => sp.GetRequiredService<GameSessionManager>()
 builder.Services.AddHostedService<ElementalSynthesis.Web.Services.GameLoopService>();
 builder.Services.AddHostedService<GamePersistenceService>();
 
-// UI settings are per circuit (per connected player), not global.
-builder.Services.AddScoped<ElementalSynthesis.Web.Services.GameSettings>();
+// UI settings are per player and persist on the server file system.
+var settingsRoot = Path.Combine(builder.Environment.ContentRootPath, "settings");
+builder.Services.AddScoped(sp => new ElementalSynthesis.Web.Services.GameSettings(
+    Path.Combine(settingsRoot, $"{sp.GetRequiredService<PlayerContext>().UserId}.json")));
 
 // Saved blueprints persist per user on the server file system.
 var blueprintRoot = Path.Combine(builder.Environment.ContentRootPath, "blueprints");

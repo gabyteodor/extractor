@@ -504,6 +504,38 @@ public class TechTree
     }
 
     /// <summary>
+    /// Debug helper: unlocks and purchases every tech node without cost.
+    /// Repeatable nodes are raised to their maximum level when one is defined;
+    /// unlimited nodes are raised to at least level 1.
+    /// </summary>
+    /// <returns>The number of nodes whose state changed.</returns>
+    public int MaxOutAllNodes()
+    {
+        var changed = 0;
+        foreach (var node in _nodes.Values)
+        {
+            var before = (node.IsPurchased, node.CurrentLevel);
+            node.IsUnlocked = true;
+
+            if (node.IsRepeatable)
+            {
+                var targetLevel = node.MaxLevel > 0 ? node.MaxLevel : Math.Max(1, node.CurrentLevel);
+                node.CurrentLevel = Math.Max(node.CurrentLevel, targetLevel);
+                node.IsPurchased = true;
+            }
+            else if (!node.IsPurchased)
+            {
+                node.IsPurchased = true;
+                node.CurrentLevel = 1;
+            }
+
+            if (before != (node.IsPurchased, node.CurrentLevel)) changed++;
+        }
+
+        return changed;
+    }
+
+    /// <summary>
     /// Gets every tech node, for saving and restoring progress.
     /// </summary>
     /// <returns>All tech nodes in the tree.</returns>

@@ -195,6 +195,16 @@
     background: #d97706;
 }
 
+.inventory-purge {
+    grid-column: 1 / -1;
+    border: 1px solid #0ea5e9;
+    background: #0369a1;
+}
+
+.inventory-purge:hover:not(:disabled) {
+    background: #0284c7;
+}
+
 .inventory-empty-slot {
     display: flex;
     min-height: 105px;

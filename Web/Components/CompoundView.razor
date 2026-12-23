@@ -8,7 +8,36 @@
 }
 else
 {
-    <div class="compound-preview">
+    <div class="compound-preview @(_enlarged ? "compound-preview-enlarged" : null)"
+         role="@(_enlarged ? "dialog" : null)"
+         aria-modal="@(_enlarged ? "true" : null)"
+         @onclick="OnPreviewClicked">
+        @if (_enlarged)
+        {
+            <div class="compound-zoom-bar">
+                <button type="button"
+                        class="compound-zoom"
+                        title="Zoom out"
+                        aria-label="Zoom out"
+                        disabled="@(!CanZoomOut)"
+                        @onclick="ZoomOut"
+                        @onclick:stopPropagation="true">−</button>
+                <span class="compound-zoom-label" aria-live="polite">@ZoomLabel</span>
+                <button type="button"
+                        class="compound-zoom"
+                        title="Zoom in"
+                        aria-label="Zoom in"
+                        disabled="@(!CanZoomIn)"
+                        @onclick="ZoomIn"
+                        @onclick:stopPropagation="true">+</button>
+                <button type="button"
+                        class="compound-zoom-close"
+                        title="Close enlarged preview"
+                        aria-label="Close enlarged preview"
+                        @onclick="CloseEnlarged"
+                        @onclick:stopPropagation="true">✕</button>
+            </div>
+        }
         <div class="compound-view"
              style="@GridStyle"
              role="group"
@@ -49,12 +78,21 @@ else
                 </div>
             }
         </div>
-        <button type="button"
-                class="compound-copy"
-                title="@CopyTitle"
-                aria-label="@CopyTitle"
-                data-notation="@NotationText"
-                @onclick="CopyNotationAsync">@(_copied ? "✓" : "📋")</button>
+        <div class="compound-actions">
+            <button type="button"
+                    class="compound-copy"
+                    title="@CopyTitle"
+                    aria-label="@CopyTitle"
+                    data-notation="@NotationText"
+                    @onclick="CopyNotationAsync"
+                    @onclick:stopPropagation="true">@(_copied ? "✓" : "📋")</button>
+            <button type="button"
+                    class="compound-enlarge"
+                    title="@EnlargeTitle"
+                    aria-label="@EnlargeTitle"
+                    @onclick="ToggleEnlarged"
+                    @onclick:stopPropagation="true">🔍</button>
+        </div>
     </div>
 }
 
@@ -79,7 +117,9 @@ else
 
     private IJSObjectReference? _clipboardModule;
     private bool _copied;
+    private bool _enlarged;
     private bool _disposed;
+    private int _zoomIndex = 2; // 100%
     private CancellationTokenSource? _copyFeedback;
     private Compound? _lastCompound;
 
@@ -92,10 +132,47 @@ else
     private int Height => MaximumY - MinimumY + 1;
 
     private string GridStyle =>
-        $"--atom-size: {Math.Max(48, AtomSize)}px; " +
-        $"--compound-bond-length: {Math.Max(0, BondLength)}px; " +
+        $"--atom-size: {Math.Max(48, EffectiveAtomSize)}px; " +
+        $"--compound-bond-length: {Math.Max(0, EffectiveBondLength)}px; " +
         $"grid-template-columns: {CreateTracks(Width)}; " +
         $"grid-template-rows: {CreateTracks(Height)};";
+
+    private static readonly double[] ZoomLevels = { 0.5, 0.75, 1, 1.5, 2, 3 };
+
+    private double Zoom => ZoomLevels[_zoomIndex];
+
+    private string ZoomLabel => $"{Zoom * 100:0}%";
+
+    private bool CanZoomOut => _zoomIndex > 0;
+
+    private bool CanZoomIn => _zoomIndex < ZoomLevels.Length - 1;
+
+    private int EffectiveAtomSize =>
+        _enlarged ? (int)Math.Round(Math.Max(AtomSize * 2, 160) * Zoom) : AtomSize;
+
+    private int EffectiveBondLength =>
+        _enlarged ? (int)Math.Round(Math.Max(BondLength * 2, 16) * Zoom) : BondLength;
+
+    private string EnlargeTitle => "Enlarge compound preview";
+
+    private void ToggleEnlarged() => _enlarged = !_enlarged;
+
+    private void CloseEnlarged() => _enlarged = false;
+
+    private void ZoomIn()
+    {
+        if (CanZoomIn) _zoomIndex++;
+    }
+
+    private void ZoomOut()
+    {
+        if (CanZoomOut) _zoomIndex--;
+    }
+
+    private void OnPreviewClicked()
+    {
+        if (_enlarged) _enlarged = false;
+    }
 
     private string Description =>
         $"Compound with {Compound.Atoms.Count} {(Compound.Atoms.Count == 1 ? "atom" : "atoms")} " +
@@ -138,6 +215,7 @@ else
         if (ReferenceEquals(_lastCompound, Compound)) return;
         _lastCompound = Compound;
         _copied = false;
+        _enlarged = false;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

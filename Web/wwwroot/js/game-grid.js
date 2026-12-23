@@ -1,7 +1,10 @@
 // game-grid.js - Canvas-based game grid rendering and interaction
 // Part of: Elemental Synthesis - Game Specification (Section 21: Selection Mode)
 
-import { sideMidWorld, cellCenterWorld, connectorWorldPoints, strokeConnectors, drawConnectionArrows, drawPortDots } from "./grid-connectors.js";
+// Load the connector helpers with the same cache-busting query as this module,
+// so a browser never mixes an old grid-connectors.js with new grid code.
+const { sideMidWorld, cellCenterWorld, connectorWorldPoints, strokeConnectors, drawConnectionArrows, drawPortDots } =
+    await import("./grid-connectors.js" + new URL(import.meta.url).search);
 
 const BASE_CELL = 64;                       // Physical pixels per grid cell at 1x zoom.
 const SCALES = [1, 0.5, 0.25, 0.125, 0.1];  // The 5 discrete zoom levels.
@@ -349,8 +352,9 @@ function draw() {
 
     drawComponents(w, h, s, cell);
     const connectorWidth = Math.max(2, CONNECTOR_WIDTH * s);
+    const animateConnectors = animationsAllowed();
     strokeConnectors(ctx, connectors, toScreen, BASE_CELL, connectorWidth, CONNECTOR_COLOR);
-    drawConnectionArrows(ctx, connectors, toScreen, BASE_CELL, connectorWidth, s);
+    drawConnectionArrows(ctx, connectors, toScreen, BASE_CELL, connectorWidth, s, animateConnectors);
     if (selectedConnector) {
         strokeConnectors(ctx, [selectedConnector], toScreen, BASE_CELL, Math.max(3, CONNECTOR_WIDTH * s * 1.5), SELECTION_COLOR);
     }
@@ -368,7 +372,7 @@ function draw() {
     drawNotice(s, w, h);
 
     // Animate chevrons only while at least one connection is transferring resources.
-    if (connectors.some(conn => conn.state === "working")) requestDraw();
+    if (animateConnectors && connectors.some(conn => conn.state === "working")) requestDraw();
 }
 
 function drawNotice(s, w, h) {
@@ -741,6 +745,7 @@ let selectedConnectors = [];
 let components = [];
 let connectors = [];
 let listeners = null;
+let animationsEnabled = true;
 
 export function init(canvasElement, dotNetRef) {
     canvas = canvasElement;
@@ -1049,6 +1054,18 @@ export function setConnectors(connectorsData) {
 export function setPendingPort(port) {
     pendingPort = port;
     requestDraw();
+}
+
+// Enables or disables canvas animations (connector chevron flow).
+export function setAnimationsEnabled(enabled) {
+    animationsEnabled = enabled !== false;
+    requestDraw();
+}
+
+// The CSS class is the authoritative user setting: checking it here as well
+// keeps the canvas static even when no setAnimationsEnabled call arrived.
+function animationsAllowed() {
+    return animationsEnabled && !document.querySelector(".no-animations");
 }
 
 // Shows a paste ghost of the clipboard, anchored at the hovered cell.

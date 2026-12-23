@@ -376,6 +376,14 @@
                 Move to inventory
             </button>
         }
+        @if (container.Count > 0)
+        {
+            <button class="production-action container-purge-action"
+                    title="Empty the container but keep it on the grid"
+                    @onclick="PurgeSelectedContainer">
+                Purge @container.Count item(s)
+            </button>
+        }
         @if (container.Count == 0)
         {
             <p class="production-empty">Waiting for the first atom…</p>
@@ -645,6 +653,13 @@
 
         SelectedPosition = null;
         await SelectedPositionChanged.InvokeAsync(null);
+    }
+
+    private async Task PurgeSelectedContainer()
+    {
+        if (SelectedPosition is not { } position) return;
+        var response = await Mediator.Send(new PurgeGridContainerCommand(position.X, position.Y));
+        error = response.Error;
     }
 
     private void OnGameStateChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);

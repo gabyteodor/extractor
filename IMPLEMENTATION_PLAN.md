@@ -81,6 +81,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - Components buyable and storable (1 slot each)
 - Components consumed per schematic usage
 - ✅ Implemented: move the grid selection to inventory and restore stored components. Restore reuses the original cell when free; otherwise it uses the first free cell and shows a warning with the location used. Connectors are not stored.
+- ✅ Implemented: purge a container's contents in one action from its grid inspector or the Inventory page; the container and its capacity stay.
 - **Deliverable**: Inventory system, component storage/retrieval
 
 **4.2 Money & Economy (Spec: Section 9)**
@@ -99,6 +100,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 **5.1 Tech Tree (Spec: Section 6)**
 - DAG-based tech tree with points + money prerequisites
 - Inventory/container upgrades as tech nodes
+- ✅ Implemented: Development-only **Playergod** button that unlocks and maxes every tech node for free (never shown in Production).
 - **Deliverable**: Tech tree unlock system
 
 **5.2 FZ (Atomic Fuser) & CF (Compound Fuser) Integration**
@@ -212,6 +214,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - `FileGameSaveStore` writes atomically to `Web/saves/{userId}.json` (runtime data, gitignored).
 - `GameSessionManager` restores a player's save on first access; `GamePersistenceService` autosaves every 10 seconds and on graceful shutdown.
 - `GamePersistenceStatus` drives the sidebar indicator (`Saving…` / `Loading…`) and the last-save/loaded times shown near sign-out.
+- Display settings (zero-electron previews, hidden animations, hidden warnings) persist per player at `Web/settings/{userId}.json` (runtime data, gitignored).
 
 **7.3 Remaining**
 - In-flight component buffers are not restored yet (components restart idle).

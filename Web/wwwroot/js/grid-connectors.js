@@ -95,7 +95,7 @@ export function strokeConnectors(ctx, connectors, toScreen, base, width, color) 
     }
 }
 
-export function drawConnectionArrows(ctx, connectors, toScreen, base, lineWidth, scale) {
+export function drawConnectionArrows(ctx, connectors, toScreen, base, lineWidth, scale, animated = true) {
     const timeSeconds = performance.now() / 1000;
 
     for (const conn of connectors) {
@@ -124,7 +124,7 @@ export function drawConnectionArrows(ctx, connectors, toScreen, base, lineWidth,
         const working = conn.state === "working";
         const blocked = conn.state === "blocked";
         const spacing = Math.min(Math.max(34, 64 * scale), totalLength);
-        const offset = working ? (timeSeconds * 45) % spacing : spacing / 2;
+        const offset = working && animated ? (timeSeconds * 45) % spacing : spacing / 2;
         const size = Math.max(4, 6 * scale);
 
         ctx.save();

@@ -72,6 +72,7 @@
     private (int X, int Y)? selectedInstance;
     private (int FromX, int FromY, int FromSide, int ToX, int ToY, int ToSide)? selectedConnector;
     private bool selectionMode;
+    private bool? pushedHideAnimations;
     private readonly List<(int X, int Y)> selectedInstances = new();
     private readonly List<Connector> selectedConnectors = new();
     private string? notice;
@@ -124,6 +125,18 @@
     [Parameter]
     public EventCallback<Blueprint?> SelectedBlueprintChanged { get; set; }
 
+    /// <summary>
+    /// Whether warning indicators, such as the missing-port warning, are hidden.
+    /// </summary>
+    [Parameter]
+    public bool HideWarnings { get; set; }
+
+    /// <summary>
+    /// Whether canvas animations, such as the connector chevron flow, are disabled.
+    /// </summary>
+    [Parameter]
+    public bool HideAnimations { get; set; }
+
     private string GridAccessibilityLabel
     {
         get
@@ -172,6 +185,8 @@
         module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/game-grid.js?v=" + DateTime.Now.ToString("yyyyMMddHHmmss"));
         selfRef = DotNetObjectReference.Create(this);
         await module.InvokeVoidAsync("init", canvas, selfRef);
+        pushedHideAnimations = HideAnimations;
+        await module.InvokeVoidAsync("setAnimationsEnabled", !HideAnimations);
         await PushSelection();
         await PushSelectionMode(selectionMode);
         await PushInstance();
@@ -218,6 +233,12 @@
         if (module is null) return;
         if (selectionChanged) _ = PushInstance();
 
+        if (pushedHideAnimations != HideAnimations)
+        {
+            pushedHideAnimations = HideAnimations;
+            _ = PushAnimationsAsync();
+        }
+
         // Selecting a toolbox component cancels a pending connector or instance selection.
         if (SelectedTypeId is not null)
         {
@@ -239,6 +260,23 @@
         _ = PushSelection();
         _ = PushSelectedInstances();
         _ = PushSelectedConnectors();
+    }
+
+    private async Task PushAnimationsAsync()
+    {
+        if (module is null) return;
+
+        try
+        {
+            await module.InvokeVoidAsync("setAnimationsEnabled", !HideAnimations);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit disconnected while the setting was being pushed.
+        }
+        catch (JSException)
+        {
+        }
     }
 
     /// <summary>
@@ -858,7 +896,7 @@
                     rotation = c.Rotation,
                     icon = entry?.Icon ?? "?",
                     maxConnectors = c.MaxConnectors,
-                    showPortWarning = GameState.HasMissingInputsAndNoOutputs(c),
+                    showPortWarning = !HideWarnings && GameState.HasMissingInputsAndNoOutputs(c),
                     isFull = c is MatterContainer { IsFull: true },
                     isLocked = c.IsLocked,
                     isBlocked = GameStateService.IsComponentBlocked(c),

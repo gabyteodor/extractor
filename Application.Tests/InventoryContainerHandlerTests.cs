@@ -236,6 +236,77 @@ public class InventoryContainerHandlerTests
         });
     }
 
+    [Test]
+    public async Task PurgeInventoryContainerHandler_StoredAtoms_EmptiesContainerButKeepsIt()
+    {
+        var state = new GameStateService();
+        var container = FullContainer((0, 0),
+            new Compound(new Atom(4, 0, 0, 0, 5)),
+            new Compound(new Atom(1, 2, 3, 4, 17)));
+        state.Inventory.AddComponent(container);
+        var handler = new PurgeInventoryContainerHandler(state);
+
+        var response = await handler.Handle(new PurgeInventoryContainerCommand(0), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.Success, Is.True);
+            Assert.That(response.PurgedCount, Is.EqualTo(2));
+            Assert.That(container.Count, Is.Zero);
+            Assert.That(state.Inventory.GetComponent(0), Is.SameAs(container));
+        });
+    }
+
+    [Test]
+    public async Task PurgeInventoryContainerHandler_EmptySlot_ReturnsFailure()
+    {
+        var state = new GameStateService();
+        var handler = new PurgeInventoryContainerHandler(state);
+
+        var response = await handler.Handle(new PurgeInventoryContainerCommand(2), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.Success, Is.False);
+            Assert.That(response.PurgedCount, Is.Zero);
+            Assert.That(response.Error, Is.EqualTo("No container in inventory slot 3"));
+        });
+    }
+
+    [Test]
+    public async Task PurgeGridContainerHandler_PlacedContainer_EmptiesItAndKeepsItOnGrid()
+    {
+        var state = new GameStateService();
+        var container = FullContainer((1, 0), new Compound(new Atom(4, 0, 0, 0, 5)));
+        state.Grid.TryPlace(container);
+        var handler = new PurgeGridContainerHandler(state);
+
+        var response = await handler.Handle(new PurgeGridContainerCommand(1, 0), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.Success, Is.True);
+            Assert.That(response.PurgedCount, Is.EqualTo(1));
+            Assert.That(container.Count, Is.Zero);
+            Assert.That(state.Grid.GetAt(1, 0), Is.SameAs(container));
+        });
+    }
+
+    [Test]
+    public async Task PurgeGridContainerHandler_NoContainer_ReturnsFailure()
+    {
+        var state = new GameStateService();
+        var handler = new PurgeGridContainerHandler(state);
+
+        var response = await handler.Handle(new PurgeGridContainerCommand(3, -1), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.Success, Is.False);
+            Assert.That(response.Error, Is.EqualTo("No container at (3, -1)"));
+        });
+    }
+
     private static MatterContainer FullContainer((int X, int Y) position, params Compound[] items)
     {
         var container = new MatterContainer(position, capacity: items.Length);

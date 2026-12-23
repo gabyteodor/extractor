@@ -255,4 +255,32 @@ public class TechTreeTests
 
         Assert.That(node, Is.Null);
     }
+
+    [Test]
+    public void TechTree_MaxOutAllNodes_PurchasesAndMaxesEveryNode()
+    {
+        var tree = new TechTree();
+
+        var changed = tree.MaxOutAllNodes();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(changed, Is.GreaterThan(0));
+            Assert.That(tree.GetAllNodes(), Is.All.Matches<TechNode>(node => node.IsPurchased && node.IsUnlocked));
+            Assert.That(tree.GetNode("ef_time_reduction")!.CurrentLevel, Is.EqualTo(FilterTimeReduction.MaximumLevel));
+            Assert.That(tree.GetNode("aa_time_reduction")!.CurrentLevel, Is.EqualTo(99));
+            Assert.That(tree.GetNode("nucleus_enhancer")!.CurrentLevel, Is.EqualTo(98));
+        });
+    }
+
+    [Test]
+    public void TechTree_MaxOutAllNodes_SecondCall_ChangesNothing()
+    {
+        var tree = new TechTree();
+        tree.MaxOutAllNodes();
+
+        var changed = tree.MaxOutAllNodes();
+
+        Assert.That(changed, Is.Zero);
+    }
 }

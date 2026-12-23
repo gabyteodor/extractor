@@ -1,11 +1,12 @@
 @inherits LayoutComponentBase
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
+@inject GameSettings Settings
 
 <PageTitle>Elemental Synthesis</PageTitle>
 <SessionGuard />
 
-<div class="app-shell">
+<div class="app-shell @(Settings.HideAnimations ? "no-animations" : null)">
     <div class="sidebar">
         <div class="sidebar-brand">
             <div class="brand-mark">ES</div>

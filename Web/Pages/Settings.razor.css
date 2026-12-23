@@ -37,3 +37,7 @@
 .settings-toggle-text small {
     color: #94a3b8;
 }
+
+.settings-toggle + .settings-toggle {
+    margin-top: 0.75rem;
+}

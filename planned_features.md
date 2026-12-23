@@ -3,13 +3,8 @@
 Ideas noted for later - not scheduled and listed in capture order, not priority order. Expand each into a spec entry (`GAME_SPEC.md`) before implementing it.
 
 - **Alarm component** - has a trigger and an action to execute when the trigger fires.
-- **Playergod (debug only)** - debug command that upgrades all research at once.
-- **Hide animations toggle** - setting to turn off UI/game animations.
-- **Hide warnings** - setting to suppress warning messages.
 - **Atom Collider (AC)** - smash 2 atoms and get an atom with sides equal to the sum of the collided atoms.
 - **Achievements** - e.g. "build a square", "build a cycle".
-- **Purge container** - empty/clear a container in one action.
-- **Bigger compound preview** - show the compound preview enlarged in a popup.
 - **Inert filter (IF)** - filters out compounds that do not have any open links.
 - **Link enhancer (LE)** - if there is a possible link between 2 atoms of the same compound, this creates it.
 - **Compound enricher (CE)** - upgrades an atom with a 0 electron side to a non-zero electron side. Has a chance of succeeding and a chance of breaking the compound.

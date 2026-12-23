@@ -5,6 +5,7 @@
 using NUnit.Framework;
 using ElementalSynthesis.Application.Services;
 using ElementalSynthesis.Application.Handlers;
+using ElementalSynthesis.Core;
 using System.Threading;
 
 namespace ElementalSynthesis.Application.Tests;
@@ -107,5 +108,23 @@ public class ResearchTechHandlerTests
         // Level 2 costs 100, which is more than the 20 left; it must not say "unknown reason".
         Assert.That(second.Error, Is.EqualTo("Not enough money: 100 required"));
         Assert.That(gameState.TechTree.GetNode("ef_time_reduction")!.CurrentLevel, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task PlayergodHandler_MaxesTechTreeAndAppliesEffects()
+    {
+        var gameState = new GameStateService();
+        var handler = new PlayergodHandler(gameState);
+
+        var response = await handler.Handle(new PlayergodCommand(), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.Success, Is.True);
+            Assert.That(response.ChangedNodes, Is.GreaterThan(0));
+            Assert.That(gameState.TechTree.GetAllNodes(), Is.All.Matches<TechNode>(node => node.IsPurchased));
+            Assert.That(gameState.NucleusEnhancerLevel, Is.EqualTo(99));
+            Assert.That(gameState.Inventory.Slots, Has.Length.EqualTo(12));
+        });
     }
 }

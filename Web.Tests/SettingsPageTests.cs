@@ -22,6 +22,46 @@ public class SettingsPageTests
     }
 
     [Test]
+    public void GameSettings_Default_HideAnimationsAndWarningsAreFalse()
+    {
+        var settings = new GameSettings();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(settings.HideAnimations, Is.False);
+            Assert.That(settings.HideWarnings, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task SettingsPage_RendersAnimationAndWarningToggles()
+    {
+        var html = await RenderSettings(new GameSettings());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(html, Does.Contain("Hide animations"));
+            Assert.That(html, Does.Contain("Hide warnings"));
+        });
+    }
+
+    [Test]
+    public async Task SettingsPage_WhenHideAnimationsEnabled_RendersCheckedToggle()
+    {
+        var html = await RenderSettings(new GameSettings { HideAnimations = true });
+
+        Assert.That(html, Does.Contain("checked"));
+    }
+
+    [Test]
+    public async Task SettingsPage_WhenHideWarningsEnabled_RendersCheckedToggle()
+    {
+        var html = await RenderSettings(new GameSettings { HideWarnings = true });
+
+        Assert.That(html, Does.Contain("checked"));
+    }
+
+    [Test]
     public async Task SettingsPage_RendersZeroElectronToggle()
     {
         var html = await RenderSettings(new GameSettings());
@@ -37,6 +77,66 @@ public class SettingsPageTests
         var html = await RenderSettings(new GameSettings { ShowZeroElectrons = true });
 
         Assert.That(html, Does.Contain("checked"));
+    }
+
+    [Test]
+    public void GameSettings_SaveAndReload_RoundTripsValues()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "es-settings-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            var settings = new GameSettings(path)
+            {
+                ShowZeroElectrons = true,
+                HideAnimations = true,
+                HideWarnings = true
+            };
+            settings.Save();
+
+            var reloaded = new GameSettings(path);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(reloaded.ShowZeroElectrons, Is.True);
+                Assert.That(reloaded.HideAnimations, Is.True);
+                Assert.That(reloaded.HideWarnings, Is.True);
+            });
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Test]
+    public void GameSettings_CorruptFile_KeepsDefaults()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "es-settings-" + Guid.NewGuid().ToString("N") + ".json");
+        File.WriteAllText(path, "not json");
+        try
+        {
+            var settings = new GameSettings(path);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(settings.ShowZeroElectrons, Is.False);
+                Assert.That(settings.HideAnimations, Is.False);
+                Assert.That(settings.HideWarnings, Is.False);
+            });
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Test]
+    public void GameSettings_WithoutFilePath_SaveKeepsValuesInMemory()
+    {
+        var settings = new GameSettings { HideAnimations = true };
+
+        Assert.DoesNotThrow(() => settings.Save());
+        Assert.That(settings.HideAnimations, Is.True);
     }
 
     private static async Task<string> RenderSettings(GameSettings settings)
