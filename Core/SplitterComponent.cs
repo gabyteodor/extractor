@@ -167,7 +167,9 @@ public class SplitterComponent : Component
                 : IsOutputAvailable(fallback, item, canDeliver) ? fallback : -1;
             if (index < 0) break;
 
-            _outputQueues[index].Enqueue(_inputQueue.Dequeue());
+            var distributed = _inputQueue.Dequeue();
+            _outputQueues[index].Enqueue(distributed);
+            MarkProcessed(distributed);
             _nextOutput = 1 - index;
         }
 

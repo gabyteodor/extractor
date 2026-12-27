@@ -214,6 +214,7 @@ public class AtomColliderComponent : Component
 
     private void CompleteCollision()
     {
+        if (_currentInput1 is not null) MarkProcessed(_currentInput1);
         var first = _currentInput1 is not null && _currentInput1.Atoms.Count > 0
             ? _currentInput1.Atoms[0].Atom
             : null;
@@ -224,7 +225,12 @@ public class AtomColliderComponent : Component
         if (first is not null && second is not null)
         {
             var result = Collide(first, second);
-            if (result is not null) _outputQueue.Enqueue(new Compound(result));
+            if (result is not null)
+            {
+                var output = new Compound(result);
+                _outputQueue.Enqueue(output);
+                MarkProcessed(output);
+            }
         }
 
         _currentInput1 = null;

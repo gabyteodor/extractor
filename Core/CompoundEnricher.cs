@@ -175,7 +175,9 @@ public class CompoundEnricher : Component
         if (zeroSides.Count == 0)
         {
             // Nothing to enrich: pass the compound through unchanged.
-            _outputQueue.Enqueue(Clone(compound));
+            var passed = Clone(compound);
+            _outputQueue.Enqueue(passed);
+            MarkProcessed(passed);
         }
         else if (Random.Shared.Next(100) < SuccessChancePercent)
         {
@@ -184,12 +186,14 @@ public class CompoundEnricher : Component
             {
                 _outputQueue.Enqueue(result);
                 LastEnriched = result;
+                MarkProcessed(result);
             }
         }
         else
         {
             // Broken: the compound is destroyed and nothing is output.
             LastBroken = compound;
+            MarkProcessed(compound);
         }
 
         _current = null;

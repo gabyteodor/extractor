@@ -52,6 +52,8 @@ public class ImplementedFeaturesTests
         Assert.That(atom.Bottom, Is.EqualTo(4));
         Assert.That(atom.Left, Is.EqualTo(1));
         Assert.That(rotator.LastTransformed, Is.Not.Null);
+        Assert.That(rotator.LastProcessed, Is.Not.Null);
+        Assert.That(rotator.LastProcessedAt, Is.Not.Null);
     }
 
     [Test]

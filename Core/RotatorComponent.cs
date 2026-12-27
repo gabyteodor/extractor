@@ -95,6 +95,7 @@ public class RotatorComponent : Component
                 var result = new Compound(transformed);
                 _outputQueue.Enqueue(result);
                 LastTransformed = result;
+                MarkProcessed(result);
             }
         }
 

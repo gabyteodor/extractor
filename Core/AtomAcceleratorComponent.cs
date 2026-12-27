@@ -218,7 +218,9 @@ public class AtomAcceleratorComponent : Component
 
                 var newAtom = new Atom(
                     inputAtom.Top, inputAtom.Right, inputAtom.Bottom, inputAtom.Left, q);
-                _outputQueue.Enqueue(new Compound(newAtom));
+                var result = new Compound(newAtom);
+                _outputQueue.Enqueue(result);
+                MarkProcessed(result);
             }
             catch (ArgumentException)
             {

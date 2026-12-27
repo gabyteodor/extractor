@@ -62,6 +62,7 @@ public class PatternMatch : Component
     public PatternMatchOutcome Accept(Compound compound, Compound? winCompound)
     {
         ArgumentNullException.ThrowIfNull(compound);
+        MarkProcessed(compound);
 
         var outcome = winCompound is null
             ? PatternMatchOutcome.NoMatch

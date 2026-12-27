@@ -88,6 +88,27 @@ public class Component
     public bool IsLocked { get; set; }
 
     /// <summary>
+    /// Gets the last item processed by this component, when one exists.
+    /// </summary>
+    public Compound? LastProcessed { get; protected set; }
+
+    /// <summary>
+    /// Gets the time at which <see cref="LastProcessed"/> was produced.
+    /// </summary>
+    public DateTimeOffset? LastProcessedAt { get; protected set; }
+
+    /// <summary>
+    /// Records an item as the most recently processed item.
+    /// </summary>
+    /// <param name="matter">The item that was just processed.</param>
+    protected void MarkProcessed(Compound matter)
+    {
+        ArgumentNullException.ThrowIfNull(matter);
+        LastProcessed = matter;
+        LastProcessedAt = DateTimeOffset.UtcNow;
+    }
+
+    /// <summary>
     /// Creates a new Component with the specified properties.
     /// </summary>
     /// <param name="typeId">The component type identifier.</param>
