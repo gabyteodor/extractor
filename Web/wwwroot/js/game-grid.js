@@ -556,7 +556,7 @@ function drawPastePreview(s, w, h) {
 function drawFilterPortIndicators(ctx, components, connectors, toScreen, s) {
     const radius = Math.max(6, 8 * s);
     for (const comp of components) {
-        if (!["EF", "NF", "CNF", "CLF", "CCF", "CBF", "CSF"].includes(comp.typeId)) continue;
+        if (!["EF", "NF", "CNF", "CLF", "CCF", "CBF", "CSF", "IF"].includes(comp.typeId)) continue;
         const outs = connectors.filter(c => c.from.x === comp.x && c.from.y === comp.y);
         if (outs.length === 0) continue;
         // First output connector = success, second = fail (if present).

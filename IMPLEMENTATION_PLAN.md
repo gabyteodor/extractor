@@ -77,7 +77,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - CBF (Bound Filter): bond count condition (1-10000)
 - CSF (Shape Filter): user-drawn skeleton matching (exact or contains, per-link strength)
 - IF (Inert Filter): success when the compound has no open link (no unbonded side with 1–4 electrons)
-- Timed (10s) with shared time-reduction tech, runtime components, UI configuration and success/fail routing
+- Timed (10s) with shared time-reduction tech, runtime components, UI configuration, success/fail routing and ✓/✕ port indicators on the grid
 - **Deliverable**: All 6 filter types, evaluation engine
 
 **3.3 Pattern Match (Spec: Section 7)** ✅ Implemented

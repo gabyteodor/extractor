@@ -52,7 +52,7 @@ UI=>configured condition(s). Can select: any (default), exact, less than, more t
 
 Compound Filters (IMPLEMENTATION_PLAN.md §3.2)
 
-All compound filters take 1 compound input and have success/fail outputs. They are timed operations (10s per compound, reducible through the Compound Filter Time Reduction tech: 0.03s per level, max 300 levels).
+All compound filters take 1 compound input and have success/fail outputs. Their connected outputs are marked on the grid with a green ✓ (success) and red ✕ (fail). They are timed operations (10s per compound, reducible through the Compound Filter Time Reduction tech: 0.03s per level, max 300 levels).
 
 Component	ID	Description
 Compound Number Filter	CNF	Routes to success when the compound contains an atom whose nucleus number satisfies the condition (any/exact/less/more, 1–99)

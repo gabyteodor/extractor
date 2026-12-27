@@ -403,7 +403,7 @@ Example: Transform `X(1,0,0,0)` via Rotator → `X(0,1,0,0)`, unlocks at start.
 
 ### 4.9 Compound Filters
 
-Compound filters accept **compounds** (not single atoms) and route each compound to a **success** or **fail** output after a processing delay. The first output connector is the success port; the second is the fail port.
+Compound filters accept **compounds** (not single atoms) and route each compound to a **success** or **fail** output after a processing delay. The first output connector is the success port; the second is the fail port. On the grid, connected success outputs are marked with a green ✓ badge and fail outputs with a red ✕ badge.
 
 | Component | ID | Success condition | Configuration |
 |-----------|----|-------------------|---------------|
