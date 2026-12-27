@@ -24,7 +24,7 @@ public class MirrorComponent : Component
 
     public MirrorComponent((int X, int Y) position, int rotation = 0)
         : base("MIR", 1, position, rotation,
-            inputs: (1, 1, 1, 1), outputs: (1, 1, 1, 1), maxConnectors: 3)
+            inputs: (1, 1, 1, 1), outputs: (1, 1, 1, 1), maxConnectors: 2)
     {
         TypeId = "MIR";
         Tier = 1;

@@ -22,6 +22,11 @@
 - **Medium 10 — fixed:** AP production is blocked only when every connected atom consumer is unavailable, so a full container cannot starve an available processor.
 - **Medium 11 — fixed:** successful connector-related commands raise one `Changed` notification, failed rollbacks stay silent, and the grid immediately refreshes component port state after connecting or removing a connector.
 - **Medium verification:** solution build succeeded; 855 tests passed (Core 532, Application 148, Web 169, Infrastructure 6).
+- **Low 12 — fixed:** copying or saving a selected connector now captures only that connector plus both endpoints, even when other connectors join the same components.
+- **Low 13 — fixed:** CS-to-AP and AP-to-container transfer routes are resolved once per tick and scanned separately at their existing production stages, removing redundant full-network substep scans.
+- **Low 14 — fixed:** ROT, MIR and REV runtime components now expose the catalog's two-connector limit.
+- **Low 15 — fixed:** connector equality and hashing compare routed cells in sequence order rather than by list reference.
+- **Low verification:** solution build succeeded; 864 tests passed (Core 540, Application 148, Web 170, Infrastructure 6).
 
 ## Prioritized findings
 

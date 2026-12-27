@@ -24,7 +24,7 @@ public class ReverserComponent : Component
 
     public ReverserComponent((int X, int Y) position, int rotation = 0)
         : base("REV", 1, position, rotation,
-            inputs: (1, 1, 1, 1), outputs: (1, 1, 1, 1), maxConnectors: 3)
+            inputs: (1, 1, 1, 1), outputs: (1, 1, 1, 1), maxConnectors: 2)
     {
         TypeId = "REV";
         Tier = 1;

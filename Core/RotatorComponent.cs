@@ -45,7 +45,7 @@ public class RotatorComponent : Component
 
     public RotatorComponent((int X, int Y) position, int rotation = 0)
         : base("ROT", 1, position, rotation,
-            inputs: (1, 1, 1, 1), outputs: (1, 1, 1, 1), maxConnectors: 3)
+            inputs: (1, 1, 1, 1), outputs: (1, 1, 1, 1), maxConnectors: 2)
     {
         TypeId = "ROT";
         Tier = 1;

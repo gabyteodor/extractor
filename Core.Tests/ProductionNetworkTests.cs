@@ -34,6 +34,21 @@ public class ProductionNetworkTests
     }
 
     [Test]
+    public void GameTick_SingleSubstep_TransfersNucleusBeforeAndAtomAfterProduction()
+    {
+        var network = CreateNetwork();
+        network.Stabilizer.ProductionRate = 10;
+        network.Producer.ProductionRate = 10;
+
+        network.Tick.Tick(0.1);
+
+        Assert.That(network.Tick.AtomsProduced, Is.EqualTo(1));
+        Assert.That(network.Producer.NucleusBuffer, Is.EqualTo(0));
+        Assert.That(network.Producer.OutputBuffer, Is.EqualTo(0));
+        Assert.That(network.Container.Count, Is.EqualTo(1));
+    }
+
+    [Test]
     public void GameTick_Transfers_TracksActivityForEveryConnection()
     {
         var network = CreateNetwork();

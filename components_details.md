@@ -80,6 +80,8 @@ Atom Mirror	MIR	Swaps Top↔Bottom and Left↔Right electrons
 Reverser	REV	Fully reverses all electron areas
 Splitter	SPL	Routes matter from 1 input to 2 fixed output roles (output 1/2), alternating between them and falling back when one is blocked by a full buffer or an unavailable target
 
+ROT, MIR and REV each allow at most two connectors (one input and one output).
+
 Processor outputs route through connectors to any compatible processing input (another processor or a container), not only to storage. A blocked input applies backpressure to the upstream output buffer. Generic CON/SPL outputs may connect to typed inputs, but each delivery is checked against the item's actual atom/compound shape; incompatible items stay queued upstream.
 
 Win Condition / Other (mentioned in GAME_SPEC.md)
@@ -103,4 +105,4 @@ Atlas (GAME_SPEC.md §6.2)
 
 Toolbox (GAME_SPEC.md §24)
 
-The Blueprints section lists saved groups of components. A blueprint keeps each component's configuration/upgrades and the connectors between them; placing it recreates fresh instances through the same path as paste.
+The Blueprints section lists saved groups of components. A blueprint keeps each component's configuration/upgrades and the connectors between them; placing it recreates fresh instances through the same path as paste. Saving a selected connector captures both endpoints and only that connector, even when other connectors join the same components.

@@ -52,6 +52,19 @@ public class ComponentCatalogTests
         Assert.That(ComponentCatalog.Find("nope"), Is.Null);
     }
 
+    [TestCase("ROT")]
+    [TestCase("MIR")]
+    [TestCase("REV")]
+    public void ComponentFactory_TransformationComponent_MatchesCatalogConnectorLimit(string typeId)
+    {
+        var entry = ComponentCatalog.Find(typeId)!;
+
+        var component = ComponentFactory.Create(entry, (0, 0));
+
+        Assert.That(entry.MaxConnectors, Is.EqualTo(2));
+        Assert.That(component.MaxConnectors, Is.EqualTo(entry.MaxConnectors));
+    }
+
     [Test]
     public void Catalog_EntriesWithExistingUnlockNodes_RequirePurchase()
     {

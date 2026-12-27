@@ -55,6 +55,14 @@ public class GameGridCopyPasteTests
         return clipboard is null ? 0 : (int)clipboard.GetType().GetProperty("Count")!.GetValue(clipboard)!;
     }
 
+    private static int ClipboardConnectorCount(GameGrid grid)
+    {
+        var clipboard = typeof(GameGrid)
+            .GetField("copiedConnectors", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(grid);
+        return clipboard is null ? 0 : (int)clipboard.GetType().GetProperty("Count")!.GetValue(clipboard)!;
+    }
+
     /// <summary>
     /// Builds a valid EE -> AP -> CON network at (0,0), (1,0), (2,0).
     /// </summary>
@@ -234,5 +242,33 @@ public class GameGridCopyPasteTests
         Assert.That(pasted, Is.True);
         Assert.That(StateOf(grid).Grid.Count, Is.EqualTo(4));
         Assert.That(StateOf(grid).Connectors.Count, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task OnCopySelection_ConnectorSelected_CopiesOnlySelectedConnector()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new MatterContainer((0, 0)));
+        state.Grid.TryPlace(new MatterContainer((1, 0)));
+        state.AddConnector(new Connector((0, 0), PortSide.Right, (1, 0), PortSide.Left,
+            Array.Empty<(int X, int Y)>()));
+        state.AddConnector(new Connector((1, 0), PortSide.Top, (0, 0), PortSide.Top,
+            new[] { (1, -1), (0, -1) }));
+        var grid = CreateGrid(state);
+
+        await grid.OnConnectorSelected(true, 0, 0, (int)PortSide.Right, 1, 0, (int)PortSide.Left);
+        await grid.OnCopySelection();
+
+        Assert.That(ClipboardComponentCount(grid), Is.EqualTo(2));
+        Assert.That(ClipboardConnectorCount(grid), Is.EqualTo(1));
+
+        var pasted = await grid.OnPasteAt(5, 5);
+
+        Assert.That(pasted, Is.True);
+        Assert.That(state.Connectors, Has.Count.EqualTo(3));
+        Assert.That(state.Connectors[2].From, Is.EqualTo((5, 5)));
+        Assert.That(state.Connectors[2].FromSide, Is.EqualTo(PortSide.Right));
+        Assert.That(state.Connectors[2].To, Is.EqualTo((6, 5)));
+        Assert.That(state.Connectors[2].ToSide, Is.EqualTo(PortSide.Left));
     }
 }

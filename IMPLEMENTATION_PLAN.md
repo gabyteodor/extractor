@@ -69,6 +69,9 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - ✅ Implemented: CH atom/compound input composition and runtime payload checks for generic matter. Typed inputs leave incompatible items queued upstream instead of consuming them.
 - ✅ Implemented: connector routing terminates for enclosed or unreachable ports.
 - ✅ Implemented: successful connector-related commands raise one `Changed` event, and grid port state refreshes immediately after connection changes.
+- ✅ Implemented: selected-connector copy and blueprint capture include only that connector; connector equality and hashing compare ordered routed cells by value.
+- ✅ Implemented: CS→AP and AP→container route families are evaluated once per substep at their respective production stages.
+- ✅ Implemented: ROT, MIR and REV runtime connector limits match their catalog metadata (2).
 
 ### Phase 3: Filters & Compounds (Weeks 7-9)
 **3.1 Filter Components (Spec: Section 4.3)**

@@ -63,6 +63,12 @@ public class GameTick
         if (!double.IsFinite(elapsedSeconds) || elapsedSeconds < 0 || elapsedSeconds > 600)
             throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
         var byPosition = _components.ToDictionary(component => component.Position);
+        var nucleusTransfers = _connectors.Where(connector =>
+            byPosition.TryGetValue(connector.From, out var source) && source is CoreStabilizer
+            && byPosition.TryGetValue(connector.To, out var target) && target is AtomProducer).ToArray();
+        var atomTransfers = _connectors.Where(connector =>
+            byPosition.TryGetValue(connector.From, out var source) && source is AtomProducer
+            && byPosition.TryGetValue(connector.To, out var target) && target is MatterContainer).ToArray();
         ComponentsProcessed = _components.Count(component =>
             component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or AtomColliderComponent or EnhancerComponent or LinkEnhancer or CompoundEnricher or CompoundEnhancer or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent);
         AtomsProduced = 0;
@@ -73,14 +79,15 @@ public class GameTick
         while (remaining > 1e-9)
         {
             var step = Math.Min(0.1, remaining);
-            transferred += TickStep(byPosition, step);
+            transferred += TickStep(byPosition, step, nucleusTransfers, atomTransfers);
             remaining -= step;
         }
 
         return ComponentsProcessed > 0 || transferred > 0 || AtomsProduced > 0;
     }
 
-    private int TickStep(IReadOnlyDictionary<(int X, int Y), Component> byPosition, double elapsedSeconds)
+    private int TickStep(IReadOnlyDictionary<(int X, int Y), Component> byPosition, double elapsedSeconds,
+        Connector[] nucleusTransfers, Connector[] atomTransfers)
     {
         foreach (var stabilizer in _components.OfType<CoreStabilizer>())
         {
@@ -88,7 +95,7 @@ public class GameTick
             stabilizer.Produce(elapsedSeconds, outputs);
         }
 
-        var transferred = Transfer(byPosition);
+        var transferred = TransferNuclei(byPosition, nucleusTransfers);
         transferred += TransferContainerOutputs(byPosition);
         foreach (var producer in _components.OfType<AtomProducer>())
         {
@@ -571,7 +578,7 @@ public class GameTick
             }
         }
 
-        return transferred + Transfer(byPosition);
+        return transferred + TransferAtoms(byPosition, atomTransfers);
     }
 
     /// <summary>
@@ -590,31 +597,40 @@ public class GameTick
         return maximum;
     }
 
-    private int Transfer(IReadOnlyDictionary<(int X, int Y), Component> byPosition)
+    private int TransferNuclei(IReadOnlyDictionary<(int X, int Y), Component> byPosition,
+        IEnumerable<Connector> connectors)
     {
         var transferred = 0;
-        foreach (var connector in _connectors)
+        foreach (var connector in connectors)
         {
-            if (!byPosition.TryGetValue(connector.From, out var source) ||
-                !byPosition.TryGetValue(connector.To, out var target)) continue;
+            if (byPosition[connector.From] is not CoreStabilizer stabilizer
+                || byPosition[connector.To] is not AtomProducer producer) continue;
 
-            if (source is CoreStabilizer stabilizer && target is AtomProducer nucleusTarget)
+            while (producer.CanAcceptNucleus && stabilizer.TryTakeNucleus(connector.FromSide, out var nucleus))
             {
-                while (nucleusTarget.CanAcceptNucleus && stabilizer.TryTakeNucleus(connector.FromSide, out var nucleus))
-                {
-                    nucleusTarget.TryAddNucleus(nucleus);
-                    RecordTransfer(connector);
-                    transferred++;
-                }
+                producer.TryAddNucleus(nucleus);
+                RecordTransfer(connector);
+                transferred++;
             }
-            else if (source is AtomProducer producer && target is MatterContainer container)
+        }
+
+        return transferred;
+    }
+
+    private int TransferAtoms(IReadOnlyDictionary<(int X, int Y), Component> byPosition,
+        IEnumerable<Connector> connectors)
+    {
+        var transferred = 0;
+        foreach (var connector in connectors)
+        {
+            if (byPosition[connector.From] is not AtomProducer producer
+                || byPosition[connector.To] is not MatterContainer container) continue;
+
+            while (!container.IsFull && producer.TakeOutput() is { } matter)
             {
-                while (!container.IsFull && producer.TakeOutput() is { } matter)
-                {
-                    container.TryAdd(matter);
-                    RecordTransfer(connector);
-                    transferred++;
-                }
+                container.TryAdd(matter);
+                RecordTransfer(connector);
+                transferred++;
             }
         }
 

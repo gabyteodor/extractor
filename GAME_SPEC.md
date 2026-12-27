@@ -389,6 +389,8 @@ component {
 | **Atom Mirror** | `X(A,B,C,D)` | `X(C,D,A,B)` | Swaps Top↔Bottom and Left↔Right electrons |
 | **Reverser** | `X(A,B,C,D)` | `X(D,C,B,A)` | Fully reverses all electron areas |
 
+Rotator, Atom Mirror and Reverser each have one input and one output, with a maximum of two connectors.
+
 ### 4.8 Recipes
 A recipe defines what a synthesis component produces:
 ```
@@ -509,6 +511,7 @@ The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards
 - Buffers hold elements at each port. If a downstream input buffer is full, the upstream component cannot push (backpressure / blocked).
 - Transformation is evaluated per tick: a component consumes inputs from its buffers, applies its recipe, and places outputs into its output buffers.
 - Processing components route their outputs through connectors to any compatible input - another processing component or a storage container - so processor-to-processor chains are supported.
+- CS→AP nucleus transfers run before AP production, and AP→container atom transfers run after the other output routes in each 0.1-second substep; each route family is evaluated once per substep.
 
 ### 5.1 Port Rules
 - A component's input port accepts only its declared atom type (or "any" for storage).
@@ -1128,7 +1131,7 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 ### 23.1 Copying
 - Press **`Ctrl+C`** or click the **⧉ copy** button in the grid controls to copy the current selection:
   - In selection mode: every selected component plus every connection whose **both endpoints** are selected (Section 21.3).
-  - Otherwise: the single selected component, or both endpoints plus the connector when a connection is selected.
+  - Otherwise: the single selected component, or both endpoints plus only the selected connector when a connection is selected, even when other connections join the same components.
 - Copied components keep their **type, rotation and user configuration**: Core Stabilizer nucleus and output side, Electron/Nucleus Filter conditions, Rotator direction, and Electron Emitter upgrade level.
 - Runtime state is **not** copied: buffers, queues, processing progress, component state and the lock flag are reset.
 - Stored contents are **not** copied: a copied container pastes empty.

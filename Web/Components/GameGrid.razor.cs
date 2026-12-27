@@ -27,7 +27,8 @@ public partial class GameGrid
     /// <summary>
     /// Copies the current selection into the clipboard. In selection mode the
     /// selected components and the connectors between them are copied; otherwise
-    /// the selected component, or both endpoints of the selected connector.
+    /// the selected component, or both endpoints and only the selected connector,
+    /// even when other connectors join the same components.
     /// Templates are fresh instances: configuration only, no state or contents.
     /// </summary>
     [JSInvokable]
@@ -232,8 +233,14 @@ public partial class GameGrid
         }
 
         var positionSet = positions.ToHashSet();
+        var connectorSelection = selectionMode ? null : selectedConnector;
         connectors = GameState.Connectors
-            .Where(connector => positionSet.Contains(connector.From) && positionSet.Contains(connector.To))
+            .Where(connector => connectorSelection is { } selected
+                ? connector.From == (selected.FromX, selected.FromY)
+                    && connector.FromSide == (PortSide)selected.FromSide
+                    && connector.To == (selected.ToX, selected.ToY)
+                    && connector.ToSide == (PortSide)selected.ToSide
+                : positionSet.Contains(connector.From) && positionSet.Contains(connector.To))
             .Select(connector => new CopiedConnector(
                 connector.From.X - originX, connector.From.Y - originY, connector.FromSide,
                 connector.To.X - originX, connector.To.Y - originY, connector.ToSide,
