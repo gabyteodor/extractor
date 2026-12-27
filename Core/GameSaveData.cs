@@ -258,6 +258,9 @@ public sealed class GameSaveData
         /// <summary>Target side as a <see cref="PortSide"/> value.</summary>
         public int ToSide { get; set; }
 
+        /// <summary>Fixed output role slot, or -1 for legacy saves without one.</summary>
+        public int OutputIndex { get; set; } = Connector.UnspecifiedOutputIndex;
+
         /// <summary>Empty cells the connector is routed through.</summary>
         public List<CellData> Cells { get; set; } = new();
     }

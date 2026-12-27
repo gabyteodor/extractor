@@ -855,6 +855,7 @@
                 from = new { x = c.From.X, y = c.From.Y, side = (int)c.FromSide },
                 to = new { x = c.To.X, y = c.To.Y, side = (int)c.ToSide },
                 cells = c.Cells.Select(p => new { x = p.X, y = p.Y }).ToArray(),
+                outputIndex = c.OutputIndex,
                 state = GameState.GetConnectionVisualState(c).ToString().ToLowerInvariant()
             })
             .ToArray();

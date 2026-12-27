@@ -153,7 +153,7 @@ public class BlueprintFileStoreTests
             new[]
             {
                 new BlueprintConnector(0, 0, PortSide.Right, 1, 0, PortSide.Left,
-                    new[] { (1, 0), (2, 0) })
+                    new[] { (1, 0), (2, 0) }, 1)
             });
 
         Assert.That(BlueprintFileStore.Save(new[] { blueprint }, _path), Is.True);
@@ -166,6 +166,7 @@ public class BlueprintFileStoreTests
         Assert.That(connector.ToOffsetY, Is.EqualTo(0));
         Assert.That(connector.ToSide, Is.EqualTo(PortSide.Left));
         Assert.That(connector.Cells, Is.EqualTo(new[] { (1, 0), (2, 0) }));
+        Assert.That(connector.OutputIndex, Is.EqualTo(1));
     }
 
     [Test]

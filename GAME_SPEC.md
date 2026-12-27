@@ -333,7 +333,7 @@ component {
 - Takes **10 seconds** per compound. The **Compound Filter Time Reduction** tech lowers this by 0.03s per level (max 300 levels).
 
 **CH Logic:**
-- Accepts **1 atom and 1 compound** (2 inputs, 1 output) and is available from game start.
+- Accepts **1 atom and 1 compound** (2 inputs, 1 output) and is available from game start. The two input sources must include an atom-capable output and a compound-capable output; generic matter outputs from containers or Splitters count as either. Incoming matter is queued by its actual atom/compound shape.
 - A **possible link** attaches the atom in an empty orthogonally adjacent grid cell to a compound atom side that has 1–4 electrons and is not already used by a bond, where the atom's opposite side has the same electron count `e`; the new bond has strength `e` (Section 3.4.3). Atoms are not rotated or mirrored.
 - Each operation takes **1 second** (fixed, with no time-reduction tech). If several possible links exist, one is chosen uniformly at random.
 - On success the joined compound is output and becomes the last successful preview. If no link is possible, the atom is **dropped** and the compound **waits for a new atom** to try again. The production inspector shows both the current compound held by the CH (processing, waiting, or queued) and the last successful result.
@@ -403,7 +403,7 @@ Example: Transform `X(1,0,0,0)` via Rotator → `X(0,1,0,0)`, unlocks at start.
 
 ### 4.9 Compound Filters
 
-Compound filters accept **compounds** (not single atoms) and route each compound to a **success** or **fail** output after a processing delay. The first output connector is the success port; the second is the fail port. On the grid, connected success outputs are marked with a green ✓ badge and fail outputs with a red ✕ badge.
+Compound filters accept **compounds** (not single atoms) and route each compound to a **success** or **fail** output after a processing delay. The success and fail output roles are fixed: the first role slot is success and the second is fail. Removing an output connector leaves the remaining connector on its existing role, and a new output connector takes the lowest free role slot. On the grid, connected success outputs are marked with a green ✓ badge and fail outputs with a red ✕ badge.
 
 | Component | ID | Success condition | Configuration |
 |-----------|----|-------------------|---------------|
@@ -423,13 +423,13 @@ Compound filters accept **compounds** (not single atoms) and route each compound
 
 ### 4.10 Pattern Match (Win Condition)
 
-The Pattern Match component (PM) accepts **compounds** and compares each one with the **win compound**. It has **1 input** and **3 outputs**, read in connector order:
+The Pattern Match component (PM) accepts **compounds** and compares each one with the **win compound**. It has **1 input** and **3 fixed output roles**:
 
-| Output | Condition |
-|--------|-----------|
-| 1st | **Fail** - no match |
-| 2nd | **Success** - partial match |
-| 3rd | **Win** - full match |
+| Output role | Condition |
+|-------------|-----------|
+| 1st (**fail**) | No match |
+| 2nd (**success**) | Partial match |
+| 3rd (**win**) | Full match |
 
 Matching treats a compound as a graph and tests whether the tested compound is a **subcompound** of the win compound.
 
@@ -482,15 +482,15 @@ With `n = |V(T)|`, `m = |V(W)|` and `e = |E(T)|`, at most `m` origin candidates 
 
 #### 4.10.4 Routing
 
-- Output connectors are read in creation order: the first is **fail**, the second **success**, the third **win**.
+- Output connectors use fixed role slots: the first is **fail**, the second **success**, the third **win**. Removing an output connector leaves the remaining connectors on their existing roles, and a new output connector takes the lowest free role slot.
 - When no win compound is configured, every tested compound is routed to fail.
-- A compound stays queued on an output until that output has a connector and its target can accept the compound.
+- A compound stays queued on an output until that output role has a connector and its target can accept the compound.
 
 The win compound is one per server and is shared by all players. Pattern Match is available from game start.
 
 ### 4.11 Splitter (SPL)
 
-The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards it to **2 outputs**, read in connector order. Each item goes to the next output in round-robin order; when that output is blocked (its buffer is full or its target cannot accept the item), the item goes to the other output. When both outputs are blocked, items wait in the Splitter. It performs no transformation and has no configuration; it is available from game start.
+The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards it to **2 fixed output roles** (output 1 and output 2). Each item goes to the next output in round-robin order; when that output is blocked (its buffer is full or its target cannot accept the item), the item goes to the other output. Removing an output connector leaves the remaining connector on its existing output role, and a new output connector takes the lowest free role slot. When both outputs are blocked, items wait in the Splitter. It performs no transformation and has no configuration; it is available from game start.
 
 ---
 
@@ -500,6 +500,9 @@ The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards
 - A connection links an **output** of cell A to an **input** of adjacent cell B.
 - Connections are **directional** (output → input).
 - One output can feed multiple inputs (split). Multiple outputs cannot feed one input.
+- Multi-output components have fixed output role slots (filters and Pattern Match: success/fail/win as applicable; Splitter: output 1/2). Removing an output connector leaves the remaining connectors in their existing roles. A new output connector takes the lowest free role slot.
+- Moving a component re-routes its connectors while preserving connector creation order and every connector's output role; a failed move leaves both unchanged.
+- Copying, pasting, saving and placing blueprints preserve connector creation order and fixed output roles.
 - Atoms do **not** physically flow as moving packets. Instead, each component specifies **what happens to each atom** it receives — a static transformation defined by its recipe.
 - Buffers hold elements at each port. If a downstream input buffer is full, the upstream component cannot push (backpressure / blocked).
 - Transformation is evaluated per tick: a component consumes inputs from its buffers, applies its recipe, and places outputs into its output buffers.
@@ -508,6 +511,7 @@ The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards
 ### 5.1 Port Rules
 - A component's input port accepts only its declared atom type (or "any" for storage).
 - An output port emits only its declared atom type.
+- Container and Splitter outputs carry generic matter and may connect to atom-only or compound-only inputs. Delivery is checked per item: incompatible matter remains queued upstream instead of being consumed or dropped.
 - Rotation remaps which physical side (N/E/S/W) hosts which logical port.
 - Ports are selectable for connection only while their component is selected (or a connector is already pending), so ports never block selecting or moving an unselected component.
 - A Core Stabilizer's single output side is chosen by clicking any of its four ports while no connector is attached; once connected, the side is locked until the connector is removed.
@@ -1128,7 +1132,7 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 - **Click a cell** to place the clipboard with its top-left corner at that cell; **`Escape`** cancels the preview.
 - **Right-click** rotates the whole preview 90° clockwise (components, ports and connectors together); repeated right-clicks keep rotating, and the paste uses the rotated layout.
 - Paste is **all-or-nothing**: if any target cell is occupied or crossed by a connector, or any copied connection cannot be recreated, nothing is pasted and an error is shown.
-- Connections are **re-routed** between the pasted components; a connection is pasted only when both of its endpoints are part of the clipboard.
+- Connections are **re-routed** between the pasted components; a connection is pasted only when both of its endpoints are part of the clipboard. Copied connectors keep their creation order and fixed output roles.
 - Starting a paste cancels placement, a pending connector, single selection and selection mode. Selecting a toolbox component or entering selection mode cancels the paste preview.
 
 ### 23.3 Fresh Instances
@@ -1157,7 +1161,7 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 - The preview draws a translucent ghost of the blueprint's components and connections, anchored at the blueprint's top-left corner, and follows the pointer (the same preview as copy/paste, Section 23.2).
 - **Click a cell** to place the blueprint with its top-left corner at that cell; **`Escape`** cancels the preview.
 - **Right-click** rotates the whole preview 90° clockwise: every component, its port layout and the connectors between them turn together. Repeated right-clicks continue rotating; the placed blueprint uses the rotated layout.
-- Placement is **all-or-nothing** and creates **fresh instances** exactly like a paste: connections are re-routed, and tech-derived values are applied from the current tech tree.
+- Placement is **all-or-nothing** and creates **fresh instances** exactly like a paste: connections are re-routed, tech-derived values are applied from the current tech tree, and connector creation order and fixed output roles are preserved.
 
 ---
 

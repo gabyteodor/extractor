@@ -19,10 +19,12 @@ namespace ElementalSynthesis.Core;
 /// <param name="ToOffsetY">Target row offset.</param>
 /// <param name="ToSide">Target port side.</param>
 /// <param name="Cells">Routed cells relative to the blueprint origin.</param>
+/// <param name="OutputIndex">Fixed output role slot, or -1 for legacy blueprints.</param>
 public sealed record BlueprintConnector(
     int FromOffsetX, int FromOffsetY, PortSide FromSide,
     int ToOffsetX, int ToOffsetY, PortSide ToSide,
-    IReadOnlyList<(int X, int Y)> Cells)
+    IReadOnlyList<(int X, int Y)> Cells,
+    int OutputIndex = Connector.UnspecifiedOutputIndex)
 {
     /// <summary>
     /// Creates a connector without a stored route.

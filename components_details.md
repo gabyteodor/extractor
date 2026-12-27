@@ -68,7 +68,7 @@ Component	ID	Description
 Electron Enhancer	EH	Adds 1 electron to the Top area (10 identical atoms → 1 atom)
 Link Enhancer	LE	Creates one possible link between 2 adjacent atoms of a compound; passes the compound through unchanged when no link is possible. Timed (10s, shared compound filter time reduction).
 Compound Enricher	CE	Adds 1–4 electrons to a random 0-electron side of a compound; 50% success (up to 95% with CE Success Chance tech), otherwise the compound is destroyed. Timed (10s, shared compound filter time reduction).
-Compound Enhancer	CH	Joins an atom with a compound on a random possible link. If no link is possible, the atom is dropped and the compound waits for a new atom. Timed (1s, fixed; no time reduction). UI previews the current compound while one is held (processing, waiting, or queued) and the last successful result.
+Compound Enhancer	CH	Joins an atom with a compound on a random possible link. Its two input sources must include an atom-capable and a compound-capable output; generic CON/SPL outputs count as either, and incoming items are queued by their actual shape. If no link is possible, the atom is dropped and the compound waits for a new atom. Timed (1s, fixed; no time reduction). UI previews the current compound while one is held (processing, waiting, or queued) and the last successful result.
 
 Transformation (GAME_SPEC.md §4.5–4.7)
 
@@ -78,9 +78,9 @@ Compound Fuser	CF	Fuses 2 compounds using a 6-step fusion algorithm with overlap
 Rotator	ROT	Rotates electron areas: Top←Right, Right←Bottom, Bottom←Left, Left←Top (clockwise, default) or the reverse (counter-clockwise)
 Atom Mirror	MIR	Swaps Top↔Bottom and Left↔Right electrons
 Reverser	REV	Fully reverses all electron areas
-Splitter	SPL	Routes matter from 1 input to 2 outputs in connector order, alternating between them and falling back when one is blocked
+Splitter	SPL	Routes matter from 1 input to 2 fixed output roles (output 1/2), alternating between them and falling back when one is blocked by a full buffer or an unavailable target
 
-Processor outputs route through connectors to any compatible processing input (another processor or a container), not only to storage. A blocked input applies backpressure to the upstream output buffer.
+Processor outputs route through connectors to any compatible processing input (another processor or a container), not only to storage. A blocked input applies backpressure to the upstream output buffer. Generic CON/SPL outputs may connect to typed inputs, but each delivery is checked against the item's actual atom/compound shape; incompatible items stay queued upstream.
 
 Win Condition / Other (mentioned in GAME_SPEC.md)
 

@@ -79,10 +79,13 @@ public class MoveComponentHandler : IRequestHandler<MoveComponentCommand, MoveCo
         }
 
         // Free the attached connectors first so their cells can be reused by the re-route.
-        var attached = _gameState.Connectors.Where(c => c.From == from || c.To == from).ToList();
-        foreach (var connector in attached)
+        var attached = _gameState.Connectors
+            .Select((connector, index) => (Connector: connector, Index: index))
+            .Where(entry => entry.Connector.From == from || entry.Connector.To == from)
+            .ToList();
+        foreach (var entry in attached)
         {
-            _gameState.RemoveConnector(connector);
+            _gameState.RemoveConnector(entry.Connector);
         }
 
         _gameState.Grid.TryMove(from, to);
@@ -90,12 +93,13 @@ public class MoveComponentHandler : IRequestHandler<MoveComponentCommand, MoveCo
         // Greedy routing can fail on order alone; try every order (at most 4 ports).
         foreach (var order in RouteOrders(attached.Count))
         {
-            var routed = new List<Connector>();
+            var routed = new List<(int OriginalIndex, Connector Connector)>();
             var complete = true;
 
             foreach (var index in order)
             {
-                var connector = attached[index];
+                var entry = attached[index];
+                var connector = entry.Connector;
                 var newFrom = connector.From == from ? to : connector.From;
                 var newTo = connector.To == from ? to : connector.To;
 
@@ -105,27 +109,39 @@ public class MoveComponentHandler : IRequestHandler<MoveComponentCommand, MoveCo
                     break;
                 }
 
-                var rerouted = new Connector(newFrom, connector.FromSide, newTo, connector.ToSide, cells);
+                var rerouted = new Connector(newFrom, connector.FromSide, newTo, connector.ToSide, cells, connector.OutputIndex);
                 _gameState.AddConnector(rerouted);
-                routed.Add(rerouted);
+                routed.Add((entry.Index, rerouted));
             }
 
             if (complete)
             {
+                // Reinsert rerouted connectors at their original list positions so
+                // moving a component preserves connector creation order.
+                foreach (var item in routed)
+                {
+                    _gameState.RemoveConnector(item.Connector);
+                }
+
+                foreach (var item in routed.OrderBy(item => item.OriginalIndex))
+                {
+                    _gameState.AddConnectorAt(item.OriginalIndex, item.Connector);
+                }
+
                 return Task.FromResult(new MoveComponentResponse(true));
             }
 
-            foreach (var connector in routed)
+            foreach (var item in routed)
             {
-                _gameState.RemoveConnector(connector);
+                _gameState.RemoveConnector(item.Connector);
             }
         }
 
         // No order preserves all links: revert the move and keep the connectors.
         _gameState.Grid.TryMove(to, from);
-        foreach (var connector in attached)
+        foreach (var entry in attached.OrderBy(entry => entry.Index))
         {
-            _gameState.AddConnector(connector);
+            _gameState.AddConnectorAt(entry.Index, entry.Connector);
         }
 
         return Task.FromResult(new MoveComponentResponse(false,

@@ -652,21 +652,49 @@ public partial class GameStateService
             Grid.TryPlace(container);
 
             _connectors.Add(new Connector(emitter.Position, PortSide.Bottom, producer.Position, PortSide.Top,
-                new[] { (-1, -1), (0, -1) }));
+                new[] { (-1, -1), (0, -1) }, 0));
             _connectors.Add(new Connector(stabilizer.Position, PortSide.Top, producer.Position, PortSide.Bottom,
-                new[] { (-1, 1), (0, 1) }));
+                new[] { (-1, 1), (0, 1) }, 0));
             _connectors.Add(new Connector(producer.Position, PortSide.Right, container.Position, PortSide.Left,
-                Array.Empty<(int X, int Y)>()));
+                Array.Empty<(int X, int Y)>(), 0));
         }
     }
 
     /// <summary>
-    /// Adds a routed connector to the game state.
+    /// Adds a routed connector to the game state, assigning the lowest free output
+    /// role when the connector does not specify one.
     /// </summary>
+    /// <param name="connector">The connector to add.</param>
     public void AddConnector(Connector connector)
     {
         ArgumentNullException.ThrowIfNull(connector);
-        lock (_syncRoot) _connectors.Add(connector);
+        lock (_syncRoot)
+        {
+            if (connector.OutputIndex == Connector.UnspecifiedOutputIndex)
+            {
+                var source = Grid.GetAt(connector.From.X, connector.From.Y);
+                if (source is not null)
+                {
+                    var outputIndex = ConnectionRules.FindFreeOutputIndex(
+                        connector.From, source.TypeId, _connectors);
+                    if (outputIndex != Connector.UnspecifiedOutputIndex)
+                        connector = connector with { OutputIndex = outputIndex };
+                }
+            }
+
+            _connectors.Add(connector);
+        }
+    }
+
+    /// <summary>
+    /// Inserts a connector at a specific position in the connector list.
+    /// </summary>
+    /// <param name="index">The requested list position, clamped to the list bounds.</param>
+    /// <param name="connector">The connector to insert without changing its output role.</param>
+    public void AddConnectorAt(int index, Connector connector)
+    {
+        ArgumentNullException.ThrowIfNull(connector);
+        lock (_syncRoot) _connectors.Insert(Math.Clamp(index, 0, _connectors.Count), connector);
     }
 
     /// <summary>

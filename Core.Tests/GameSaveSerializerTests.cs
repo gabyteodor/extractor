@@ -81,7 +81,7 @@ public class GameSaveSerializerTests
             Connectors =
             {
                 GameSaveSerializer.CaptureConnector(new Connector(
-                    (1, 2), PortSide.Right, (4, 2), PortSide.Left, new[] { (2, 2), (3, 2) }))
+                    (1, 2), PortSide.Right, (4, 2), PortSide.Left, new[] { (2, 2), (3, 2) }, 1))
             },
             InventorySlots =
             {
@@ -106,6 +106,7 @@ public class GameSaveSerializerTests
         Assert.That(restored.Connectors, Has.Count.EqualTo(1));
         Assert.That(restored.Connectors[0].Cells.Select(cell => (cell.X, cell.Y)),
             Is.EqualTo(new[] { (2, 2), (3, 2) }));
+        Assert.That(restored.Connectors[0].OutputIndex, Is.EqualTo(1));
         Assert.That(restored.InventorySlots, Has.Count.EqualTo(2));
         Assert.That(restored.InventorySlots[1], Is.Null);
         Assert.That(restored.TechNodes[0].IsPurchased, Is.True);

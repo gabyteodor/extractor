@@ -107,6 +107,7 @@ public static class BlueprintFileStore
             ToOffsetX = connector.ToOffsetX,
             ToOffsetY = connector.ToOffsetY,
             ToSide = (int)connector.ToSide,
+            OutputIndex = connector.OutputIndex,
             Cells = connector.Cells.Select(cell => new CellData { X = cell.X, Y = cell.Y }).ToList()
         }).ToList()
     };
@@ -121,7 +122,8 @@ public static class BlueprintFileStore
         var connectors = data.Connectors.Select(connector => new BlueprintConnector(
             connector.FromOffsetX, connector.FromOffsetY, (PortSide)connector.FromSide,
             connector.ToOffsetX, connector.ToOffsetY, (PortSide)connector.ToSide,
-            connector.Cells.Select(cell => (cell.X, cell.Y)).ToArray())).ToArray();
+            connector.Cells.Select(cell => (cell.X, cell.Y)).ToArray(),
+            connector.OutputIndex)).ToArray();
 
         return new Blueprint(data.Name, components, connectors, data.SavedAt);
     }
@@ -147,6 +149,7 @@ public static class BlueprintFileStore
         public int ToOffsetX { get; set; }
         public int ToOffsetY { get; set; }
         public int ToSide { get; set; }
+        public int OutputIndex { get; set; } = Connector.UnspecifiedOutputIndex;
         public List<CellData> Cells { get; set; } = new();
     }
 

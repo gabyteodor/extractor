@@ -3,6 +3,7 @@
 // Spec: Section 5 / Section 14 - connections dispatched as MediatR commands
 // Part of: Elemental Synthesis - Game Specification
 
+using System.Linq;
 using NUnit.Framework;
 using ElementalSynthesis.Application.Services;
 using ElementalSynthesis.Application.Handlers;
@@ -154,5 +155,59 @@ public class ConnectComponentsHandlerTests
         Assert.That(gameState.Connectors.Count, Is.EqualTo(3));
         Assert.That(gameState.Connectors.Count(c => c.To == (2, 0)), Is.EqualTo(2));
         Assert.That(gameState.Connectors.Count(c => c.From == (2, 0)), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task ConnectComponentsHandler_SecondAtomOnlyCompoundEnhancerInput_ReturnsFailure()
+    {
+        var gameState = new GameStateService();
+        gameState.Grid.TryPlace(new AtomProducer((0, 0)));
+        gameState.Grid.TryPlace(new AtomProducer((0, 2)));
+        gameState.Grid.TryPlace(new CompoundEnhancer((2, 0)));
+        var handler = new ConnectComponentsHandler(gameState);
+
+        var first = await handler.Handle(
+            new ConnectComponentsCommand(0, 0, PortSide.Right, 2, 0, PortSide.Left), CancellationToken.None);
+        var second = await handler.Handle(
+            new ConnectComponentsCommand(0, 2, PortSide.Right, 2, 0, PortSide.Top), CancellationToken.None);
+
+        Assert.That(first.Success, Is.True, first.Error);
+        Assert.That(second.Success, Is.False);
+        Assert.That(second.Error, Is.EqualTo("CH requires one atom input and one compound input"));
+        Assert.That(gameState.Connectors, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task ConnectComponentsHandler_AfterRemovingOutputConnector_ReusesLowestFreeRole()
+    {
+        var gameState = new GameStateService();
+        gameState.Grid.TryPlace(new PatternMatch((0, 0)));
+        gameState.Grid.TryPlace(new Component("CON", 1, (2, 0), 0, (0, 0, 0, 1), (0, 0, 0, 0), maxConnectors: 2));
+        gameState.Grid.TryPlace(new Component("CON", 1, (0, 2), 0, (1, 0, 0, 0), (0, 0, 0, 0), maxConnectors: 2));
+        gameState.Grid.TryPlace(new Component("CON", 1, (0, -2), 0, (0, 0, 1, 0), (0, 0, 0, 0), maxConnectors: 2));
+        var connect = new ConnectComponentsHandler(gameState);
+
+        Assert.That((await connect.Handle(
+            new ConnectComponentsCommand(0, 0, PortSide.Right, 2, 0, PortSide.Left), CancellationToken.None)).Success, Is.True);
+        Assert.That((await connect.Handle(
+            new ConnectComponentsCommand(0, 0, PortSide.Bottom, 0, 2, PortSide.Top), CancellationToken.None)).Success, Is.True);
+        Assert.That((await connect.Handle(
+            new ConnectComponentsCommand(0, 0, PortSide.Top, 0, -2, PortSide.Bottom), CancellationToken.None)).Success, Is.True);
+        Assert.That(gameState.Connectors.Select(connector => connector.OutputIndex), Is.EqualTo(new[] { 0, 1, 2 }));
+
+        var remove = new RemoveConnectorHandler(gameState);
+        var removed = await remove.Handle(
+            new RemoveConnectorCommand(0, 0, PortSide.Right, 2, 0, PortSide.Left), CancellationToken.None);
+
+        Assert.That(removed.Success, Is.True, removed.Error);
+        Assert.That(gameState.Connectors.Select(connector => connector.OutputIndex), Is.EqualTo(new[] { 1, 2 }));
+
+        var reconnected = await connect.Handle(
+            new ConnectComponentsCommand(0, 0, PortSide.Right, 2, 0, PortSide.Left), CancellationToken.None);
+
+        Assert.That(reconnected.Success, Is.True, reconnected.Error);
+        Assert.That(gameState.Connectors.Select(connector => connector.OutputIndex), Is.EqualTo(new[] { 1, 2, 0 }));
+        Assert.That(gameState.Connectors.Single(connector => connector.FromSide == PortSide.Bottom).OutputIndex, Is.EqualTo(1));
+        Assert.That(gameState.Connectors.Single(connector => connector.FromSide == PortSide.Top).OutputIndex, Is.EqualTo(2));
     }
 }

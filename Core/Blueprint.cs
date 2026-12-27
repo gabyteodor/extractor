@@ -106,7 +106,8 @@ public sealed class Blueprint
             return new BlueprintConnector(
                 fromX, fromY, NextSide(connector.FromSide),
                 toX, toY, NextSide(connector.ToSide),
-                connector.Cells.Select(cell => Rotate(cell.X, cell.Y)).ToArray());
+                connector.Cells.Select(cell => Rotate(cell.X, cell.Y)).ToArray(),
+                connector.OutputIndex);
         }).ToArray();
 
         return new Blueprint(Name, components, connectors, SavedAt);

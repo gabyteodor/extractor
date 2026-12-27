@@ -13,7 +13,7 @@ namespace ElementalSynthesis.Core;
 /// <summary>
 /// Pattern Match component that evaluates win conditions. It accepts one compound,
 /// compares it with the win compound, and queues it on the matching output.
-/// Output connectors are read in this order: fail, success, win.
+/// Output connectors use fixed roles: fail, success, win.
 /// </summary>
 public class PatternMatch : Component
 {

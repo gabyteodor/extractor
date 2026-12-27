@@ -47,7 +47,7 @@ public class InventoryContainerHandlerTests
         container.Rotation = 90;
         state.Grid.TryPlace(container);
         state.Grid.TryPlace(new AtomProducer((0, 0)));
-        var connector = new Connector((0, 0), PortSide.Right, (2, 0), PortSide.Left, new[] { (1, 0) });
+        var connector = new Connector((0, 0), PortSide.Right, (2, 0), PortSide.Left, new[] { (1, 0) }, 0);
         state.AddConnector(connector);
         Assert.That(state.TechTree.PurchaseNode(TechTree.EfficientHandlingId), Is.True);
         var handler = new StoreContainerHandler(state);

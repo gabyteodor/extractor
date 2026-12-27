@@ -120,6 +120,26 @@ public static class ConnectionRules
             return false;
         }
 
+        // CH needs atom-capable and compound-capable sources. Generic matter outputs
+        // count as both; their actual items are checked again when delivered.
+        if (toComponent.TypeId == "CH" && inputCount == 1)
+        {
+            var sourceTypes = connectors
+                .Where(c => c.To == to)
+                .Select(c => grid.GetAt(c.From.X, c.From.Y)?.TypeId)
+                .Where(typeId => typeId is not null)
+                .Cast<string>()
+                .Append(fromComponent.TypeId)
+                .ToList();
+            var hasAtom = sourceTypes.Any(typeId => (OutputPayload(typeId) & PortPayload.Atom) != PortPayload.None);
+            var hasCompound = sourceTypes.Any(typeId => (OutputPayload(typeId) & PortPayload.Compound) != PortPayload.None);
+            if (!hasAtom || !hasCompound)
+            {
+                error = "CH requires one atom input and one compound input";
+                return false;
+            }
+        }
+
         var outputCount = connectors.Count(c => c.From == from);
         if (outputCount >= OutputLimit(fromComponent.TypeId))
         {
@@ -142,6 +162,58 @@ public static class ConnectionRules
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Checks whether matter is a single atom.
+    /// </summary>
+    /// <param name="matter">The matter to inspect.</param>
+    /// <returns>true when the matter contains exactly one atom.</returns>
+    public static bool IsAtom(Compound matter)
+    {
+        ArgumentNullException.ThrowIfNull(matter);
+        return matter.Atoms.Count == 1;
+    }
+
+    /// <summary>
+    /// Checks whether matter contains at least two atoms and is treated as a compound.
+    /// </summary>
+    /// <param name="matter">The matter to inspect.</param>
+    /// <returns>true when the matter contains at least two atoms.</returns>
+    public static bool IsCompound(Compound matter)
+    {
+        ArgumentNullException.ThrowIfNull(matter);
+        return matter.Atoms.Count >= 2;
+    }
+
+    /// <summary>
+    /// Checks whether a component input accepts atom matter.
+    /// </summary>
+    /// <param name="typeId">The target component type identifier.</param>
+    /// <returns>true when the component's input payload includes atoms.</returns>
+    public static bool AcceptsAtom(string typeId) =>
+        (InputPayload(typeId) & PortPayload.Atom) != PortPayload.None;
+
+    /// <summary>
+    /// Checks whether a component input accepts compound matter.
+    /// </summary>
+    /// <param name="typeId">The target component type identifier.</param>
+    /// <returns>true when the component's input payload includes compounds.</returns>
+    public static bool AcceptsCompound(string typeId) =>
+        (InputPayload(typeId) & PortPayload.Compound) != PortPayload.None;
+
+    /// <summary>
+    /// Checks whether a component input accepts the supplied atom or compound.
+    /// </summary>
+    /// <param name="typeId">The target component type identifier.</param>
+    /// <param name="matter">The matter to deliver.</param>
+    /// <returns>true when the matter's actual shape matches the input payload.</returns>
+    public static bool AcceptsMatter(string typeId, Compound matter)
+    {
+        ArgumentNullException.ThrowIfNull(matter);
+        var payload = InputPayload(typeId);
+        return (IsAtom(matter) && (payload & PortPayload.Atom) != PortPayload.None)
+            || (IsCompound(matter) && (payload & PortPayload.Compound) != PortPayload.None);
     }
 
     private static int Capacity((int Top, int Right, int Bottom, int Left) ports, PortSide side)
@@ -190,6 +262,71 @@ public static class ConnectionRules
             "EE" or "CS" => 0,
             _ => 1
         };
+    }
+
+    /// <summary>
+    /// Resolves a component's output connectors into their fixed role slots.
+    /// Explicitly assigned slots keep their positions; legacy connectors without
+    /// a slot fill the remaining slots in connector order.
+    /// </summary>
+    /// <param name="source">The source component position.</param>
+    /// <param name="typeId">The source component type identifier.</param>
+    /// <param name="existing">The connectors already in the game state.</param>
+    /// <returns>An array whose entries are connectors or null for unoccupied role slots.</returns>
+    public static Connector?[] GetOutputSlots((int X, int Y) source, string typeId,
+        IEnumerable<Connector> existing)
+    {
+        ArgumentNullException.ThrowIfNull(typeId);
+        ArgumentNullException.ThrowIfNull(existing);
+
+        var limit = OutputLimit(typeId);
+        var slots = new Connector?[limit];
+        if (limit <= 0) return slots;
+
+        var pending = new List<Connector>();
+        foreach (var connector in existing)
+        {
+            if (connector.From != source) continue;
+
+            if (connector.OutputIndex >= 0 && connector.OutputIndex < limit &&
+                slots[connector.OutputIndex] is null)
+            {
+                slots[connector.OutputIndex] = connector;
+            }
+            else
+            {
+                pending.Add(connector);
+            }
+        }
+
+        var next = 0;
+        foreach (var connector in pending)
+        {
+            while (next < limit && slots[next] is not null) next++;
+            if (next >= limit) break;
+            slots[next++] = connector;
+        }
+
+        return slots;
+    }
+
+    /// <summary>
+    /// Gets the lowest unoccupied output role slot for a source component.
+    /// </summary>
+    /// <param name="source">The source component position.</param>
+    /// <param name="typeId">The source component type identifier.</param>
+    /// <param name="existing">The connectors already in the game state.</param>
+    /// <returns>The lowest free slot, or -1 when every output role is occupied.</returns>
+    public static int FindFreeOutputIndex((int X, int Y) source, string typeId,
+        IEnumerable<Connector> existing)
+    {
+        var slots = GetOutputSlots(source, typeId, existing);
+        for (var index = 0; index < slots.Length; index++)
+        {
+            if (slots[index] is null) return index;
+        }
+
+        return Connector.UnspecifiedOutputIndex;
     }
 
     private static int OutputLimit(string typeId)

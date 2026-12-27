@@ -63,7 +63,9 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - **Deliverable**: CF component with full fusion algorithm
 
 **2.5 Routing Components**
-- ✅ Implemented: Splitter (SPL): 1 matter input, 2 outputs read in connector order, round-robin distribution with fallback when one output is blocked.
+- ✅ Implemented: Splitter (SPL): 1 matter input, 2 fixed output roles (output 1/2), round-robin distribution with fallback when one output role is blocked by a full buffer or unavailable target.
+- ✅ Implemented: fixed output roles for filters, Pattern Match and Splitter. Roles survive connector removal, component moves, saves, copy/paste and blueprint placement; new output connectors take the lowest free role slot.
+- ✅ Implemented: CH atom/compound input composition and runtime payload checks for generic matter. Typed inputs leave incompatible items queued upstream instead of consuming them.
 
 ### Phase 3: Filters & Compounds (Weeks 7-9)
 **3.1 Filter Components (Spec: Section 4.3)**
@@ -81,7 +83,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - **Deliverable**: All 6 filter types, evaluation engine
 
 **3.3 Pattern Match (Spec: Section 7)** ✅ Implemented
-- PM (Pattern Match): 1 compound input, 3 outputs in connector order (fail / success / win)
+- PM (Pattern Match): 1 compound input, 3 fixed output roles (fail / success / win)
 - Subgraph matching: both compounds normalized, atoms match nucleus + all four electron areas, links must exist between the mapped atoms
 - Partial match = proper subcompound; full match = identical compound (same atom and bond counts)
 - Win compound is server-wide (`WinCondition`) and shared by all players; currently configured in `Web/Program.cs`

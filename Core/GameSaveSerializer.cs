@@ -193,6 +193,7 @@ public static class GameSaveSerializer
             ToX = connector.To.X,
             ToY = connector.To.Y,
             ToSide = (int)connector.ToSide,
+            OutputIndex = connector.OutputIndex,
             Cells = connector.Cells.Select(cell => new GameSaveData.CellData { X = cell.X, Y = cell.Y }).ToList()
         };
     }
@@ -207,7 +208,8 @@ public static class GameSaveSerializer
             (PortSide)data.FromSide,
             (data.ToX, data.ToY),
             (PortSide)data.ToSide,
-            data.Cells.Select(cell => (cell.X, cell.Y)).ToArray());
+            data.Cells.Select(cell => (cell.X, cell.Y)).ToArray(),
+            data.OutputIndex);
     }
 
     /// <summary>Captures a tech node's mutable state.</summary>

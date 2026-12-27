@@ -125,6 +125,30 @@ public class GameGridCopyPasteTests
     }
 
     [Test]
+    public async Task OnPasteAt_FilterNetwork_PreservesOutputRoles()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new CompoundNumberFilter((0, 0)) { Mode = "exact", Value = 5 });
+        state.Grid.TryPlace(new MatterContainer((2, 0)));
+        state.Grid.TryPlace(new MatterContainer((0, 2)));
+        state.AddConnector(new Connector((0, 0), PortSide.Right, (2, 0), PortSide.Left, new[] { (1, 0) }, 0));
+        state.AddConnector(new Connector((0, 0), PortSide.Bottom, (0, 2), PortSide.Top, new[] { (0, 1) }, 1));
+        var grid = CreateGrid(state);
+
+        await grid.OnSelectionModeToggled(true);
+        await grid.OnAreaSelected(0, 0, 2, 2);
+        await grid.OnCopySelection();
+        var pasted = await grid.OnPasteAt(5, 5);
+
+        Assert.That(pasted, Is.True);
+        Assert.That(state.Connectors, Has.Count.EqualTo(4));
+        Assert.That(state.Connectors[2].To, Is.EqualTo((7, 5)));
+        Assert.That(state.Connectors[2].OutputIndex, Is.EqualTo(0));
+        Assert.That(state.Connectors[3].To, Is.EqualTo((5, 7)));
+        Assert.That(state.Connectors[3].OutputIndex, Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task OnStartPaste_EmptyClipboard_SetsNotice()
     {
         var grid = CreateGrid();

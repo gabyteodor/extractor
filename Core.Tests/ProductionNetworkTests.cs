@@ -277,8 +277,16 @@ public class ProductionNetworkTests
         var source = new MatterContainer((0, 0));
         var fuser = new CompoundFuser((1, 0));
         var target = new MatterContainer((2, 0));
-        source.TryAdd(new Compound(new Atom(1, 0, 0, 0, 5)));
-        source.TryAdd(new Compound(new Atom(0, 0, 1, 0, 10)));
+        var first = new Compound("*-*");
+        first.Atoms.Add(new PositionedAtom(new Atom(2, 0, 0, 0, 5), 0, 0));
+        first.Atoms.Add(new PositionedAtom(new Atom(0, 0, 0, 1, 5), 1, 0));
+        first.Bonds.Add(new CompoundBond((0, 0), (1, 0), 1));
+        var second = new Compound("*-*");
+        second.Atoms.Add(new PositionedAtom(new Atom(0, 1, 2, 0, 10), 0, 0));
+        second.Atoms.Add(new PositionedAtom(new Atom(0, 0, 0, 1, 10), 1, 0));
+        second.Bonds.Add(new CompoundBond((0, 0), (1, 0), 1));
+        source.TryAdd(first);
+        source.TryAdd(second);
         var components = new Component[] { source, fuser, target };
         var connectors = new[]
         {
@@ -293,8 +301,8 @@ public class ProductionNetworkTests
 
         Assert.That(source.Count, Is.EqualTo(0));
         Assert.That(target.Count, Is.EqualTo(1));
-        Assert.That(target.Items[0].Atoms.Count, Is.EqualTo(2));
-        Assert.That(target.Items[0].Bonds.Count, Is.EqualTo(1));
+        Assert.That(target.Items[0].Atoms.Count, Is.EqualTo(4));
+        Assert.That(target.Items[0].Bonds.Count, Is.EqualTo(3));
     }
 
     private static Network CreateNetwork(int capacity = 50)

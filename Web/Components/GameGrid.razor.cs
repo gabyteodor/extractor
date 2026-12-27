@@ -156,7 +156,7 @@ public partial class GameGrid
             connectors.Select(connector => new BlueprintConnector(
                 connector.FromOffsetX, connector.FromOffsetY, connector.FromSide,
                 connector.ToOffsetX, connector.ToOffsetY, connector.ToSide,
-                connector.Cells)).ToArray());
+                connector.Cells, connector.OutputIndex)).ToArray());
 
         if (!Blueprints.TrySave(blueprint, out var saveError))
         {
@@ -237,7 +237,8 @@ public partial class GameGrid
             .Select(connector => new CopiedConnector(
                 connector.From.X - originX, connector.From.Y - originY, connector.FromSide,
                 connector.To.X - originX, connector.To.Y - originY, connector.ToSide,
-                connector.Cells.Select(cell => (cell.X - originX, cell.Y - originY)).ToArray()))
+                connector.Cells.Select(cell => (cell.X - originX, cell.Y - originY)).ToArray(),
+                connector.OutputIndex))
             .ToList();
 
         return true;
@@ -344,7 +345,7 @@ public partial class GameGrid
             .Select(connector => new CopiedConnector(
                 connector.FromOffsetX, connector.FromOffsetY, connector.FromSide,
                 connector.ToOffsetX, connector.ToOffsetY, connector.ToSide,
-                connector.Cells))
+                connector.Cells, connector.OutputIndex))
             .ToList();
 
         if (module is not null)
@@ -389,7 +390,8 @@ public partial class GameGrid
             (connectors ?? new List<CopiedConnector>())
                 .Select(connector => new ClipboardConnector(
                     connector.FromOffsetX, connector.FromOffsetY, connector.FromSide,
-                    connector.ToOffsetX, connector.ToOffsetY, connector.ToSide))
+                    connector.ToOffsetX, connector.ToOffsetY, connector.ToSide,
+                    connector.OutputIndex))
                 .ToArray());
 
         var response = await Mediator.Send(command);
@@ -458,7 +460,7 @@ public partial class GameGrid
                 .Select(connector => new BlueprintConnector(
                     connector.FromOffsetX, connector.FromOffsetY, connector.FromSide,
                     connector.ToOffsetX, connector.ToOffsetY, connector.ToSide,
-                    connector.Cells))
+                    connector.Cells, connector.OutputIndex))
                 .ToArray());
 
     private object BuildClipboardPayload(
@@ -491,5 +493,6 @@ public partial class GameGrid
     private sealed record CopiedConnector(
         int FromOffsetX, int FromOffsetY, PortSide FromSide,
         int ToOffsetX, int ToOffsetY, PortSide ToSide,
-        IReadOnlyList<(int X, int Y)> Cells);
+        IReadOnlyList<(int X, int Y)> Cells,
+        int OutputIndex);
 }

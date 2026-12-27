@@ -10,8 +10,9 @@ namespace ElementalSynthesis.Core;
 
 /// <summary>
 /// Placeable Splitter component. Accepts matter on a single input and distributes it
-/// between two output buffers in connector order. Items alternate between the outputs
-/// (round-robin); when the next output in turn is full, the other output is used.
+/// between two fixed output roles. Items alternate between the outputs (round-robin);
+/// when the next output's buffer is full or its target cannot accept the item, the
+/// other output is used.
 /// </summary>
 public class SplitterComponent : Component
 {
@@ -57,9 +58,9 @@ public class SplitterComponent : Component
     }
 
     /// <summary>
-    /// Gets the number of items queued on one output (0 = first connector, 1 = second).
+    /// Gets the number of items queued on one output role (0 = output 1, 1 = output 2).
     /// </summary>
-    /// <param name="outputIndex">The output index in connector order.</param>
+    /// <param name="outputIndex">The fixed output role index.</param>
     /// <returns>The queued item count, or 0 for an invalid index.</returns>
     public int OutputCountAt(int outputIndex) =>
         outputIndex is >= 0 and < 2 ? _outputQueues[outputIndex].Count : 0;
@@ -68,20 +69,70 @@ public class SplitterComponent : Component
     /// Enqueues matter on the input and distributes it to the outputs.
     /// </summary>
     /// <param name="matter">The atom or compound to route.</param>
-    public void EnqueueInput(Compound matter)
+    /// <param name="canDeliver">Optional check of whether an output role's target can accept the item.</param>
+    public void EnqueueInput(Compound matter, Func<int, Compound, bool>? canDeliver = null)
     {
         ArgumentNullException.ThrowIfNull(matter);
         _inputQueue.Enqueue(matter);
-        Distribute();
+        Distribute(canDeliver);
     }
 
     /// <summary>
-    /// Attempts to dequeue matter from one output.
+    /// Returns the oldest queued item on one output role without removing it.
     /// </summary>
-    /// <param name="outputIndex">The output index in connector order.</param>
+    /// <param name="outputIndex">The fixed output role index.</param>
+    /// <param name="matter">The oldest queued matter, or null when empty.</param>
+    /// <returns>true when an item is queued.</returns>
+    public bool TryPeekOutput(int outputIndex, out Compound? matter)
+    {
+        if (outputIndex is < 0 or > 1 || _outputQueues[outputIndex].Count == 0)
+        {
+            matter = null;
+            return false;
+        }
+
+        matter = _outputQueues[outputIndex].Peek();
+        return true;
+    }
+
+    /// <summary>
+    /// Attempts to dequeue matter from one output role.
+    /// </summary>
+    /// <param name="outputIndex">The fixed output role index.</param>
     /// <param name="matter">The dequeued matter, or null when empty.</param>
     /// <returns>true when matter was dequeued.</returns>
     public bool TryTakeOutput(int outputIndex, out Compound? matter)
+    {
+        if (!TryTakeOutputCore(outputIndex, out matter)) return false;
+        Distribute();
+        return true;
+    }
+
+    /// <summary>
+    /// Attempts to dequeue matter destined for its target. Distribution is left to
+    /// the caller after delivery so target availability is evaluated afterwards.
+    /// </summary>
+    /// <param name="outputIndex">The fixed output role index.</param>
+    /// <param name="matter">The dequeued matter, or null when empty.</param>
+    /// <returns>true when matter was dequeued.</returns>
+    public bool TryTakeOutputForDelivery(int outputIndex, out Compound? matter) =>
+        TryTakeOutputCore(outputIndex, out matter);
+
+    /// <summary>
+    /// Attempts to dequeue matter from the first output role.
+    /// </summary>
+    /// <param name="matter">The dequeued matter, or null when empty.</param>
+    /// <returns>true when matter was dequeued.</returns>
+    public bool TryTakeFirstOutput(out Compound? matter) => TryTakeOutput(0, out matter);
+
+    /// <summary>
+    /// Attempts to dequeue matter from the second output role.
+    /// </summary>
+    /// <param name="matter">The dequeued matter, or null when empty.</param>
+    /// <returns>true when matter was dequeued.</returns>
+    public bool TryTakeSecondOutput(out Compound? matter) => TryTakeOutput(1, out matter);
+
+    private bool TryTakeOutputCore(int outputIndex, out Compound? matter)
     {
         if (outputIndex is < 0 or > 1 || _outputQueues[outputIndex].Count == 0)
         {
@@ -90,37 +141,30 @@ public class SplitterComponent : Component
         }
 
         matter = _outputQueues[outputIndex].Dequeue();
-        Distribute();
         return true;
     }
-
-    /// <summary>
-    /// Attempts to dequeue matter from the first output (first connector).
-    /// </summary>
-    public bool TryTakeFirstOutput(out Compound? matter) => TryTakeOutput(0, out matter);
-
-    /// <summary>
-    /// Attempts to dequeue matter from the second output (second connector).
-    /// </summary>
-    public bool TryTakeSecondOutput(out Compound? matter) => TryTakeOutput(1, out matter);
 
     /// <summary>
     /// Advances distribution by the supplied elapsed time.
     /// </summary>
     /// <param name="elapsedSeconds">Elapsed time in seconds.</param>
-    public void Update(double elapsedSeconds)
+    /// <param name="canDeliver">Optional check of whether an output role's target can accept the item.</param>
+    public void Update(double elapsedSeconds, Func<int, Compound, bool>? canDeliver = null)
     {
         if (!double.IsFinite(elapsedSeconds) || elapsedSeconds < 0) return;
-        Distribute();
+        Distribute(canDeliver);
     }
 
-    private void Distribute()
+    private void Distribute(Func<int, Compound, bool>? canDeliver = null)
     {
         while (_inputQueue.Count > 0)
         {
-            var index = _outputQueues[_nextOutput].Count < OutputCapacity
-                ? _nextOutput
-                : _outputQueues[1 - _nextOutput].Count < OutputCapacity ? 1 - _nextOutput : -1;
+            var item = _inputQueue.Peek();
+            var preferred = _nextOutput;
+            var fallback = 1 - preferred;
+            var index = IsOutputAvailable(preferred, item, canDeliver)
+                ? preferred
+                : IsOutputAvailable(fallback, item, canDeliver) ? fallback : -1;
             if (index < 0) break;
 
             _outputQueues[index].Enqueue(_inputQueue.Dequeue());
@@ -131,6 +175,11 @@ public class SplitterComponent : Component
             ? ComponentState.WaitingOutput
             : ComponentState.Idle;
     }
+
+    private bool IsOutputAvailable(int outputIndex, Compound item,
+        Func<int, Compound, bool>? canDeliver) =>
+        _outputQueues[outputIndex].Count < OutputCapacity
+        && (canDeliver is null || canDeliver(outputIndex, item));
 
     public override string ToString() =>
         $"SplitterComponent(Position=({Position.X},{Position.Y}), Input={InputCount}, Outputs={OutputCountAt(0)}/{OutputCountAt(1)})";

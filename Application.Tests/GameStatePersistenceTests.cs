@@ -130,6 +130,94 @@ public class GameStatePersistenceTests
         Assert.That(state.Money, Is.Zero);
     }
 
+    [Test]
+    public void CaptureSave_RestoreSave_PreservesOutputRolesAndOrder()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new PatternMatch((0, 0)));
+        state.Grid.TryPlace(new MatterContainer((2, 0)));
+        state.Grid.TryPlace(new MatterContainer((0, 2)));
+        state.AddConnector(new Connector(
+            (0, 0), PortSide.Right, (2, 0), PortSide.Left, new[] { (1, 0) }, 1));
+        state.AddConnector(new Connector(
+            (0, 0), PortSide.Bottom, (0, 2), PortSide.Top, new[] { (0, 1) }, 2));
+
+        var save = GameSaveSerializer.Deserialize(GameSaveSerializer.Serialize(state.CaptureSave()));
+        var restored = new GameStateService();
+
+        Assert.That(restored.TryRestoreSave(save), Is.True);
+        Assert.That(restored.Connectors, Has.Count.EqualTo(2));
+        Assert.That(restored.Connectors[0].To, Is.EqualTo((2, 0)));
+        Assert.That(restored.Connectors[0].OutputIndex, Is.EqualTo(1));
+        Assert.That(restored.Connectors[1].To, Is.EqualTo((0, 2)));
+        Assert.That(restored.Connectors[1].OutputIndex, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void TryRestoreSave_LegacyConnectors_FillOutputSlotsInListOrder()
+    {
+        var save = new GameSaveData
+        {
+            GridComponents =
+            {
+                new GameSaveData.ComponentData { TypeId = "PM", X = 0, Y = 0 }
+            },
+            Connectors =
+            {
+                SavedConnector(0, 0, PortSide.Right, 2, 0, PortSide.Left, 1, 0),
+                SavedConnector(0, 0, PortSide.Bottom, 0, 2, PortSide.Top, 0, 1),
+                SavedConnector(0, 0, PortSide.Top, 0, -2, PortSide.Bottom, 0, -1)
+            }
+        };
+        var state = new GameStateService();
+
+        var result = state.TryRestoreSave(save);
+
+        Assert.That(result, Is.True);
+        Assert.That(state.Connectors.Select(connector => connector.OutputIndex),
+            Is.EqualTo(new[] { 0, 1, 2 }));
+    }
+
+    [Test]
+    public void TryRestoreSave_LegacyConnector_SkipsExplicitlyOccupiedOutputSlot()
+    {
+        var save = new GameSaveData
+        {
+            GridComponents =
+            {
+                new GameSaveData.ComponentData { TypeId = "PM", X = 0, Y = 0 }
+            },
+            Connectors =
+            {
+                SavedConnector(0, 0, PortSide.Right, 2, 0, PortSide.Left, 1, 0),
+                SavedConnector(0, 0, PortSide.Bottom, 0, 2, PortSide.Top, 0, 1, 0)
+            }
+        };
+        var state = new GameStateService();
+
+        var result = state.TryRestoreSave(save);
+
+        Assert.That(result, Is.True);
+        Assert.That(state.Connectors[0].OutputIndex, Is.EqualTo(1));
+        Assert.That(state.Connectors[1].OutputIndex, Is.EqualTo(0));
+    }
+
+    private static GameSaveData.ConnectorData SavedConnector(
+        int fromX, int fromY, PortSide fromSide,
+        int toX, int toY, PortSide toSide,
+        int cellX, int cellY,
+        int outputIndex = Connector.UnspecifiedOutputIndex) => new()
+    {
+        FromX = fromX,
+        FromY = fromY,
+        FromSide = (int)fromSide,
+        ToX = toX,
+        ToY = toY,
+        ToSide = (int)toSide,
+        OutputIndex = outputIndex,
+        Cells = { new GameSaveData.CellData { X = cellX, Y = cellY } }
+    };
+
     private static GameStateService CreateRichState()
     {
         var state = new GameStateService(includeStarterNetwork: true)

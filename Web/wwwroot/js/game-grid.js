@@ -559,9 +559,26 @@ function drawFilterPortIndicators(ctx, components, connectors, toScreen, s) {
         if (!["EF", "NF", "CNF", "CLF", "CCF", "CBF", "CSF", "IF"].includes(comp.typeId)) continue;
         const outs = connectors.filter(c => c.from.x === comp.x && c.from.y === comp.y);
         if (outs.length === 0) continue;
-        // First output connector = success, second = fail (if present).
-        const successConn = outs[0];
-        const failConn = outs.length > 1 ? outs[1] : null;
+        // Fixed output roles: 0 = success, 1 = fail. Legacy connectors without
+        // an outputIndex fill the remaining free slots in list order.
+        const slots = [null, null];
+        const pending = [];
+        for (const conn of outs) {
+            if (Number.isInteger(conn.outputIndex) && conn.outputIndex >= 0 &&
+                conn.outputIndex < slots.length && !slots[conn.outputIndex]) {
+                slots[conn.outputIndex] = conn;
+            } else {
+                pending.push(conn);
+            }
+        }
+        let next = 0;
+        for (const conn of pending) {
+            while (next < slots.length && slots[next]) next++;
+            if (next >= slots.length) break;
+            slots[next++] = conn;
+        }
+        const successConn = slots[0];
+        const failConn = slots[1];
 
         const drawBadge = (conn, symbol, ringColor, textColor, fillColor) => {
             const w = sideMidWorld(conn.from.x, conn.from.y, conn.from.side, BASE_CELL);
@@ -581,7 +598,7 @@ function drawFilterPortIndicators(ctx, components, connectors, toScreen, s) {
             ctx.fillText(symbol, p.x, p.y + radius * 0.05);
         };
 
-        drawBadge(successConn, "✓", "#22c55e", "#22c55e", "rgba(15, 23, 42, 0.95)");
+        if (successConn) drawBadge(successConn, "✓", "#22c55e", "#22c55e", "rgba(15, 23, 42, 0.95)");
         if (failConn) drawBadge(failConn, "✕", "#ef4444", "#ffffff", "rgba(239, 68, 68, 0.95)");
     }
 }

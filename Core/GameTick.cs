@@ -137,11 +137,11 @@ public class GameTick
         // Route processed filter atoms to their connected success/fail targets.
         foreach (var filter in _components.OfType<ElectronFilterComponent>())
         {
-            var outputs = _connectors.Where(c => c.From == filter.Position).ToList();
-            if (outputs.Count > 0)
-                transferred += RouteMatterOutput(outputs[0], filter.TryTakeSuccess, byPosition);
-            if (outputs.Count > 1)
-                transferred += RouteMatterOutput(outputs[1], filter.TryTakeFail, byPosition);
+            var outputs = OutputSlots(filter);
+            if (outputs.Length > 0 && outputs[0] is { } success)
+                transferred += RouteMatterOutput(success, filter.TryTakeSuccess, byPosition);
+            if (outputs.Length > 1 && outputs[1] is { } fail)
+                transferred += RouteMatterOutput(fail, filter.TryTakeFail, byPosition);
         }
 
         // Nucleus Filter: enqueue, process, route.
@@ -169,11 +169,11 @@ public class GameTick
 
         foreach (var filter in _components.OfType<NucleusFilterComponent>())
         {
-            var outputs = _connectors.Where(c => c.From == filter.Position).ToList();
-            if (outputs.Count > 0)
-                transferred += RouteMatterOutput(outputs[0], filter.TryTakeSuccess, byPosition);
-            if (outputs.Count > 1)
-                transferred += RouteMatterOutput(outputs[1], filter.TryTakeFail, byPosition);
+            var outputs = OutputSlots(filter);
+            if (outputs.Length > 0 && outputs[0] is { } success)
+                transferred += RouteMatterOutput(success, filter.TryTakeSuccess, byPosition);
+            if (outputs.Length > 1 && outputs[1] is { } fail)
+                transferred += RouteMatterOutput(fail, filter.TryTakeFail, byPosition);
         }
 
         // Atom Accelerator: enqueue, process, route.
@@ -373,7 +373,7 @@ public class GameTick
             var outputs = _connectors.Where(c => c.From == fuser.Position).ToList();
             if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target))
             {
-                transferred += RouteCompoundOutput(target, fuser.TryTakeOutput, outputs[0]);
+                transferred += RouteCompoundOutput(target, fuser.TryTakeOutput, outputs[0], byPosition);
             }
         }
 
@@ -404,7 +404,7 @@ public class GameTick
             var outputs = _connectors.Where(c => c.From == fuser.Position).ToList();
             if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var target))
             {
-                transferred += RouteCompoundOutput(target, fuser.TryTakeOutput, outputs[0]);
+                transferred += RouteCompoundOutput(target, fuser.TryTakeOutput, outputs[0], byPosition);
             }
         }
 
@@ -429,14 +429,16 @@ public class GameTick
 
         foreach (var filter in _components.OfType<CompoundFilterComponent>())
         {
-            var outputs = _connectors.Where(c => c.From == filter.Position).ToList();
-            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var successTarget))
+            var outputs = OutputSlots(filter);
+            if (outputs.Length > 0 && outputs[0] is { } success &&
+                byPosition.TryGetValue(success.To, out var successTarget))
             {
-                transferred += RouteCompoundOutput(successTarget, filter.TryTakeSuccess, outputs[0]);
+                transferred += RouteCompoundOutput(successTarget, filter.TryTakeSuccess, success, byPosition);
             }
-            if (outputs.Count > 1 && byPosition.TryGetValue(outputs[1].To, out var failTarget))
+            if (outputs.Length > 1 && outputs[1] is { } fail &&
+                byPosition.TryGetValue(fail.To, out var failTarget))
             {
-                transferred += RouteCompoundOutput(failTarget, filter.TryTakeFail, outputs[1]);
+                transferred += RouteCompoundOutput(failTarget, filter.TryTakeFail, fail, byPosition);
             }
         }
 
@@ -464,7 +466,7 @@ public class GameTick
             foreach (var connector in _connectors.Where(c => c.From == enhancer.Position))
             {
                 if (byPosition.TryGetValue(connector.To, out var target))
-                    transferred += RouteCompoundOutput(target, enhancer.TryTakeOutput, connector);
+                    transferred += RouteCompoundOutput(target, enhancer.TryTakeOutput, connector, byPosition);
             }
         }
 
@@ -492,19 +494,33 @@ public class GameTick
             foreach (var connector in _connectors.Where(c => c.From == enricher.Position))
             {
                 if (byPosition.TryGetValue(connector.To, out var target))
-                    transferred += RouteCompoundOutput(target, enricher.TryTakeOutput, connector);
+                    transferred += RouteCompoundOutput(target, enricher.TryTakeOutput, connector, byPosition);
             }
         }
 
-        // Splitter: distribute queued matter between its two outputs in connector order.
+        // Splitter: pull from atom producers, distribute queued matter between its two fixed output roles.
         foreach (var splitter in _components.OfType<SplitterComponent>())
         {
-            splitter.Update(elapsedSeconds);
-            var outputs = _connectors.Where(c => c.From == splitter.Position).ToList();
-            if (outputs.Count > 0)
-                transferred += RouteMatterOutput(outputs[0], splitter.TryTakeFirstOutput, byPosition);
-            if (outputs.Count > 1)
-                transferred += RouteMatterOutput(outputs[1], splitter.TryTakeSecondOutput, byPosition);
+            var outputs = OutputSlots(splitter);
+            var canDeliver = GetSplitterDeliveryCheck(splitter, outputs, byPosition);
+
+            foreach (var connector in _connectors.Where(c => c.To == splitter.Position))
+            {
+                if (!splitter.HasInputRoom) break;
+                if (!byPosition.TryGetValue(connector.From, out var source) || source is not AtomProducer producer)
+                    continue;
+
+                var matter = producer.TakeOutput();
+                if (matter is null) continue;
+
+                splitter.EnqueueInput(matter, canDeliver);
+                RecordTransfer(connector);
+                transferred++;
+            }
+            splitter.Update(elapsedSeconds, canDeliver);
+            transferred += RouteSplitterOutput(splitter, 0, outputs, canDeliver, byPosition);
+            transferred += RouteSplitterOutput(splitter, 1, outputs, canDeliver, byPosition);
+            splitter.Update(0, canDeliver);
         }
 
         // Compound Enhancer: pull atoms from producers, process atoms with compounds, then route the result.
@@ -531,25 +547,28 @@ public class GameTick
             foreach (var connector in _connectors.Where(c => c.From == enhancer.Position))
             {
                 if (byPosition.TryGetValue(connector.To, out var target))
-                    transferred += RouteCompoundOutput(target, enhancer.TryTakeOutput, connector);
+                    transferred += RouteCompoundOutput(target, enhancer.TryTakeOutput, connector, byPosition);
             }
         }
 
-        // Pattern Match: route queued results. Output connectors are ordered fail, success, win.
+        // Pattern Match: route queued results. Output roles are fixed fail, success, win.
         foreach (var pattern in _components.OfType<PatternMatch>())
         {
-            var outputs = _connectors.Where(c => c.From == pattern.Position).ToList();
-            if (outputs.Count > 0 && byPosition.TryGetValue(outputs[0].To, out var failTarget))
+            var outputs = OutputSlots(pattern);
+            if (outputs.Length > 0 && outputs[0] is { } fail &&
+                byPosition.TryGetValue(fail.To, out var failTarget))
             {
-                transferred += RouteCompoundOutput(failTarget, pattern.TryTakeFail, outputs[0]);
+                transferred += RouteCompoundOutput(failTarget, pattern.TryTakeFail, fail, byPosition);
             }
-            if (outputs.Count > 1 && byPosition.TryGetValue(outputs[1].To, out var successTarget))
+            if (outputs.Length > 1 && outputs[1] is { } success &&
+                byPosition.TryGetValue(success.To, out var successTarget))
             {
-                transferred += RouteCompoundOutput(successTarget, pattern.TryTakeSuccess, outputs[1]);
+                transferred += RouteCompoundOutput(successTarget, pattern.TryTakeSuccess, success, byPosition);
             }
-            if (outputs.Count > 2 && byPosition.TryGetValue(outputs[2].To, out var winTarget))
+            if (outputs.Length > 2 && outputs[2] is { } win &&
+                byPosition.TryGetValue(win.To, out var winTarget))
             {
-                transferred += RouteCompoundOutput(winTarget, pattern.TryTakeWin, outputs[2]);
+                transferred += RouteCompoundOutput(winTarget, pattern.TryTakeWin, win, byPosition);
             }
         }
 
@@ -621,17 +640,23 @@ public class GameTick
                 {
                     while (!targetContainer.IsFull && container.TryTake(out var matter) && matter is not null)
                     {
-                        if (!targetContainer.TryAdd(matter)) break;
+                        if (!targetContainer.TryAdd(matter))
+                        {
+                            container.TryAddFront(matter);
+                            break;
+                        }
                         RecordTransfer(connector);
                         transferred++;
                     }
                 }
                 else if (CanAcceptMatter(target)
-                    && container.TryTake(out var item) && item is not null)
+                    && container.TryPeek(out var item) && item is not null
+                    && ConnectionRules.AcceptsMatter(target.TypeId, item))
                 {
-                    if (!DeliverMatter(target, item))
+                    if (!container.TryTake(out var taken) || taken is null) break;
+                    if (!DeliverMatter(target, taken, byPosition))
                     {
-                        container.TryAdd(item);
+                        container.TryAddFront(taken);
                         break;
                     }
 
@@ -650,12 +675,15 @@ public class GameTick
     /// Moves buffered compound matter from a source into a target while the target
     /// can accept it.
     /// </summary>
-    private int RouteCompoundOutput(Component target, TryTakeMatter take, Connector connector)
+    private int RouteCompoundOutput(Component target, TryTakeMatter take, Connector connector,
+        IReadOnlyDictionary<(int X, int Y), Component> byPosition)
     {
+        if (!ConnectionRules.AcceptsCompound(target.TypeId)) return 0;
+
         var routed = 0;
         while (CanAcceptCompound(target) && take(out var matter) && matter is not null)
         {
-            if (!DeliverCompound(target, matter)) break;
+            if (!DeliverCompound(target, matter, byPosition)) break;
             RecordTransfer(connector);
             routed++;
         }
@@ -663,22 +691,80 @@ public class GameTick
     }
 
     /// <summary>
-    /// Moves buffered atom or compound matter from a processor output into any
-    /// connected processing component (or container) that can accept it.
+    /// Moves buffered atom matter from a processor output into any connected
+    /// processing component (or container) that can accept it.
     /// </summary>
     private int RouteMatterOutput(Connector connector, TryTakeMatter take,
         IReadOnlyDictionary<(int X, int Y), Component> byPosition)
     {
         if (!byPosition.TryGetValue(connector.To, out var target)) return 0;
+        if (!ConnectionRules.AcceptsAtom(target.TypeId)) return 0;
 
         var routed = 0;
         while (CanAcceptMatter(target) && take(out var matter) && matter is not null)
         {
-            if (!DeliverMatter(target, matter)) break;
+            if (!DeliverMatter(target, matter, byPosition)) break;
             RecordTransfer(connector);
             routed++;
         }
         return routed;
+    }
+
+    /// <summary>
+    /// Moves matter from one Splitter output role into its target while the target
+    /// accepts the item and the output's payload type.
+    /// </summary>
+    private int RouteSplitterOutput(SplitterComponent splitter, int outputIndex,
+        Connector?[] outputs, Func<int, Compound, bool> canDeliver,
+        IReadOnlyDictionary<(int X, int Y), Component> byPosition)
+    {
+        if (outputIndex < 0 || outputIndex >= outputs.Length || outputs[outputIndex] is not { } connector)
+            return 0;
+        if (!byPosition.TryGetValue(connector.To, out var target)) return 0;
+
+        var routed = 0;
+        while (CanAcceptMatter(target)
+            && splitter.TryPeekOutput(outputIndex, out var item) && item is not null
+            && ConnectionRules.AcceptsMatter(target.TypeId, item))
+        {
+            if (!splitter.TryTakeOutputForDelivery(outputIndex, out var taken) || taken is null)
+                break;
+            if (!DeliverMatter(target, taken, byPosition))
+            {
+                splitter.EnqueueInput(taken, canDeliver);
+                break;
+            }
+            RecordTransfer(connector);
+            routed++;
+        }
+        return routed;
+    }
+
+    private Func<int, Compound, bool> GetSplitterDeliveryCheck(SplitterComponent splitter,
+        Connector?[] outputs, IReadOnlyDictionary<(int X, int Y), Component> byPosition)
+    {
+        return (outputIndex, matter) =>
+        {
+            if (outputIndex < 0 || outputIndex >= outputs.Length) return false;
+            if (outputs[outputIndex] is not { } connector) return false;
+            if (!byPosition.TryGetValue(connector.To, out var target)) return false;
+            if (!ConnectionRules.AcceptsMatter(target.TypeId, matter)) return false;
+
+            var pending = splitter.OutputCountAt(outputIndex);
+            if (target is MatterContainer container)
+                return container.Count + pending < container.Capacity;
+            if (target is PatternMatch)
+                return true;
+
+            return pending == 0 && CanAcceptMatter(target);
+        };
+    }
+
+    private void EnqueueSplitter(SplitterComponent splitter, Compound matter,
+        IReadOnlyDictionary<(int X, int Y), Component> byPosition)
+    {
+        var outputs = OutputSlots(splitter);
+        splitter.EnqueueInput(matter, GetSplitterDeliveryCheck(splitter, outputs, byPosition));
     }
 
     private static bool CanAcceptCompound(Component target) => target switch
@@ -690,11 +776,15 @@ public class GameTick
         CompoundEnricher enricher => enricher.IsIdle,
         CompoundEnhancer enhancer => enhancer.HasInputRoom,
         PatternMatch => true,
+        SplitterComponent splitter => splitter.HasInputRoom,
         _ => false
     };
 
-    private bool DeliverCompound(Component target, Compound matter)
+    private bool DeliverCompound(Component target, Compound matter,
+        IReadOnlyDictionary<(int X, int Y), Component> byPosition)
     {
+        if (!ConnectionRules.AcceptsMatter(target.TypeId, matter)) return false;
+
         switch (target)
         {
             case MatterContainer container:
@@ -716,6 +806,9 @@ public class GameTick
                 return true;
             case PatternMatch pattern:
                 pattern.Accept(matter, _winCompound);
+                return true;
+            case SplitterComponent splitter:
+                EnqueueSplitter(splitter, matter, byPosition);
                 return true;
             default:
                 return false;
@@ -768,8 +861,11 @@ public class GameTick
         _ => false
     };
 
-    private bool DeliverMatter(Component target, Compound matter)
+    private bool DeliverMatter(Component target, Compound matter,
+        IReadOnlyDictionary<(int X, int Y), Component> byPosition)
     {
+        if (!ConnectionRules.AcceptsMatter(target.TypeId, matter)) return false;
+
         switch (target)
         {
             case MatterContainer container:
@@ -820,7 +916,7 @@ public class GameTick
                 reverser.EnqueueInput(matter);
                 return true;
             case SplitterComponent splitter:
-                splitter.EnqueueInput(matter);
+                EnqueueSplitter(splitter, matter, byPosition);
                 return true;
             default:
                 return false;
@@ -831,4 +927,7 @@ public class GameTick
     {
         _transferredByConnector[connector] = _transferredByConnector.GetValueOrDefault(connector) + 1;
     }
+
+    private Connector?[] OutputSlots(Component component) =>
+        ConnectionRules.GetOutputSlots(component.Position, component.TypeId, _connectors);
 }

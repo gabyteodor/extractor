@@ -138,6 +138,26 @@ public class MatterContainer : Component
     }
 
     /// <summary>
+    /// Returns the oldest stored atom or compound without removing it.
+    /// </summary>
+    /// <param name="matter">The oldest matter, or null when the container is empty.</param>
+    /// <returns>true when an item is stored.</returns>
+    public bool TryPeek(out Compound? matter)
+    {
+        lock (_syncRoot)
+        {
+            if (_items.Count == 0)
+            {
+                matter = null;
+                return false;
+            }
+
+            matter = _items[0];
+            return true;
+        }
+    }
+
+    /// <summary>
     /// Removes and returns the oldest stored atom or compound.
     /// </summary>
     /// <param name="matter">The removed matter, or null when the container is empty.</param>
@@ -155,6 +175,28 @@ public class MatterContainer : Component
             matter = _items[0];
             _items.RemoveAt(0);
             if (State == ComponentState.WaitingOutput) State = ComponentState.Idle;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Puts matter back at the front of the FIFO, used to undo a rejected withdrawal.
+    /// </summary>
+    /// <param name="matter">The matter to restore as the oldest item.</param>
+    /// <returns>true when restored; false when the container is full.</returns>
+    internal bool TryAddFront(Compound matter)
+    {
+        ArgumentNullException.ThrowIfNull(matter);
+        lock (_syncRoot)
+        {
+            if (_items.Count >= Capacity)
+            {
+                State = ComponentState.WaitingOutput;
+                return false;
+            }
+
+            _items.Insert(0, matter);
+            State = ComponentState.Idle;
             return true;
         }
     }

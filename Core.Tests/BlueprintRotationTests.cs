@@ -68,7 +68,7 @@ public class BlueprintRotationTests
             {
                 new BlueprintConnector(
                     0, 0, PortSide.Right, 0, 1, PortSide.Left,
-                    new[] { (0, 0), (1, 1), (-1, 2) })
+                    new[] { (0, 0), (1, 1), (-1, 2) }, 1)
             });
 
         var rotated = blueprint.RotatedClockwise();
@@ -79,6 +79,7 @@ public class BlueprintRotationTests
         Assert.That((connector.ToOffsetX, connector.ToOffsetY), Is.EqualTo((0, 0)));
         Assert.That(connector.ToSide, Is.EqualTo(PortSide.Top));
         Assert.That(connector.Cells, Is.EqualTo(new[] { (1, 0), (0, 1), (-1, -1) }));
+        Assert.That(connector.OutputIndex, Is.EqualTo(1));
     }
 
     [Test]

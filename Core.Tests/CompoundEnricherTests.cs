@@ -189,7 +189,9 @@ public class CompoundEnricherTests
     public void GameTick_CompoundEnricher_ProcessesAndRoutesCompound()
     {
         var source = new MatterContainer((0, 0));
-        source.TryAdd(CompoundOf((new Atom(1, 2, 3, 4, 5), 0, 0)));
+        source.TryAdd(CompoundOf(
+            (new Atom(1, 2, 3, 4, 5), 0, 0),
+            (new Atom(1, 1, 1, 1, 6), 1, 0)));
         var enricher = new CompoundEnricher((1, 0));
         var target = new MatterContainer((2, 0));
         var components = new Component[] { source, enricher, target };

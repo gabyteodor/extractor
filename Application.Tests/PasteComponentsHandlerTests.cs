@@ -65,6 +65,35 @@ public class PasteComponentsHandlerTests
     }
 
     [Test]
+    public async Task PasteComponentsHandler_ClipboardConnector_PreservesOutputRoleAndOrder()
+    {
+        var state = new GameStateService();
+        var handler = new PasteComponentsHandler(state);
+        var command = new PasteComponentsCommand(
+            5, 5,
+            new[]
+            {
+                new ClipboardComponent(new CompoundNumberFilter((0, 0)) { Mode = "exact", Value = 5 }, 0, 0),
+                new ClipboardComponent(new MatterContainer((0, 0)), 2, 0),
+                new ClipboardComponent(new MatterContainer((0, 0)), 0, 2)
+            },
+            new[]
+            {
+                new ClipboardConnector(0, 0, PortSide.Bottom, 0, 2, PortSide.Top, 1),
+                new ClipboardConnector(0, 0, PortSide.Right, 2, 0, PortSide.Left, 0)
+            });
+
+        var response = await handler.Handle(command, CancellationToken.None);
+
+        Assert.That(response.Success, Is.True, response.Error);
+        Assert.That(state.Connectors, Has.Count.EqualTo(2));
+        Assert.That(state.Connectors[0].To, Is.EqualTo((5, 7)));
+        Assert.That(state.Connectors[0].OutputIndex, Is.EqualTo(1));
+        Assert.That(state.Connectors[1].To, Is.EqualTo((7, 5)));
+        Assert.That(state.Connectors[1].OutputIndex, Is.EqualTo(0));
+    }
+
+    [Test]
     public async Task PasteComponentsHandler_OccupiedTarget_FailsWithoutChanges()
     {
         var state = StateWithSourceNetwork();

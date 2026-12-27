@@ -98,7 +98,7 @@ public static class ComponentCatalog
             description: "Win condition component. Compares an incoming compound with the win compound: no match goes to fail, a subcompound to success, an identical compound to win.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 4),
         new("SPL", "Splitter", ComponentCategory.Transformation, "🔀", availableAtStart: true,
-            description: "Routes matter from 1 input to 2 outputs in connector order, alternating between them and falling back when one is blocked.",
+            description: "Routes matter from 1 input to 2 fixed output roles, alternating between them and falling back when a buffer or target is blocked.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
 
         // Storage (Container)

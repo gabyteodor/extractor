@@ -2,6 +2,7 @@
 // Purpose: Captures and restores the durable state of one player's game.
 // Part of: Elemental Synthesis - Game Specification
 
+using System.Linq;
 using ElementalSynthesis.Core;
 
 namespace ElementalSynthesis.Application.Services;
@@ -67,6 +68,23 @@ public partial class GameStateService
             connectors = data.Connectors
                 .Select(GameSaveSerializer.RestoreConnector)
                 .ToList();
+            var gridByPosition = gridComponents.ToDictionary(component => component.Position);
+            var assigned = connectors.Where(connector => connector.OutputIndex >= 0).ToList();
+            for (var index = 0; index < connectors.Count; index++)
+            {
+                var connector = connectors[index];
+                if (connector.OutputIndex >= 0) continue;
+                if (!gridByPosition.TryGetValue(connector.From, out var source)) continue;
+
+                var outputIndex = ConnectionRules.FindFreeOutputIndex(
+                    connector.From, source.TypeId, assigned);
+                if (outputIndex >= 0)
+                {
+                    connectors[index] = connector with { OutputIndex = outputIndex };
+                    assigned.Add(connectors[index]);
+                }
+            }
+
             inventoryComponents = data.InventorySlots
                 .Select(slot => slot is null ? null : GameSaveSerializer.RestoreComponent(slot))
                 .ToList();

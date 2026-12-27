@@ -30,9 +30,11 @@ public record ClipboardComponent(Component Template, int OffsetX, int OffsetY);
 /// <param name="ToOffsetX">Target column offset.</param>
 /// <param name="ToOffsetY">Target row offset.</param>
 /// <param name="ToSide">Target port side.</param>
+/// <param name="OutputIndex">Fixed output role slot, or -1 to allocate the lowest free slot.</param>
 public record ClipboardConnector(
     int FromOffsetX, int FromOffsetY, PortSide FromSide,
-    int ToOffsetX, int ToOffsetY, PortSide ToSide);
+    int ToOffsetX, int ToOffsetY, PortSide ToSide,
+    int OutputIndex = Connector.UnspecifiedOutputIndex);
 
 /// <summary>
 /// Command to paste a clipboard at an anchor cell (the clipboard's top-left corner).
@@ -129,6 +131,35 @@ public class PasteComponentsHandler : IRequestHandler<PasteComponentsCommand, Pa
                 return Failure(error ?? "The copied connector cannot be recreated");
             }
 
+            var sourceComponent = _gameState.Grid.GetAt(from.X, from.Y);
+            if (sourceComponent is null)
+            {
+                Rollback(placed, added);
+                return Failure("The copied connector's source component is missing");
+            }
+
+            int outputIndex;
+            if (connector.OutputIndex >= 0)
+            {
+                var slots = ConnectionRules.GetOutputSlots(from, sourceComponent.TypeId, _gameState.Connectors);
+                if (connector.OutputIndex >= slots.Length || slots[connector.OutputIndex] is not null)
+                {
+                    Rollback(placed, added);
+                    return Failure($"{sourceComponent.TypeId} output role {connector.OutputIndex} is invalid or already in use");
+                }
+
+                outputIndex = connector.OutputIndex;
+            }
+            else
+            {
+                outputIndex = ConnectionRules.FindFreeOutputIndex(from, sourceComponent.TypeId, _gameState.Connectors);
+                if (outputIndex < 0)
+                {
+                    Rollback(placed, added);
+                    return Failure($"{sourceComponent.TypeId} has no free output role");
+                }
+            }
+
             if (!ConnectorRouter.TryRoute(_gameState.Grid, _gameState.Connectors,
                     from, connector.FromSide, to, connector.ToSide, out var cells))
             {
@@ -136,7 +167,7 @@ public class PasteComponentsHandler : IRequestHandler<PasteComponentsCommand, Pa
                 return Failure("No free route between the copied connector ports");
             }
 
-            var routed = new Connector(from, connector.FromSide, to, connector.ToSide, cells);
+            var routed = new Connector(from, connector.FromSide, to, connector.ToSide, cells, outputIndex);
             _gameState.AddConnector(routed);
             added.Add(routed);
         }

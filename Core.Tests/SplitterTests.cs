@@ -90,5 +90,44 @@ public class SplitterTests
         Assert.That(splitter.HasInputRoom, Is.False);
     }
 
+    [Test]
+    public void Splitter_EnqueueInput_PreferredTargetBlocked_UsesOtherOutput()
+    {
+        var splitter = new SplitterComponent((0, 0));
+
+        splitter.EnqueueInput(Item(1), (outputIndex, _) => outputIndex == 1);
+
+        Assert.That(splitter.OutputCountAt(0), Is.EqualTo(0));
+        Assert.That(splitter.OutputCountAt(1), Is.EqualTo(1));
+        Assert.That(splitter.InputCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void Splitter_Update_TargetBecomesAvailable_DistributesWaitingInput()
+    {
+        var splitter = new SplitterComponent((0, 0));
+        splitter.EnqueueInput(Item(1), (_, _) => false);
+
+        Assert.That(splitter.InputCount, Is.EqualTo(1));
+        Assert.That(splitter.OutputCount, Is.EqualTo(0));
+
+        splitter.Update(0, (outputIndex, _) => outputIndex == 0);
+
+        Assert.That(splitter.InputCount, Is.EqualTo(0));
+        Assert.That(splitter.OutputCountAt(0), Is.EqualTo(1));
+        Assert.That(splitter.OutputCountAt(1), Is.EqualTo(0));
+    }
+
+    [Test]
+    public void Splitter_TryPeekOutput_DoesNotRemoveItem()
+    {
+        var splitter = new SplitterComponent((0, 0));
+        splitter.EnqueueInput(Item(7));
+
+        Assert.That(splitter.TryPeekOutput(0, out var matter), Is.True);
+        Assert.That(matter!.Atoms[0].Atom.NucleusNumber, Is.EqualTo(7));
+        Assert.That(splitter.OutputCountAt(0), Is.EqualTo(1));
+    }
+
     private static Compound Item(int nucleus) => new(new Atom(0, 0, 0, 0, nucleus));
 }

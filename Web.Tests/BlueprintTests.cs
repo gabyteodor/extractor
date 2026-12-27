@@ -177,6 +177,38 @@ public class BlueprintTests
     }
 
     [Test]
+    public async Task ConfirmBlueprintSave_ThenRotatedPaste_PreservesOutputRoles()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new CompoundNumberFilter((0, 0)) { Mode = "exact", Value = 5 });
+        state.Grid.TryPlace(new MatterContainer((2, 0)));
+        state.Grid.TryPlace(new MatterContainer((0, 2)));
+        state.AddConnector(new Connector((0, 0), PortSide.Right, (2, 0), PortSide.Left, new[] { (1, 0) }, 0));
+        state.AddConnector(new Connector((0, 0), PortSide.Bottom, (0, 2), PortSide.Top, new[] { (0, 1) }, 1));
+        var library = new BlueprintLibrary();
+        var grid = CreateGrid(state, library);
+
+        await grid.OnSelectionModeToggled(true);
+        await grid.OnAreaSelected(0, 0, 2, 2);
+        Invoke(grid, "OpenBlueprintDialog");
+        SetField(grid, "blueprintName", "Filter network");
+        Invoke(grid, "ConfirmBlueprintSave");
+
+        Assert.That(library.Blueprints, Has.Count.EqualTo(1));
+        Assert.That(library.Blueprints[0].Connectors.Select(connector => connector.OutputIndex),
+            Is.EqualTo(new[] { 0, 1 }));
+
+        await InvokeTask(grid, "StartBlueprintPreview", library.Blueprints[0]);
+        await grid.OnPasteRightClicked();
+        var placed = await grid.OnPasteAt(5, 5);
+
+        Assert.That(placed, Is.True);
+        Assert.That(state.Connectors, Has.Count.EqualTo(4));
+        Assert.That(state.Connectors[2].OutputIndex, Is.EqualTo(0));
+        Assert.That(state.Connectors[3].OutputIndex, Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task OnPasteRightClicked_BlueprintPreview_RotatesWholeLayout()
     {
         var state = new GameStateService();

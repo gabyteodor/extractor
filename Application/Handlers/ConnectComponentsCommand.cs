@@ -62,7 +62,19 @@ public class ConnectComponentsHandler : IRequestHandler<ConnectComponentsCommand
             return Task.FromResult(new ConnectComponentsResponse(false, "No free route between the selected ports"));
         }
 
-        _gameState.AddConnector(new Connector(from, request.FromSide, to, request.ToSide, cells));
+        var sourceComponent = _gameState.Grid.GetAt(from.X, from.Y);
+        if (sourceComponent is null)
+        {
+            return Task.FromResult(new ConnectComponentsResponse(false, "Source component is no longer placed"));
+        }
+
+        var outputIndex = ConnectionRules.FindFreeOutputIndex(from, sourceComponent.TypeId, _gameState.Connectors);
+        if (outputIndex < 0)
+        {
+            return Task.FromResult(new ConnectComponentsResponse(false, $"{sourceComponent.TypeId} has no free output role"));
+        }
+
+        _gameState.AddConnector(new Connector(from, request.FromSide, to, request.ToSide, cells, outputIndex));
         return Task.FromResult(new ConnectComponentsResponse(true));
     }
 }
