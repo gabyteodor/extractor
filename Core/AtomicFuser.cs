@@ -215,6 +215,7 @@ public class AtomicFuser : Component
 
             _outputQueue.Enqueue(result.ResultCompound);
             LastFused = result.ResultCompound;
+            MarkProcessed(result.ResultCompound);
         }
 
         State = _outputQueue.Count >= OutputCapacity ? ComponentState.WaitingOutput

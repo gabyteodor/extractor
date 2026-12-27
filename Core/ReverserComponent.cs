@@ -70,6 +70,7 @@ public class ReverserComponent : Component
                 var result = new Compound(transformed);
                 _outputQueue.Enqueue(result);
                 LastTransformed = result;
+                MarkProcessed(result);
             }
         }
 

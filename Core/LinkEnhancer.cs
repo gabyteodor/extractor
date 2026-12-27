@@ -141,6 +141,7 @@ public class LinkEnhancer : Component
                 var result = Enhance(_current);
                 _outputQueue.Enqueue(result);
                 LastEnhanced = result;
+                MarkProcessed(result);
                 _current = null;
                 State = _inputQueue.Count > 0 ? ComponentState.Processing : ComponentState.Idle;
             }

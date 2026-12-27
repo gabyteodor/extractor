@@ -493,6 +493,15 @@
         }
     }
 
+    @if (SelectedComponent?.LastProcessed is not null)
+    {
+        <div class="production-summary">
+            <div><span>Last item processed</span></div>
+            <CompoundView Compound="SelectedComponent.LastProcessed" AtomSize="56" BondLength="8" />
+            <div><span>Processed</span><strong>@TimeAgo(SelectedComponent.LastProcessedAt)</strong></div>
+        </div>
+    }
+
     @if (error is not null)
     {
         <p class="production-error" role="alert">@error</p>
@@ -555,6 +564,18 @@
         if (compound.Atoms.Count != 1) return $"{compound.Atoms.Count}-atom compound";
         var atom = compound.Atoms[0].Atom;
         return $"{atom.NucleusNumber}[{atom.Top},{atom.Right},{atom.Bottom},{atom.Left}]";
+    }
+
+    private static string TimeAgo(DateTimeOffset? value)
+    {
+        if (!value.HasValue) return "—";
+        var seconds = (int)Math.Floor((DateTimeOffset.UtcNow - value.Value).TotalSeconds);
+        if (seconds < 0) seconds = 0;
+        if (seconds < 60) return $"{seconds}s ago";
+        var minutes = seconds / 60;
+        if (minutes < 60) return $"{minutes}m ago";
+        var hours = minutes / 60;
+        return $"{hours}h ago";
     }
 
     private async Task SelectComponent(ChangeEventArgs args)

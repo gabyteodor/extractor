@@ -148,10 +148,12 @@ public abstract class CompoundFilterComponent : Component
 
             if (_remainingSeconds <= 1e-9)
             {
-                if (Evaluate(_current))
-                    _successQueue.Enqueue(_current);
-                else
-                    _failQueue.Enqueue(_current);
+                var current = _current;
+                if (current is not null) MarkProcessed(current);
+                if (current is not null && Evaluate(current))
+                    _successQueue.Enqueue(current);
+                else if (current is not null)
+                    _failQueue.Enqueue(current);
                 _current = null;
                 State = _inputQueue.Count > 0 ? ComponentState.Processing : ComponentState.Idle;
             }

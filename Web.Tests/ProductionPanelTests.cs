@@ -297,6 +297,20 @@ public class ProductionPanelTests
         Assert.That(html, Does.Contain("Purge 1 item(s)"));
     }
 
+    [Test]
+    public async Task ProductionPanel_Rotator_RendersLastItemProcessedAndTimeAgo()
+    {
+        var state = new GameStateService();
+        var rotator = new RotatorComponent((0, 0));
+        rotator.EnqueueInput(new Atom(1, 2, 3, 4, 7));
+        state.Grid.TryPlace(rotator);
+
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Contain("Last item processed"));
+        Assert.That(html, Does.Match(@"\d+s ago"));
+    }
+
     private static async Task<string> RenderPanel(GameStateService state, (int X, int Y)? selectedPosition = null)
     {
         var services = new ServiceCollection();

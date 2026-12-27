@@ -213,6 +213,7 @@ public class MatterContainer : Component
             _items.Add(matter);
             State = ComponentState.Idle;
             EvaluateAlarmsLocked();
+            MarkProcessed(matter);
             return true;
         }
     }
@@ -248,6 +249,7 @@ public class MatterContainer : Component
         {
             if (!TryTakeLocked(out matter)) return false;
             EvaluateAlarmsLocked();
+            if (matter is not null) MarkProcessed(matter);
             return true;
         }
     }

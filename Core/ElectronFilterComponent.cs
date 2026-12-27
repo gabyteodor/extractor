@@ -118,10 +118,12 @@ public class ElectronFilterComponent : Component
 
             if (_remainingSeconds <= 1e-9)
             {
-                if (_current.Atoms.Count > 0 && Evaluate(_current.Atoms[0].Atom))
-                    _successQueue.Enqueue(_current);
-                else
-                    _failQueue.Enqueue(_current);
+                var current = _current;
+                if (current is not null) MarkProcessed(current);
+                if (current is not null && current.Atoms.Count > 0 && Evaluate(current.Atoms[0].Atom))
+                    _successQueue.Enqueue(current);
+                else if (current is not null)
+                    _failQueue.Enqueue(current);
                 _current = null;
                 State = _inputQueue.Count > 0 ? ComponentState.Processing : ComponentState.Idle;
             }

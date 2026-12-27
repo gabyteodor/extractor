@@ -215,10 +215,12 @@ public class CompoundEnhancer : Component
         {
             _outputQueue.Enqueue(result);
             LastEnhanced = result;
+            MarkProcessed(result);
         }
         else
         {
             // Link not possible: the atom is dropped and the compound waits for a new atom.
+            MarkProcessed(compound);
             _waitingCompound = compound;
         }
 
