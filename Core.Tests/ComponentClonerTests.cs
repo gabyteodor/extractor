@@ -26,6 +26,27 @@ public class ComponentClonerTests
     }
 
     [Test]
+    public void CreateFreshCopy_Container_CopiesAlarmConfigurationAsFreshUntriggeredAlarm()
+    {
+        var source = new MatterContainer((0, 0));
+        var alarm = new ContainerAlarm(ContainerAlarmCondition.CountGreaterThan, 0);
+        source.AddAlarm(alarm);
+        source.TryAdd(new Compound(new Atom(1, 0, 0, 0, 3)));
+
+        var copy = (MatterContainer)ComponentCloner.CreateFreshCopy(source, (4, 4));
+
+        var copiedAlarm = copy.Alarms.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(copy.Count, Is.Zero);
+            Assert.That(copiedAlarm.Id, Is.Not.EqualTo(alarm.Id));
+            Assert.That(copiedAlarm.Condition, Is.EqualTo(ContainerAlarmCondition.CountGreaterThan));
+            Assert.That(copiedAlarm.Threshold, Is.Zero);
+            Assert.That(copiedAlarm.IsTriggered, Is.False);
+        });
+    }
+
+    [Test]
     public void CreateFreshCopy_CoreStabilizer_CopiesElementAndOutputSide()
     {
         var source = new CoreStabilizer((0, 0));

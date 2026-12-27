@@ -614,6 +614,19 @@ Inventory slots can hold **containers**. A container stores atoms and compounds;
 - Stored items are withdrawn in FIFO order via the output port.
 - A container can be **purged** (emptied) in one action from its inspector on the grid or from the Inventory page. Purging removes every stored atom/compound but keeps the container and its capacity.
 
+### 8.5 Container Alarms
+
+An **alarm** is a configurable add-on owned by a placed Matter Container. It is not a grid component, occupies no cell or inventory slot, and has no ports or tech unlock. A container can have any number of alarms, including multiple alarms with the same condition.
+
+- Conditions are **Count changed**, **Count > x**, **Is full**, and **Is not empty**. The threshold `x` is a selectable integer greater than or equal to 0, and the comparison is strict. `Is full` uses the container's current item count and capacity; `Is not empty` means its item count is greater than 0.
+- Adding an alarm never evaluates it immediately. Alarms are evaluated only after a successful mutation that changes the stored item count: insertion, withdrawal, or a non-empty purge. Rejected insertions/withdrawals, empty purges, capacity-only changes, alarm configuration changes and save restoration do not evaluate alarms.
+- `Count changed` becomes true after every such mutation. The other conditions use the count and capacity immediately after the mutation.
+- A qualifying change triggers an inactive alarm. A triggered alarm **latches**: later changes never create a duplicate notification, and the notification remains even if its condition subsequently becomes false.
+- The game page has a dedicated **Alarms** panel. It lists every triggered alarm on a placed container with its container and condition; multiple triggered alarms on one container appear as separate entries. Clicking an entry acknowledges that alarm, removes its notification and selects the container in the grid and Production details view. A later qualifying content change can trigger it again.
+- Alarms can be configured and removed for the currently selected placed container in the same panel. Removing an alarm also removes its latched notification.
+- Alarm evaluation is suspended while its container is stored in inventory, and its notifications are hidden from the grid Alarms panel. Configurations and latched notifications remain attached to the container and resume when it is restored to the grid.
+- Save/load preserves each alarm's identity, condition, threshold and latched state without evaluating it against restored contents. Copy/paste and blueprints preserve alarm configurations as fresh, untriggered alarms with new identities; stored contents and latched notifications are not copied.
+
 ---
 
 ## 9. Money & Economy
@@ -747,7 +760,7 @@ No separate backend API needed for MVP — Blazor Server hosts game logic on the
 
 - **Autosave** every 10 seconds and on graceful server shutdown; each player has one save.
 - **Resume:** when a player connects, their session is restored from the save; a player with no save starts with the starter network.
-- Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), money, research atoms and tech-tree state. In-flight production buffers are not restored yet, so components restart idle.
+- Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), container alarm configurations and latched states, money, research atoms and tech-tree state. In-flight production buffers are not restored yet, so components restart idle.
 - Restore validates canonical component port/connector metadata and the complete connector network before changing live state. A malformed or incompatible save is rejected and the current game remains unchanged.
 - **Storage: server file system** at `saves/{userId}.json` under the Web content root (Blazor Server persists save files server-side), written atomically. Manual save/load slots and export/import are not implemented yet.
 - The sidebar footer shows a live persistence indicator (`Saving…` / `Loading…`) and the time of the last save (plus when the save was last loaded).
@@ -1132,8 +1145,8 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 - Press **`Ctrl+C`** or click the **⧉ copy** button in the grid controls to copy the current selection:
   - In selection mode: every selected component plus every connection whose **both endpoints** are selected (Section 21.3).
   - Otherwise: the single selected component, or both endpoints plus only the selected connector when a connection is selected, even when other connections join the same components.
-- Copied components keep their **type, rotation and user configuration**: Core Stabilizer nucleus and output side, Electron/Nucleus Filter conditions, Rotator direction, and Electron Emitter upgrade level.
-- Runtime state is **not** copied: buffers, queues, processing progress, component state and the lock flag are reset.
+- Copied components keep their **type, rotation and user configuration**: Core Stabilizer nucleus and output side, Electron/Nucleus Filter conditions, Rotator direction, Electron Emitter upgrade level, and container alarm configurations. Copied alarms receive fresh identities and start untriggered.
+- Runtime state is **not** copied: buffers, queues, processing progress, component state, latched alarm notifications and the lock flag are reset.
 - Stored contents are **not** copied: a copied container pastes empty.
 - The clipboard is kept until another copy replaces it, so the same clipboard can be pasted multiple times.
 
@@ -1160,7 +1173,7 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 - With a component, connection or area selection active, the grid controls show a **💾 save blueprint** button.
 - Pressing it opens a dialog with a name input. **OK** saves the blueprint; **Enter** also confirms, and **Escape** or **Cancel** closes the dialog.
 - Names are unique (case-insensitive): saving with an existing name is rejected with an error and nothing is overwritten.
-- A blueprint stores every selected component's **type, rotation, port layout and user configuration/upgrades** (Core Stabilizer nucleus and output side, filter conditions and time reduction, Atom Accelerator time reduction, Rotator direction, Electron Emitter upgrade level), plus every connection whose **both endpoints** are selected.
+- A blueprint stores every selected component's **type, rotation, port layout and user configuration/upgrades** (Core Stabilizer nucleus and output side, filter conditions and time reduction, Atom Accelerator time reduction, Rotator direction, Electron Emitter upgrade level, and container alarm configurations without latched notifications), plus every connection whose **both endpoints** are selected.
 - Runtime state, buffers, stored container contents and the lock flag are **not** saved.
 - Blueprints are stored per player on the server file system (`blueprints/{userId}.json`) and survive restarts.
 - Loading validates component port/connector metadata and the connector network against the normal connection rules. A malformed blueprint is skipped without affecting other saved blueprints.

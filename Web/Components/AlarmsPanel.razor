@@ -1,0 +1,95 @@
+@inject GameStateService GameState
+@inject IMediator Mediator
+
+<section class="alarms-panel" aria-labelledby="alarms-title">
+    <div class="alarms-header">
+        <h2 id="alarms-title">Alarms</h2>
+        <span class="alarms-count" aria-label="@($"{TriggeredAlarms.Count} triggered alarms")">@TriggeredAlarms.Count</span>
+    </div>
+
+    <div class="alarm-notifications">
+        @if (TriggeredAlarms.Count == 0)
+        {
+            <p class="alarms-empty">No triggered alarms.</p>
+        }
+        else
+        {
+            @foreach (var entry in TriggeredAlarms)
+            {
+                <button type="button"
+                        class="alarm-notification"
+                        @key="entry.Key"
+                        title="Acknowledge this alarm and inspect the container"
+                        @onclick="() => OpenAlarmAsync(entry.Container, entry.Alarm.Id)">
+                    <strong>📦 Container (@entry.Container.Position.X, @entry.Container.Position.Y)</strong>
+                    <span>@entry.Alarm.DescribeCondition()</span>
+                </button>
+            }
+        }
+    </div>
+
+    <div class="alarm-configuration">
+        @if (SelectedContainer is { } container)
+        {
+            <h3>Container (@container.Position.X, @container.Position.Y) alarms</h3>
+            <div class="alarm-add-form">
+                <label>
+                    Condition
+                    <select class="alarm-input" @bind="newCondition" aria-label="Alarm condition">
+                        @foreach (var condition in Enum.GetValues<ContainerAlarmCondition>())
+                        {
+                            <option value="@condition">@ConditionLabel(condition)</option>
+                        }
+                    </select>
+                </label>
+                @if (newCondition == ContainerAlarmCondition.CountGreaterThan)
+                {
+                    <label>
+                        x
+                        <input class="alarm-input alarm-threshold"
+                               type="number"
+                               min="0"
+                               @bind="newThreshold"
+                               aria-label="Alarm count threshold" />
+                    </label>
+                }
+                <button type="button" class="alarm-add-button" @onclick="AddAlarmAsync">Add alarm</button>
+            </div>
+
+            @if (container.Alarms.Count == 0)
+            {
+                <p class="alarms-empty">No alarms configured. New alarms wait for a content change.</p>
+            }
+            else
+            {
+                <ul class="alarm-list">
+                    @foreach (var alarm in container.Alarms)
+                    {
+                        <li @key="alarm.Id">
+                            <span>@alarm.DescribeCondition()</span>
+                            @if (alarm.IsTriggered)
+                            {
+                                <span class="alarm-latched">Triggered</span>
+                            }
+                            <button type="button"
+                                    class="alarm-remove-button"
+                                    aria-label="@($"Remove {alarm.DescribeCondition()} alarm")"
+                                    @onclick="() => RemoveAlarmAsync(alarm.Id)">
+                                Remove
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+        }
+        else
+        {
+            <p class="alarms-empty">Select a container to configure alarms.</p>
+        }
+    </div>
+
+    @if (error is not null)
+    {
+        <p class="alarms-error" role="alert">@error</p>
+    }
+</section>

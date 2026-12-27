@@ -162,6 +162,25 @@ public sealed class GameSaveData
 
         /// <summary>Matter Container contents, oldest first.</summary>
         public List<MatterData> Items { get; set; } = new();
+
+        /// <summary>Matter Container alarm configurations and latched states.</summary>
+        public List<ContainerAlarmData> Alarms { get; set; } = new();
+    }
+
+    /// <summary>Saved state of one container alarm add-on.</summary>
+    public sealed class ContainerAlarmData
+    {
+        /// <summary>Stable alarm identity.</summary>
+        public Guid Id { get; set; }
+
+        /// <summary>Condition as a <see cref="ContainerAlarmCondition"/> value.</summary>
+        public int Condition { get; set; }
+
+        /// <summary>Threshold for Count &gt; x.</summary>
+        public int Threshold { get; set; }
+
+        /// <summary>Whether the alarm has a latched notification.</summary>
+        public bool IsTriggered { get; set; }
     }
 
     /// <summary>Per-side port counts.</summary>

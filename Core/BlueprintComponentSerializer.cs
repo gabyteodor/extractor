@@ -3,6 +3,8 @@
 // Part of: Elemental Synthesis - Game Specification
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace ElementalSynthesis.Core;
 
@@ -55,6 +57,14 @@ internal static class BlueprintComponentSerializer
 
         // Matter Container.
         public int Capacity { get; set; } = 50;
+        public List<AlarmData> Alarms { get; set; } = new();
+    }
+
+    /// <summary>An untriggered alarm configuration stored in a blueprint.</summary>
+    internal sealed class AlarmData
+    {
+        public int Condition { get; set; }
+        public int Threshold { get; set; }
     }
 
     /// <summary>
@@ -151,6 +161,11 @@ internal static class BlueprintComponentSerializer
                 break;
             case MatterContainer container:
                 data.Capacity = container.Capacity;
+                data.Alarms = container.Alarms.Select(alarm => new AlarmData
+                {
+                    Condition = (int)alarm.Condition,
+                    Threshold = alarm.Threshold
+                }).ToList();
                 break;
         }
 
@@ -236,8 +251,13 @@ internal static class BlueprintComponentSerializer
             case RotatorComponent rotator:
                 rotator.Direction = string.IsNullOrWhiteSpace(data.Direction) ? "clockwise" : data.Direction;
                 break;
-            case MatterContainer container when data.Capacity > 0:
-                container.SetCapacity(data.Capacity);
+            case MatterContainer container:
+                if (data.Capacity > 0) container.SetCapacity(data.Capacity);
+                foreach (var alarm in data.Alarms ?? new List<AlarmData>())
+                {
+                    container.AddAlarm(new ContainerAlarm(
+                        (ContainerAlarmCondition)alarm.Condition, alarm.Threshold));
+                }
                 break;
         }
 

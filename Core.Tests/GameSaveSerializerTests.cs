@@ -68,6 +68,32 @@ public class GameSaveSerializerTests
     }
 
     [Test]
+    public void Container_RoundTrip_PreservesAlarmIdentityConfigurationAndLatchedState()
+    {
+        var container = new MatterContainer((4, 5), capacity: 3);
+        var latched = new ContainerAlarm(ContainerAlarmCondition.CountGreaterThan, 0);
+        container.AddAlarm(latched);
+        container.TryAdd(new Compound(new Atom(1, 0, 0, 0, 17)));
+        var waiting = new ContainerAlarm(ContainerAlarmCondition.IsNotEmpty);
+        container.AddAlarm(waiting);
+
+        var restored = (MatterContainer)GameSaveSerializer.RestoreComponent(
+            GameSaveSerializer.CaptureComponent(container));
+
+        var restoredLatched = restored.Alarms.Single(alarm => alarm.Id == latched.Id);
+        var restoredWaiting = restored.Alarms.Single(alarm => alarm.Id == waiting.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(restored.Count, Is.EqualTo(1));
+            Assert.That(restoredLatched.Condition, Is.EqualTo(ContainerAlarmCondition.CountGreaterThan));
+            Assert.That(restoredLatched.Threshold, Is.Zero);
+            Assert.That(restoredLatched.IsTriggered, Is.True);
+            Assert.That(restoredWaiting.IsTriggered, Is.False,
+                "Restoring contents must not evaluate a newly configured, inactive alarm.");
+        });
+    }
+
+    [Test]
     public void Json_RoundTrip_PreservesGridConnectorsInventoryAndTech()
     {
         var data = new GameSaveData

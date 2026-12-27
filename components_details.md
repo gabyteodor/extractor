@@ -97,6 +97,14 @@ Inventory (GAME_SPEC.md §8.2)
 - Containers keep their stored atoms/compounds in inventory and can be sold from the Inventory page.
 - A container can be purged (emptied) in one action from its grid inspector or the Inventory page; the container and its capacity stay.
 
+Container alarms (GAME_SPEC.md §8.5)
+
+- Alarms are add-ons for placed containers, not grid components. Multiple alarms can be attached to one container.
+- Conditions: Count changed, Count > x (non-negative selectable x), Is full, and Is not empty.
+- New alarms wait for a later successful stored-item count change. Rejected operations, empty purges, capacity-only changes and loading do not evaluate them.
+- Triggered alarms latch in the dedicated Alarms panel, one entry per alarm. Clicking an entry acknowledges it and selects the container in the grid and Production details view; a later qualifying content change can trigger it again.
+- Configurations and latched states are saved. Evaluation is suspended in inventory (notifications are hidden from the grid panel) and resumes after restoration to the grid. Copy/paste and blueprints keep configurations as fresh, untriggered alarms.
+
 Atlas (GAME_SPEC.md §6.2)
 
 - The Atlas page shows an 11×11 pannable viewport of the infinite grid. Nodes within Manhattan distance 4 of an explored node are revealed: their rarity is visible but their prize stays hidden until explored.

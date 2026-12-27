@@ -116,6 +116,13 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - Unlimited usage after purchase
 - **Deliverable**: Market system, schematic blueprint + usage cost
 
+**4.4 Container Alarms (Spec: Section 8.5)** ✅ Implemented
+- Container-owned add-ons support multiple Count changed, Count > x, Is full and Is not empty alarms.
+- Alarms evaluate after real stored-item count changes, latch until clicked, and select their container in the existing details view.
+- Dedicated game-page Alarms panel for configuration and triggered notifications.
+- Configurations and latched states persist; inventory suspends evaluation, and copy/paste and blueprints create fresh untriggered configurations.
+- **Tests**: Core condition/mutation/persistence tests, Application command/lifecycle tests and Web panel interaction tests
+
 ### Phase 5: Advanced Features (Weeks 13-15)
 **5.1 Tech Tree (Spec: Section 6)**
 - DAG-based tech tree with points + money prerequisites

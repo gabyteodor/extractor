@@ -93,6 +93,9 @@ public static class ComponentCloner
                 enricherTarget.TimeReductionLevel = enricher.TimeReductionLevel;
                 enricherTarget.SuccessChanceLevel = enricher.SuccessChanceLevel;
                 break;
+            case MatterContainer container when copy is MatterContainer target:
+                foreach (var alarm in container.Alarms) target.AddAlarm(alarm.CreateFreshCopy());
+                break;
             case RotatorComponent rotator when copy is RotatorComponent target:
                 target.Direction = rotator.Direction;
                 break;

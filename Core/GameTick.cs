@@ -653,13 +653,14 @@ public class GameTick
 
                 if (target is MatterContainer targetContainer)
                 {
-                    while (!targetContainer.IsFull && container.TryTake(out var matter) && matter is not null)
+                    while (!targetContainer.IsFull && container.TryTakeForTransfer(out var matter) && matter is not null)
                     {
                         if (!targetContainer.TryAdd(matter))
                         {
                             container.TryAddFront(matter);
                             break;
                         }
+                        container.EvaluateAlarms();
                         RecordTransfer(connector);
                         transferred++;
                     }
@@ -668,13 +669,14 @@ public class GameTick
                     && container.TryPeek(out var item) && item is not null
                     && ConnectionRules.AcceptsMatter(target.TypeId, item))
                 {
-                    if (!container.TryTake(out var taken) || taken is null) break;
+                    if (!container.TryTakeForTransfer(out var taken) || taken is null) break;
                     if (!DeliverMatter(target, taken, byPosition))
                     {
                         container.TryAddFront(taken);
                         break;
                     }
 
+                    container.EvaluateAlarms();
                     RecordTransfer(connector);
                     transferred++;
                 }

@@ -1,0 +1,172 @@
+.alarms-panel {
+    flex: 1 1 220px;
+    min-height: 160px;
+    max-height: 340px;
+    padding: 0.875rem 1rem 1rem;
+    overflow-y: auto;
+    border: 1px solid #1e293b;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #172131 0%, #0f172a 100%);
+    scrollbar-width: thin;
+}
+
+.alarms-header,
+.alarm-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.625rem;
+}
+
+.alarms-header h2,
+.alarm-configuration h3 {
+    margin: 0;
+    color: #f8fafc;
+    text-transform: uppercase;
+}
+
+.alarms-header h2 {
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+}
+
+.alarms-count {
+    min-width: 1.4rem;
+    padding: 0.1rem 0.35rem;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.15);
+    color: #fbbf24;
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-align: center;
+}
+
+.alarm-notifications {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin-top: 0.625rem;
+}
+
+.alarm-notification {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    width: 100%;
+    padding: 0.5rem 0.625rem;
+    border: 1px solid #b45309;
+    border-left-width: 3px;
+    border-radius: 7px;
+    background: rgba(245, 158, 11, 0.08);
+    color: #fcd34d;
+    font-size: 0.7rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.alarm-notification:hover {
+    background: rgba(245, 158, 11, 0.16);
+}
+
+.alarm-notification strong {
+    color: #f8fafc;
+    font-size: 0.72rem;
+}
+
+.alarm-configuration {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #1e293b;
+}
+
+.alarm-configuration h3 {
+    margin-bottom: 0.5rem;
+    color: #94a3b8;
+    font-size: 0.66rem;
+    letter-spacing: 0.03em;
+}
+
+.alarm-add-form {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.alarm-add-form label {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 7rem;
+    color: #94a3b8;
+    font-size: 0.64rem;
+}
+
+.alarm-input {
+    width: 100%;
+    min-width: 0;
+    padding: 0.35rem 0.45rem;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    background: #0f172a;
+    color: #e2e8f0;
+    font-size: 0.7rem;
+}
+
+.alarm-threshold {
+    min-width: 4rem;
+}
+
+.alarm-add-button,
+.alarm-remove-button {
+    border: 1px solid #4f46e5;
+    border-radius: 6px;
+    background: #4338ca;
+    color: white;
+    font-size: 0.68rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.alarm-add-button {
+    padding: 0.4rem 0.55rem;
+}
+
+.alarm-remove-button {
+    margin-left: auto;
+    padding: 0.25rem 0.45rem;
+    border-color: #475569;
+    background: #1e293b;
+    color: #cbd5e1;
+}
+
+.alarm-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin: 0.6rem 0 0;
+    padding: 0;
+    list-style: none;
+    color: #cbd5e1;
+    font-size: 0.68rem;
+}
+
+.alarm-latched {
+    color: #fbbf24;
+    font-size: 0.62rem;
+}
+
+.alarms-empty,
+.alarms-error {
+    margin: 0.5rem 0 0;
+    font-size: 0.68rem;
+}
+
+.alarms-empty {
+    color: #64748b;
+}
+
+.alarms-error {
+    color: #fca5a5;
+}

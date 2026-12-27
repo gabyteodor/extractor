@@ -15,6 +15,30 @@ public class MatterContainer : Component
 {
     private readonly object _syncRoot = new();
     private readonly List<Compound> _items = new();
+    private readonly List<ContainerAlarm> _alarms = new();
+    private bool _alarmsEnabled = true;
+
+    /// <summary>
+    /// Gets the alarm add-ons in creation order.
+    /// </summary>
+    public IReadOnlyList<ContainerAlarm> Alarms
+    {
+        get
+        {
+            lock (_syncRoot) return _alarms.ToArray();
+        }
+    }
+
+    /// <summary>
+    /// Whether content changes evaluate alarms. Evaluation is suspended in inventory.
+    /// </summary>
+    public bool AlarmsEnabled
+    {
+        get
+        {
+            lock (_syncRoot) return _alarmsEnabled;
+        }
+    }
 
     /// <summary>
     /// Gets the maximum number of atoms or compounds that can be stored.
@@ -116,6 +140,61 @@ public class MatterContainer : Component
     }
 
     /// <summary>
+    /// Adds an inactive alarm without evaluating it against the current contents.
+    /// </summary>
+    /// <param name="alarm">The alarm to attach.</param>
+    public void AddAlarm(ContainerAlarm alarm)
+    {
+        ArgumentNullException.ThrowIfNull(alarm);
+        lock (_syncRoot)
+        {
+            if (_alarms.Any(existing => existing.Id == alarm.Id))
+                throw new InvalidOperationException($"Alarm {alarm.Id} is already attached to this container.");
+            _alarms.Add(alarm);
+        }
+    }
+
+    /// <summary>
+    /// Removes an alarm and any latched notification it owns.
+    /// </summary>
+    /// <param name="alarmId">The alarm identity.</param>
+    /// <returns>true when the alarm was found and removed.</returns>
+    public bool TryRemoveAlarm(Guid alarmId)
+    {
+        lock (_syncRoot)
+        {
+            var alarm = _alarms.FirstOrDefault(candidate => candidate.Id == alarmId);
+            return alarm is not null && _alarms.Remove(alarm);
+        }
+    }
+
+    /// <summary>
+    /// Acknowledges a triggered alarm. An inactive or unknown alarm is not changed.
+    /// </summary>
+    /// <param name="alarmId">The alarm identity.</param>
+    /// <returns>true when a triggered alarm was acknowledged.</returns>
+    public bool AcknowledgeAlarm(Guid alarmId)
+    {
+        lock (_syncRoot)
+        {
+            var alarm = _alarms.FirstOrDefault(candidate => candidate.Id == alarmId);
+            if (alarm is not { IsTriggered: true }) return false;
+            alarm.Acknowledge();
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Enables or suspends alarm evaluation without immediately evaluating current contents.
+    /// Latched notifications and configurations are preserved in either state.
+    /// </summary>
+    /// <param name="enabled">true for a placed container; false for an inventory container.</param>
+    public void SetAlarmsEnabled(bool enabled)
+    {
+        lock (_syncRoot) _alarmsEnabled = enabled;
+    }
+
+    /// <summary>
     /// Adds matter if storage space is available.
     /// </summary>
     /// <param name="matter">The atom or compound to store.</param>
@@ -133,6 +212,7 @@ public class MatterContainer : Component
 
             _items.Add(matter);
             State = ComponentState.Idle;
+            EvaluateAlarmsLocked();
             return true;
         }
     }
@@ -166,15 +246,8 @@ public class MatterContainer : Component
     {
         lock (_syncRoot)
         {
-            if (_items.Count == 0)
-            {
-                matter = null;
-                return false;
-            }
-
-            matter = _items[0];
-            _items.RemoveAt(0);
-            if (State == ComponentState.WaitingOutput) State = ComponentState.Idle;
+            if (!TryTakeLocked(out matter)) return false;
+            EvaluateAlarmsLocked();
             return true;
         }
     }
@@ -212,6 +285,7 @@ public class MatterContainer : Component
             var purged = _items.Count;
             _items.Clear();
             if (State == ComponentState.WaitingOutput) State = ComponentState.Idle;
+            if (purged > 0) EvaluateAlarmsLocked();
             return purged;
         }
     }
@@ -226,6 +300,55 @@ public class MatterContainer : Component
         lock (_syncRoot)
         {
             Capacity = Math.Max(capacity, _items.Count);
+        }
+    }
+
+    /// <summary>
+    /// Removes matter during a transfer without evaluating alarms until delivery succeeds.
+    /// A failed delivery restores it with <see cref="TryAddFront"/> and produces no alarm.
+    /// </summary>
+    internal bool TryTakeForTransfer(out Compound? matter)
+    {
+        lock (_syncRoot) return TryTakeLocked(out matter);
+    }
+
+    /// <summary>Evaluates alarms after a successful deferred transfer.</summary>
+    internal void EvaluateAlarms()
+    {
+        lock (_syncRoot) EvaluateAlarmsLocked();
+    }
+
+    /// <summary>Restores exact alarm identities and latched states after contents are loaded.</summary>
+    internal void RestoreAlarms(IEnumerable<ContainerAlarm> alarms)
+    {
+        ArgumentNullException.ThrowIfNull(alarms);
+        lock (_syncRoot)
+        {
+            _alarms.Clear();
+            foreach (var alarm in alarms) AddAlarm(alarm);
+        }
+    }
+
+    private bool TryTakeLocked(out Compound? matter)
+    {
+        if (_items.Count == 0)
+        {
+            matter = null;
+            return false;
+        }
+
+        matter = _items[0];
+        _items.RemoveAt(0);
+        if (State == ComponentState.WaitingOutput) State = ComponentState.Idle;
+        return true;
+    }
+
+    private void EvaluateAlarmsLocked()
+    {
+        if (!_alarmsEnabled) return;
+        foreach (var alarm in _alarms)
+        {
+            if (!alarm.IsTriggered && alarm.Matches(_items.Count, Capacity)) alarm.Trigger();
         }
     }
 }

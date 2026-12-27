@@ -81,7 +81,12 @@ public partial class GameStateService
             connectors = validatedConnectors.ToList();
 
             inventoryComponents = data.InventorySlots
-                .Select(slot => slot is null ? null : GameSaveSerializer.RestoreComponent(slot))
+                .Select(slot =>
+                {
+                    var component = slot is null ? null : GameSaveSerializer.RestoreComponent(slot);
+                    if (component is MatterContainer container) container.SetAlarmsEnabled(false);
+                    return component;
+                })
                 .ToList();
             if (inventoryComponents.Count(component => component is not null) > 20)
             {

@@ -21,6 +21,8 @@
             <InfoPanel />
             <ProductionPanel SelectedPosition="@selectedComponentPosition"
                              SelectedPositionChanged="@OnComponentSelectionChanged" />
+            <AlarmsPanel SelectedPosition="@selectedComponentPosition"
+                         SelectedPositionChanged="@OnComponentSelectionChanged" />
             <Toolbox SelectedTypeId="@selectedTypeId"
                      SelectedTypeIdChanged="@OnSelectionChanged"
                      SelectedBlueprintName="@selectedBlueprint?.Name"

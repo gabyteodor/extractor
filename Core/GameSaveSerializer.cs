@@ -3,6 +3,7 @@
 // Part of: Elemental Synthesis - Game Specification
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -77,6 +78,13 @@ public static class GameSaveSerializer
         {
             data.Capacity = container.Capacity;
             data.Items = container.Items.Select(CaptureMatter).ToList();
+            data.Alarms = container.Alarms.Select(alarm => new GameSaveData.ContainerAlarmData
+            {
+                Id = alarm.Id,
+                Condition = (int)alarm.Condition,
+                Threshold = alarm.Threshold,
+                IsTriggered = alarm.IsTriggered
+            }).ToList();
         }
 
         return data;
@@ -129,6 +137,14 @@ public static class GameSaveSerializer
         {
             if (data.Capacity > 0) container.SetCapacity(data.Capacity);
             foreach (var item in data.Items) container.TryAdd(RestoreMatter(item));
+            container.RestoreAlarms((data.Alarms ?? new List<GameSaveData.ContainerAlarmData>())
+                .Select(saved =>
+                {
+                    var alarm = new ContainerAlarm(
+                        (ContainerAlarmCondition)saved.Condition, saved.Threshold, saved.Id);
+                    alarm.RestoreTriggered(saved.IsTriggered);
+                    return alarm;
+                }));
         }
 
         return component;

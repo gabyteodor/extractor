@@ -145,6 +145,29 @@ public class BlueprintFileStoreTests
     }
 
     [Test]
+    public void SaveAndLoad_Container_KeepsAlarmConfigurationButNotTriggeredState()
+    {
+        var container = new MatterContainer((0, 0));
+        var original = new ContainerAlarm(ContainerAlarmCondition.CountGreaterThan, 0);
+        container.AddAlarm(original);
+        container.TryAdd(new Compound(new Atom(1, 0, 0, 0, 3)));
+        var blueprint = new Blueprint("Container alarm", new[] { new BlueprintComponent(container, 0, 0) });
+
+        Assert.That(BlueprintFileStore.Save(new[] { blueprint }, _path), Is.True);
+        var loaded = (MatterContainer)BlueprintFileStore.Load(_path)[0].Components[0].Template;
+
+        var alarm = loaded.Alarms.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(alarm.Id, Is.Not.EqualTo(original.Id));
+            Assert.That(alarm.Condition, Is.EqualTo(ContainerAlarmCondition.CountGreaterThan));
+            Assert.That(alarm.Threshold, Is.Zero);
+            Assert.That(alarm.IsTriggered, Is.False);
+            Assert.That(loaded.Items, Is.Empty);
+        });
+    }
+
+    [Test]
     public void SaveAndLoad_RoundTripsConnectorsWithOffsetsAndCells()
     {
         var blueprint = new Blueprint(

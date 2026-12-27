@@ -77,6 +77,8 @@ public partial class GameStateService
             {
                 RemoveConnectorsTouching(position.X, position.Y);
             }
+
+            container.SetAlarmsEnabled(false);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
@@ -165,6 +167,8 @@ public partial class GameStateService
                 Grid.RemoveAt(component.Position.X, component.Position.Y);
                 removedConnectors += RemoveConnectorsTouching(component.Position.X, component.Position.Y);
             }
+            foreach (var container in components.OfType<MatterContainer>())
+                container.SetAlarmsEnabled(false);
 
             movedCount = components.Count;
         }
@@ -231,6 +235,8 @@ public partial class GameStateService
                 error = "The inventory slot changed before the component could be restored";
                 return false;
             }
+
+            if (component is MatterContainer container) container.SetAlarmsEnabled(true);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
