@@ -121,6 +121,34 @@ public class GameSaveSerializerTests
     }
 
     [Test]
+    public void RestoreComponent_TamperedPortLayout_ThrowsArgumentException()
+    {
+        var data = GameSaveSerializer.CaptureComponent(new ElectronEmitter((0, 0)));
+        data.Outputs = new GameSaveData.PortData();
+
+        Assert.Throws<ArgumentException>(() => GameSaveSerializer.RestoreComponent(data));
+    }
+
+    [Test]
+    public void RestoreComponent_TamperedConnectorLimit_ThrowsArgumentException()
+    {
+        var data = GameSaveSerializer.CaptureComponent(new MatterContainer((0, 0)));
+        data.MaxConnectors = 99;
+
+        Assert.Throws<ArgumentException>(() => GameSaveSerializer.RestoreComponent(data));
+    }
+
+    [Test]
+    public void RestoreConnector_InvalidPortSide_ThrowsArgumentException()
+    {
+        var data = GameSaveSerializer.CaptureConnector(new Connector(
+            (0, 0), PortSide.Right, (2, 0), PortSide.Left, new[] { (1, 0) }));
+        data.FromSide = 99;
+
+        Assert.Throws<ArgumentException>(() => GameSaveSerializer.RestoreConnector(data));
+    }
+
+    [Test]
     public void Matter_RoundTrip_PreservesAtomsElectronsAndBonds()
     {
         var compound = new Compound("*-*");

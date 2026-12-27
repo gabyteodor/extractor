@@ -37,7 +37,7 @@ public class RemoveComponentHandler : IRequestHandler<RemoveComponentCommand, Re
     }
 
     /// <summary>
-    /// Removes the component and every connector attached to it.
+    /// Removes the component and every connector attached to it, then raises Changed.
     /// </summary>
     /// <param name="request">The removal request.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -57,6 +57,7 @@ public class RemoveComponentHandler : IRequestHandler<RemoveComponentCommand, Re
 
         _gameState.Grid.RemoveAt(request.X, request.Y);
         var removed = _gameState.RemoveConnectorsTouching(request.X, request.Y);
+        _gameState.NotifyChanged();
 
         return Task.FromResult(new RemoveComponentResponse(true, null, removed));
     }

@@ -16,22 +16,22 @@ public static class ComponentCatalog
 {
     /// <summary>
     /// All component types in toolbox display order.
-    /// Components are unlocked at game start only when their runtime behavior is
-    /// implemented; the rest stay locked until they are wired up.
+    /// Components with an existing unlock node require that node to be purchased;
+    /// components without an unlock node are available at game start.
     /// </summary>
     public static IReadOnlyList<ComponentCatalogEntry> All { get; } = new List<ComponentCatalogEntry>
     {
         // Production (Spec 4.2)
-        new("EE", "Electron Emitter", ComponentCategory.Production, "⚡", "ee_unlock", availableAtStart: true,
-            description: "Produces 1 electron per second from each of its 4 outputs. No inputs required.",
+        new("EE", "Electron Emitter", ComponentCategory.Production, "⚡", "ee_unlock", availableAtStart: false,
+            description: "Supplies its upgrade level as an electron charge cap to connected Atom Producers through each of its 4 outputs.",
             inputs: (false, false, false, false), outputs: (true, true, true, true), maxConnectors: 4),
-        new("CS", "Core Stabilizer", ComponentCategory.Production, "⚛️", "cs_unlock", availableAtStart: true,
+        new("CS", "Core Stabilizer", ComponentCategory.Production, "⚛️", "cs_unlock", availableAtStart: false,
             description: "Produces nucleus X per second from its single configured output side. Contains no electrons and does not produce atoms.",
             inputs: (false, false, false, false), outputs: (true, false, false, false), maxConnectors: 1),
-        new("AP", "Atom Producer", ComponentCategory.Production, "🏭", "ap_unlock", availableAtStart: true,
-            description: "Consumes one CS nucleus and a configurable number of EE electrons per cycle to produce a deterministic atom.",
+        new("AP", "Atom Producer", ComponentCategory.Production, "🏭", "ap_unlock", availableAtStart: false,
+            description: "Consumes one CS nucleus per cycle and uses one connected EE's charge cap to produce an atom with randomized electrons.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
-        new("AA", "Atom Accelerator", ComponentCategory.Production, "💥", "aa_unlock", availableAtStart: true,
+        new("AA", "Atom Accelerator", ComponentCategory.Production, "💥", "aa_unlock", availableAtStart: false,
             description: "Fuses 2 same-type atoms into 1 atom with nucleus X→2X using exponential probability. 2X must be < 100.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
         new("AC", "Atom Collider", ComponentCategory.Production, "💢", null, availableAtStart: true,
@@ -65,7 +65,7 @@ public static class ComponentCatalog
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
 
         // Enhancer (Spec 4.4)
-        new("EH", "Electron Enhancer", ComponentCategory.Enhancer, "✨", "enhancer_unlock", availableAtStart: true,
+        new("EH", "Electron Enhancer", ComponentCategory.Enhancer, "✨", "enhancer_unlock", availableAtStart: false,
             description: "Adds 1 electron to the Top area of an atom (max 4) and passes it through.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 2),
         new("LE", "Link Enhancer", ComponentCategory.Enhancer, "🪢", null, availableAtStart: true,
@@ -79,10 +79,10 @@ public static class ComponentCatalog
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
 
         // Transformation (Spec 4.5 - 4.7)
-        new("FZ", "Atomic Fuser", ComponentCategory.Transformation, "⚗️", "fz_unlock", availableAtStart: true,
+        new("FZ", "Atomic Fuser", ComponentCategory.Transformation, "⚗️", "fz_unlock", availableAtStart: false,
             description: "Fuses 2 atoms into 1 compound using opposite-side pairing (top↔bottom, left↔right). Tier 20.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
-        new("CF", "Compound Fuser", ComponentCategory.Transformation, "🧪", "cf_unlock", availableAtStart: true,
+        new("CF", "Compound Fuser", ComponentCategory.Transformation, "🧪", "cf_unlock", availableAtStart: false,
             description: "Fuses 2 compounds using a 6-step fusion algorithm with overlap detection.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
         new("ROT", "Rotator", ComponentCategory.Transformation, "🔄", null, availableAtStart: true,

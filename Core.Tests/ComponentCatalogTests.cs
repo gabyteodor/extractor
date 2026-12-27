@@ -53,11 +53,26 @@ public class ComponentCatalogTests
     }
 
     [Test]
-    public void Catalog_ImplementedEntries_AreAvailableAtStart()
+    public void Catalog_EntriesWithExistingUnlockNodes_RequirePurchase()
+    {
+        string[] gatedTypes = { "EE", "CS", "AP", "AA", "EH", "FZ", "CF" };
+        var tree = new TechTree();
+
+        foreach (var typeId in gatedTypes)
+        {
+            var entry = ComponentCatalog.Find(typeId)!;
+            Assert.That(entry.AvailableAtStart, Is.False, typeId);
+            Assert.That(ComponentCatalog.IsUnlocked(entry, tree), Is.False, typeId);
+            Assert.That(ComponentCatalog.GetLockReason(entry, tree), Is.Not.Null, typeId);
+        }
+    }
+
+    [Test]
+    public void Catalog_EntriesWithoutUnlockNodes_AreAvailableAtStart()
     {
         var tree = new TechTree();
 
-        foreach (var entry in ComponentCatalog.All)
+        foreach (var entry in ComponentCatalog.All.Where(entry => entry.UnlockTechId is null))
         {
             Assert.That(ComponentCatalog.IsUnlocked(entry, tree), Is.True, entry.TypeId);
             Assert.That(ComponentCatalog.GetLockReason(entry, tree), Is.Null, entry.TypeId);

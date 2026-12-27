@@ -122,4 +122,28 @@ public class ConnectorRouterTests
 
         Assert.That(routed, Is.False);
     }
+
+    [Test]
+    public void TryRoute_EnclosedStart_ReturnsFalse()
+    {
+        var grid = GridWith((0, 0), (4, 0), (2, 0), (1, -1), (1, 1));
+
+        var routed = ConnectorRouter.TryRoute(grid, System.Array.Empty<Connector>(),
+            (0, 0), PortSide.Right, (4, 0), PortSide.Left, out var cells);
+
+        Assert.That(routed, Is.False);
+        Assert.That(cells, Is.Empty);
+    }
+
+    [Test]
+    public void TryRoute_EnclosedGoal_ReturnsFalse()
+    {
+        var grid = GridWith((0, 0), (4, 0), (2, 0), (3, -1), (3, 1));
+
+        var routed = ConnectorRouter.TryRoute(grid, System.Array.Empty<Connector>(),
+            (0, 0), PortSide.Right, (4, 0), PortSide.Left, out var cells);
+
+        Assert.That(routed, Is.False);
+        Assert.That(cells, Is.Empty);
+    }
 }

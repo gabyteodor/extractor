@@ -166,10 +166,13 @@ internal static class BlueprintComponentSerializer
 
         var entry = ComponentCatalog.Find(data.TypeId)
             ?? throw new ArgumentException($"Unknown component type: {data.TypeId}", nameof(data));
+        if (data.Rotation is not (0 or 90 or 180 or 270))
+            throw new ArgumentException("Component rotation must be 0, 90, 180 or 270 degrees.", nameof(data));
+        if (entry.TypeId == "CS" && !Enum.IsDefined(typeof(PortSide), data.OutputSide))
+            throw new ArgumentException("Core Stabilizer output side is invalid.", nameof(data));
 
         var component = ComponentFactory.Create(entry, (0, 0), data.Rotation);
         component.Tier = data.Tier;
-        component.MaxConnectors = data.MaxConnectors;
 
         switch (component)
         {
@@ -238,16 +241,22 @@ internal static class BlueprintComponentSerializer
                 break;
         }
 
-        // Preserve the exact port layout; rotation may have remapped the sides.
-        // A Core Stabilizer derives its ports from the configured output side.
-        if (component is not CoreStabilizer)
+        // Persisted metadata is checked against the canonical component rather
+        // than trusted to inject ports or bypass connector limits.
+        if (component.MaxConnectors != data.MaxConnectors
+            || !SamePorts(data.Inputs, component.Inputs)
+            || !SamePorts(data.Outputs, component.Outputs))
         {
-            component.Inputs = (data.Inputs.Top, data.Inputs.Right, data.Inputs.Bottom, data.Inputs.Left);
-            component.Outputs = (data.Outputs.Top, data.Outputs.Right, data.Outputs.Bottom, data.Outputs.Left);
+            throw new ArgumentException(
+                $"Saved port layout or connector limit does not match {component.TypeId}.", nameof(data));
         }
 
         return component;
     }
+
+    private static bool SamePorts(PortData saved, (int Top, int Right, int Bottom, int Left) canonical) =>
+        saved.Top == canonical.Top && saved.Right == canonical.Right
+        && saved.Bottom == canonical.Bottom && saved.Left == canonical.Left;
 
     private static PortData CapturePorts((int Top, int Right, int Bottom, int Left) ports) => new()
     {

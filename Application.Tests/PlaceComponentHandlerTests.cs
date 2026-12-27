@@ -37,7 +37,7 @@ public class PlaceComponentHandlerTests
         var handler = new PlaceComponentHandler(gameState);
         await handler.Handle(new PlaceComponentCommand("ROT", 0, 0), CancellationToken.None);
 
-        var response = await handler.Handle(new PlaceComponentCommand("EE", 0, 0), CancellationToken.None);
+        var response = await handler.Handle(new PlaceComponentCommand("CON", 0, 0), CancellationToken.None);
 
         Assert.That(response.Success, Is.False);
         Assert.That(response.Error, Is.EqualTo("Cell (0, 0) is already occupied"));
@@ -67,7 +67,7 @@ public class PlaceComponentHandlerTests
             (0, 0), ElementalSynthesis.Core.PortSide.Right, (2, 0), ElementalSynthesis.Core.PortSide.Left, new[] { (1, 0) }));
         var handler = new PlaceComponentHandler(gameState);
 
-        var response = await handler.Handle(new PlaceComponentCommand("CS", 1, 0), CancellationToken.None);
+        var response = await handler.Handle(new PlaceComponentCommand("CON", 1, 0), CancellationToken.None);
 
         Assert.That(response.Success, Is.False);
         Assert.That(response.Error, Is.EqualTo("Cell (1, 0) is crossed by a connector"));
@@ -77,6 +77,7 @@ public class PlaceComponentHandlerTests
     public async Task PlaceComponentHandler_ProductionTypes_CreateRuntimeComponents()
     {
         var gameState = new GameStateService();
+        gameState.TechTree.MaxOutAllNodes();
         var handler = new PlaceComponentHandler(gameState);
 
         await handler.Handle(new PlaceComponentCommand("EE", 0, 0), CancellationToken.None);
@@ -88,6 +89,23 @@ public class PlaceComponentHandlerTests
         Assert.That(gameState.Grid.GetAt(1, 0), Is.InstanceOf<ElementalSynthesis.Core.CoreStabilizer>());
         Assert.That(gameState.Grid.GetAt(2, 0), Is.InstanceOf<ElementalSynthesis.Core.AtomProducer>());
         Assert.That(gameState.Grid.GetAt(3, 0), Is.InstanceOf<ElementalSynthesis.Core.MatterContainer>());
+    }
+
+    [Test]
+    public async Task PlaceComponentHandler_TechGatedType_PlacesAfterUnlockPurchase()
+    {
+        var gameState = new GameStateService();
+        var handler = new PlaceComponentHandler(gameState);
+
+        var locked = await handler.Handle(new PlaceComponentCommand("EE", 0, 0), CancellationToken.None);
+        gameState.TechTree.Money = 50;
+        Assert.That(gameState.TechTree.PurchaseNode("ee_unlock"), Is.True);
+        var unlocked = await handler.Handle(new PlaceComponentCommand("EE", 0, 0), CancellationToken.None);
+
+        Assert.That(locked.Success, Is.False);
+        Assert.That(locked.Error, Does.Contain("locked"));
+        Assert.That(unlocked.Success, Is.True, unlocked.Error);
+        Assert.That(gameState.Grid.GetAt(0, 0), Is.InstanceOf<ElementalSynthesis.Core.ElectronEmitter>());
     }
 
     [Test]

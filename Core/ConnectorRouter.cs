@@ -29,7 +29,8 @@ public static class ConnectorRouter
     }
 
     /// <summary>
-    /// Attempts to route a connector between two ports.
+    /// Attempts to route a connector between two ports within a finite region
+    /// derived from the endpoints and obstacles. Unreachable enclosed ports return false.
     /// </summary>
     /// <param name="grid">The occupancy grid.</param>
     /// <param name="existing">Connectors whose cells are reserved.</param>
@@ -49,8 +50,8 @@ public static class ConnectorRouter
         cells = Array.Empty<(int X, int Y)>();
         if (from == to) return false;
 
-        var start = (from.X + Vectors[(int)fromSide].X, from.Y + Vectors[(int)fromSide].Y);
-        var goal = (to.X + Vectors[(int)toSide].X, to.Y + Vectors[(int)toSide].Y);
+        var start = (X: from.X + Vectors[(int)fromSide].X, Y: from.Y + Vectors[(int)fromSide].Y);
+        var goal = (X: to.X + Vectors[(int)toSide].X, Y: to.Y + Vectors[(int)toSide].Y);
 
         // Directly adjacent components: the two port midpoints coincide.
         if (start == to)
@@ -68,7 +69,32 @@ public static class ConnectorRouter
             return true;
         }
 
-        // Breadth-first search over free cells.
+        // Every obstacle lies inside this rectangle. Its one-cell outer perimeter is
+        // free, so any route that exists can be found without searching beyond it.
+        var minX = Math.Min(start.X, goal.X);
+        var minY = Math.Min(start.Y, goal.Y);
+        var maxX = Math.Max(start.X, goal.X);
+        var maxY = Math.Max(start.Y, goal.Y);
+        void Include((int X, int Y) cell)
+        {
+            minX = Math.Min(minX, cell.X);
+            minY = Math.Min(minY, cell.Y);
+            maxX = Math.Max(maxX, cell.X);
+            maxY = Math.Max(maxY, cell.Y);
+        }
+
+        foreach (var component in grid.Components) Include(component.Position);
+        foreach (var cell in reserved) Include(cell);
+        minX--;
+        minY--;
+        maxX++;
+        maxY++;
+
+        bool InBounds((int X, int Y) cell) =>
+            cell.X >= minX && cell.X <= maxX && cell.Y >= minY && cell.Y <= maxY;
+
+        // Breadth-first search over the finite free-cell region. An enclosed
+        // start or goal now exhausts the frontier instead of expanding forever.
         var parent = new Dictionary<(int X, int Y), (int X, int Y)> { [start] = start };
         var queue = new Queue<(int X, int Y)>();
         queue.Enqueue(start);
@@ -81,7 +107,7 @@ public static class ConnectorRouter
             foreach (var vector in Vectors)
             {
                 var next = (current.X + vector.X, current.Y + vector.Y);
-                if (!Free(next) || parent.ContainsKey(next)) continue;
+                if (!InBounds(next) || !Free(next) || parent.ContainsKey(next)) continue;
                 parent[next] = current;
                 queue.Enqueue(next);
             }

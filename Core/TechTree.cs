@@ -121,7 +121,7 @@ public class TechTree
     public double Money { get; set; }
 
     /// <summary>
-    /// Creates a new TechTree with default nodes.
+    /// Creates a new TechTree with default nodes and the EE/CS root unlocks visible for purchase.
     /// </summary>
     public TechTree()
     {
@@ -143,7 +143,10 @@ public class TechTree
             "Unlocks the Electron Emitter component",
             costAtoms: 0,
             costMoney: 50,
-            prerequisites: null);
+            prerequisites: null)
+        {
+            IsUnlocked = true
+        };
 
         _nodes["cs_unlock"] = new TechNode(
             "cs_unlock",
@@ -151,7 +154,10 @@ public class TechTree
             "Unlocks the Core Stabilizer component",
             costAtoms: 0,
             costMoney: 75,
-            prerequisites: null);
+            prerequisites: null)
+        {
+            IsUnlocked = true
+        };
 
         _nodes["ap_unlock"] = new TechNode(
             "ap_unlock",

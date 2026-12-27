@@ -391,6 +391,7 @@
             pendingPort = null;
             pendingPortRole = null;
             notice = null;
+            await PushComponents();
             await PushConnectors();
             await PushPending();
         }
@@ -422,6 +423,7 @@
         {
             selectedConnector = null;
             notice = null;
+            await PushComponents();
             await PushConnectors();
             await PushSelectedConnector();
         }

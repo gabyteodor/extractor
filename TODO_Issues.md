@@ -14,6 +14,14 @@
 - **High 3 — fixed:** CH enforces its atom/compound input composition. Per product decision, generic `CON`/`SPL` outputs remain connectable to typed inputs and generic sources can satisfy CH composition; runtime delivery accepts only matching matter and holds incompatible items upstream without dropping them.
 - **High 4 — fixed:** Splitter distribution checks downstream availability and payload compatibility, falls back to the other output, and waits when both are blocked.
 - **Verification:** solution build succeeded; 827 tests passed (Core 522, Application 133, Web 166, Infrastructure 6).
+- **Medium 5 — fixed:** connector routing searches a finite obstacle-derived region and terminates for enclosed or unreachable ports.
+- **Medium 6 — fixed:** save and blueprint restores use canonical component port/connector metadata and validate complete connector networks before use; malformed saves leave live state unchanged and malformed blueprints are skipped.
+- **Medium 7 — fixed:** locked full containers cannot be moved to inventory, and the production inspector hides that action.
+- **Medium 8 — fixed:** per product decision, EE, CS, AP, AA, EH, FZ and CF require their existing tech nodes; components without unlock nodes remain available at start.
+- **Medium 9 — resolved:** per product decision, AP retains one EE + one CS and the randomized charge-cap model; EE does not transport electron items. Catalog, UI and specification text now match that model.
+- **Medium 10 — fixed:** AP production is blocked only when every connected atom consumer is unavailable, so a full container cannot starve an available processor.
+- **Medium 11 — fixed:** successful connector-related commands raise one `Changed` notification, failed rollbacks stay silent, and the grid immediately refreshes component port state after connecting or removing a connector.
+- **Medium verification:** solution build succeeded; 855 tests passed (Core 532, Application 148, Web 169, Infrastructure 6).
 
 ## Prioritized findings
 
@@ -113,10 +121,10 @@ Targeted tests exist for basic routing (`Core.Tests/ConnectorRouterTests.cs`), c
 - Component unlock enforcement; `ComponentCatalogTests.cs:62-63` currently expects every catalog entry to be unlocked at start.
 - Multiple-output Splitter/`PM` semantics after removal/re-addition; current `MoveComponentHandlerTests.cs:86-102` only checks success and connector count, not output role/order.
 
-## Spec/code conflicts to settle
+## Spec/code conflict resolutions
 
-- **AP inputs:** `GAME_SPEC.md:265` and `components_details.md:19` (“1–4 EE + 1 CS”) conflict with `GAME_SPEC.md:275` (“one connected EE and one connected CS”). Code follows the latter.
-- **EE behavior:** `GAME_SPEC.md:263,939` describes electrons per second from four outputs; code only exposes an integer upgrade cap for AP (`Core/ElectronEmitter.cs`, `Core/GameTick.cs:562-573`).
-- **Catalog/description drift:** AP catalog says configurable deterministic atoms (`Core/ComponentCatalog.cs:32`) but runtime is randomized (`Core/AtomProducer.cs:142-145,187-221`); legacy `ConfigureAtomProducerCommand` returns failure (`Application/Handlers/ConfigureAtomProducerCommand.cs:33-38`).
-- **Unlock progression:** spec §6.3 describes tech-gated components (`GAME_SPEC.md:545-550`), but catalog marks all components `availableAtStart: true` (`Core/ComponentCatalog.cs:25-107`) and tests assert that all are unlocked (`Core.Tests/ComponentCatalogTests.cs:62-63`).
-- **Starter setup:** spec §4.2 says starter configuration is 1 EE and 1 CS (`GAME_SPEC.md:291`), while `InitializeStarterNetwork` also places an AP and a CON (`Application/Services/GameStateService.cs:639-660`). This may be an intentional starter network extension, but it is not documented in that spec sentence.
+- **AP inputs:** resolved to one connected EE and one connected CS; the table, prose and component details now agree.
+- **EE behavior:** resolved to the existing charge-cap model. EE has four charge-cap outputs and does not create movable electron items.
+- **Catalog/description drift:** AP is documented as randomized with a fixed probability distribution and one EE charge cap; the legacy configuration command remains obsolete.
+- **Unlock progression:** resolved to use the existing component-specific tech nodes. Components without an unlock node remain available at start, and the tests enforce that mapping.
+- **Starter setup:** the specification now documents the preplaced EE + CS + AP + CON network and distinguishes it from unlock-gated additional placement.

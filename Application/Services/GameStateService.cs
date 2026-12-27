@@ -114,6 +114,11 @@ public partial class GameStateService
     }
 
     /// <summary>
+    /// Raises <see cref="Changed"/> after a handler completes an atomic mutation.
+    /// </summary>
+    public void NotifyChanged() => Changed?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>
     /// Upgrades an emitter's rate and charge capability.
     /// </summary>
     /// <summary>

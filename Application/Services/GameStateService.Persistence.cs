@@ -42,9 +42,9 @@ public partial class GameStateService
     }
 
     /// <summary>
-    /// Replaces the current state with a saved snapshot. The snapshot is fully
-    /// validated and rebuilt before the live state is touched, so a corrupt save
-    /// leaves the game unchanged.
+    /// Replaces the current state with a saved snapshot. Canonical component metadata
+    /// and the complete connector network are validated and rebuilt before the live
+    /// state is touched, so a corrupt save leaves the game unchanged.
     /// </summary>
     /// <param name="data">The snapshot to restore, or null.</param>
     /// <returns>true when the snapshot was restored.</returns>
@@ -65,25 +65,20 @@ public partial class GameStateService
                 return false;
             }
 
+            var candidateGrid = new ComponentGrid();
+            foreach (var component in gridComponents)
+            {
+                if (!candidateGrid.TryPlace(component)) return false;
+            }
+
             connectors = data.Connectors
                 .Select(GameSaveSerializer.RestoreConnector)
                 .ToList();
-            var gridByPosition = gridComponents.ToDictionary(component => component.Position);
-            var assigned = connectors.Where(connector => connector.OutputIndex >= 0).ToList();
-            for (var index = 0; index < connectors.Count; index++)
+            if (!ConnectorNetworkValidator.TryValidate(candidateGrid, connectors, out var validatedConnectors))
             {
-                var connector = connectors[index];
-                if (connector.OutputIndex >= 0) continue;
-                if (!gridByPosition.TryGetValue(connector.From, out var source)) continue;
-
-                var outputIndex = ConnectionRules.FindFreeOutputIndex(
-                    connector.From, source.TypeId, assigned);
-                if (outputIndex >= 0)
-                {
-                    connectors[index] = connector with { OutputIndex = outputIndex };
-                    assigned.Add(connectors[index]);
-                }
+                return false;
             }
+            connectors = validatedConnectors.ToList();
 
             inventoryComponents = data.InventorySlots
                 .Select(slot => slot is null ? null : GameSaveSerializer.RestoreComponent(slot))
@@ -109,7 +104,8 @@ public partial class GameStateService
             {
                 var node = TechTree.GetNode(savedNode.Id);
                 if (node is null) continue;
-                node.IsUnlocked = savedNode.IsUnlocked;
+                var availableByDefault = node.IsUnlocked;
+                node.IsUnlocked = savedNode.IsUnlocked || availableByDefault;
                 node.IsPurchased = savedNode.IsPurchased;
                 node.CurrentLevel = savedNode.CurrentLevel;
             }

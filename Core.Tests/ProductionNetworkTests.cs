@@ -88,6 +88,37 @@ public class ProductionNetworkTests
     }
 
     [Test]
+    public void GameTick_FullContainer_DoesNotStarveAvailableAtomProcessor()
+    {
+        var emitter = new ElectronEmitter((-1, -2));
+        var stabilizer = new CoreStabilizer((-1, 2));
+        var producer = new AtomProducer((0, 0));
+        var container = new MatterContainer((1, 0), capacity: 1);
+        container.TryAdd(new Compound(new Atom(0, 0, 0, 0, 1)));
+        var filter = new ElectronFilterComponent((-2, 0));
+        var components = new Component[] { emitter, stabilizer, producer, container, filter };
+        var connectors = new[]
+        {
+            new Connector(emitter.Position, PortSide.Bottom, producer.Position, PortSide.Top,
+                new[] { (-1, -1), (0, -1) }),
+            new Connector(stabilizer.Position, PortSide.Top, producer.Position, PortSide.Bottom,
+                new[] { (-1, 1), (0, 1) }),
+            new Connector(producer.Position, PortSide.Right, container.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>()),
+            new Connector(producer.Position, PortSide.Left, filter.Position, PortSide.Right,
+                new[] { (-1, 0) })
+        };
+        var tick = new GameTick(components, mediator: null, connectors);
+
+        tick.Tick(2);
+
+        Assert.That(tick.AtomsProduced, Is.EqualTo(1));
+        Assert.That(filter.PendingCount, Is.EqualTo(1));
+        Assert.That(producer.OutputBuffer, Is.Zero);
+        Assert.That(container.Count, Is.EqualTo(1));
+    }
+
+    [Test]
     public void GameTick_NucleusWithoutElectrons_DoesNotProduceAtom()
     {
         var stabilizer = new CoreStabilizer((0, -1));

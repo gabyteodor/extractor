@@ -22,6 +22,17 @@ public class TechTreeTests
     }
 
     [Test]
+    public void TechTree_ComponentUnlockRoots_StartVisibleForPurchase()
+    {
+        var tree = new TechTree();
+
+        Assert.That(tree.GetNode("ee_unlock")!.IsUnlocked, Is.True);
+        Assert.That(tree.GetNode("cs_unlock")!.IsUnlocked, Is.True);
+        Assert.That(tree.GetUnlockedNodes().Select(node => node.Id),
+            Is.SupersetOf(new[] { "ee_unlock", "cs_unlock" }));
+    }
+
+    [Test]
     public void TechTree_EfficientHandling_IsVisibleFreeAndPurchasableWithoutResources()
     {
         var tree = new TechTree();

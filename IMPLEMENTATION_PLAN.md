@@ -25,9 +25,10 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 
 ### Phase 2: Production & Fusing (Weeks 4-6)
 **2.1 Production Components (Spec: Section 4.2)**
-- EE (Electron Emitter): produces electrons per second, 4 outputs
+- EE (Electron Emitter): supplies its upgrade level as an electron charge cap through 4 outputs; no movable electron items
 - CS (Core Stabilizer): produces element X per second, 1 output (side selectable on the grid)
-- AP (Atom Producer): combines EE+CS inputs, probability-based electron attachment (15/45/35/4/1 distribution)
+- AP (Atom Producer): combines one EE charge cap and one CS nucleus input, with probability-based electron attachment (50/35/10/5 distribution)
+- ✅ Implemented: AP output backpressure considers every connected atom consumer; a full container does not starve an available processor.
 - **Deliverable**: Production system, AP probability distribution
 
 **2.2 Atom Accelerator (Spec: Section 4.2 - New)**
@@ -66,6 +67,8 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - ✅ Implemented: Splitter (SPL): 1 matter input, 2 fixed output roles (output 1/2), round-robin distribution with fallback when one output role is blocked by a full buffer or unavailable target.
 - ✅ Implemented: fixed output roles for filters, Pattern Match and Splitter. Roles survive connector removal, component moves, saves, copy/paste and blueprint placement; new output connectors take the lowest free role slot.
 - ✅ Implemented: CH atom/compound input composition and runtime payload checks for generic matter. Typed inputs leave incompatible items queued upstream instead of consuming them.
+- ✅ Implemented: connector routing terminates for enclosed or unreachable ports.
+- ✅ Implemented: successful connector-related commands raise one `Changed` event, and grid port state refreshes immediately after connection changes.
 
 ### Phase 3: Filters & Compounds (Weeks 7-9)
 **3.1 Filter Components (Spec: Section 4.3)**
@@ -95,6 +98,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - Components consumed per schematic usage
 - ✅ Implemented: move the grid selection to inventory and restore stored components. Restore reuses the original cell when free; otherwise it uses the first free cell and shows a warning with the location used. Connectors are not stored.
 - ✅ Implemented: purge a container's contents in one action from its grid inspector or the Inventory page; the container and its capacity stay.
+- ✅ Implemented: full-container storage enforces component locks and hides the inventory action for locked containers.
 - **Deliverable**: Inventory system, component storage/retrieval
 
 **4.2 Money & Economy (Spec: Section 9)**
@@ -114,6 +118,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - DAG-based tech tree with points + money prerequisites
 - Inventory/container upgrades as tech nodes
 - ✅ Implemented: Development-only **Playergod** button that unlocks and maxes every tech node for free (never shown in Production).
+- ✅ Implemented: component placement uses the existing component-specific unlock nodes; types without an unlock node remain available at start.
 - **Deliverable**: Tech tree unlock system
 
 **5.2 FZ (Atomic Fuser) & CF (Compound Fuser) Integration**
@@ -229,6 +234,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - `GameSessionManager` restores a player's save on first access; `GamePersistenceService` autosaves every 10 seconds and on graceful shutdown.
 - `GamePersistenceStatus` drives the sidebar indicator (`Saving…` / `Loading…`) and the last-save/loaded times shown near sign-out.
 - Display settings (zero-electron previews, hidden animations, hidden warnings) persist per player at `Web/settings/{userId}.json` (runtime data, gitignored).
+- ✅ Implemented: save and blueprint restores validate canonical component metadata and complete connector networks; malformed saves leave live state unchanged and malformed blueprints are skipped.
 
 **7.3 Remaining**
 - In-flight component buffers are not restored yet (components restart idle).

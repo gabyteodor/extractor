@@ -82,10 +82,16 @@ public static class GameSaveSerializer
         return data;
     }
 
-    /// <summary>Recreates a component from saved data, including stored container contents.</summary>
+    /// <summary>
+    /// Recreates a component from saved data, including stored container contents,
+    /// after validating its canonical port layout and connector limit.
+    /// </summary>
+    /// <exception cref="ArgumentException">The saved component metadata is invalid.</exception>
     public static Component RestoreComponent(GameSaveData.ComponentData data)
     {
         ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(data.Inputs);
+        ArgumentNullException.ThrowIfNull(data.Outputs);
         var position = (data.X, data.Y);
 
         var config = new BlueprintComponentSerializer.ComponentData
@@ -198,10 +204,17 @@ public static class GameSaveSerializer
         };
     }
 
-    /// <summary>Recreates a connector from saved data.</summary>
+    /// <summary>Recreates a connector from saved data after validating both port sides.</summary>
+    /// <exception cref="ArgumentException">A saved port side is invalid.</exception>
     public static Connector RestoreConnector(GameSaveData.ConnectorData data)
     {
         ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(data.Cells);
+        if (!Enum.IsDefined(typeof(PortSide), data.FromSide)
+            || !Enum.IsDefined(typeof(PortSide), data.ToSide))
+        {
+            throw new ArgumentException("Connector endpoints must use valid port sides.", nameof(data));
+        }
 
         return new Connector(
             (data.FromX, data.FromY),

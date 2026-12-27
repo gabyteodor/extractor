@@ -43,6 +43,7 @@ public class MoveComponentHandler : IRequestHandler<MoveComponentCommand, MoveCo
     /// <summary>
     /// Moves the component and re-routes attached connectors. A move that cannot
     /// preserve every attached connector is blocked instead of severing links.
+    /// Successful moves raise Changed once; rejected moves leave the network unchanged.
     /// </summary>
     /// <param name="request">The move request.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -128,6 +129,7 @@ public class MoveComponentHandler : IRequestHandler<MoveComponentCommand, MoveCo
                     _gameState.AddConnectorAt(item.OriginalIndex, item.Connector);
                 }
 
+                _gameState.NotifyChanged();
                 return Task.FromResult(new MoveComponentResponse(true));
             }
 

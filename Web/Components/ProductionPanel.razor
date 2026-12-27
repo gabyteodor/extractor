@@ -19,12 +19,11 @@
     {
         <div class="production-summary">
             <div><span>Level</span><strong>@emitter.UpgradeLevel / @ElectronEmitter.MaximumUpgradeLevel</strong></div>
-            <div><span>Electron supply</span><strong>@emitter.ProductionRate.ToString("0") e/s per output</strong></div>
-            <div><span>Maximum atom charge</span><strong>@emitter.MaximumAtomCharge</strong></div>
+            <div><span>Charge cap per connected AP</span><strong>@emitter.MaximumAtomCharge electrons</strong></div>
 
         </div>
         <button class="production-action" disabled="@(emitter.UpgradeLevel >= ElectronEmitter.MaximumUpgradeLevel)" @onclick="UpgradeEmitter">
-            @(emitter.UpgradeLevel >= ElectronEmitter.MaximumUpgradeLevel ? "Maximum level" : $"Upgrade to {emitter.UpgradeLevel + 1} e/s — 10 money")
+            @(emitter.UpgradeLevel >= ElectronEmitter.MaximumUpgradeLevel ? "Maximum level" : $"Upgrade charge cap to {emitter.UpgradeLevel + 1} — 10 money")
         </button>
     }
     else if (SelectedComponent is CoreStabilizer stabilizer)
@@ -456,7 +455,7 @@
             <strong>@container.Count / @container.Capacity items</strong>
             <span>@container.StoredAtomCount atoms</span>
         </div>
-        @if (container.IsFull)
+        @if (container.IsFull && !container.IsLocked)
         {
             <button class="production-action container-store-action"
                     title="@StoreContainerTitle"

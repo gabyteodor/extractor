@@ -41,7 +41,7 @@ public class ConnectComponentsHandler : IRequestHandler<ConnectComponentsCommand
 
     /// <summary>
     /// Validates port direction, payload compatibility and connector limits,
-    /// then routes and stores the connector.
+    /// then routes and stores the connector. Successful connections raise Changed.
     /// </summary>
     /// <param name="request">The connection request.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -75,6 +75,7 @@ public class ConnectComponentsHandler : IRequestHandler<ConnectComponentsCommand
         }
 
         _gameState.AddConnector(new Connector(from, request.FromSide, to, request.ToSide, cells, outputIndex));
+        _gameState.NotifyChanged();
         return Task.FromResult(new ConnectComponentsResponse(true));
     }
 }

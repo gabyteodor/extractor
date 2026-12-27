@@ -69,6 +69,29 @@ public class InventoryContainerHandlerTests
     }
 
     [Test]
+    public async Task StoreContainerHandler_LockedFullContainer_StaysOnGridWithConnectors()
+    {
+        var state = new GameStateService();
+        var container = FullContainer((2, 0), new Compound(new Atom(4, 0, 0, 0, 5)));
+        container.IsLocked = true;
+        state.Grid.TryPlace(container);
+        state.Grid.TryPlace(new AtomProducer((0, 0)));
+        state.AddConnector(new Connector((0, 0), PortSide.Right, (2, 0), PortSide.Left, new[] { (1, 0) }));
+        var handler = new StoreContainerHandler(state);
+
+        var response = await handler.Handle(new StoreContainerCommand(2, 0), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.Success, Is.False);
+            Assert.That(response.Error, Does.Contain("locked"));
+            Assert.That(state.Grid.GetAt(2, 0), Is.SameAs(container));
+            Assert.That(state.Inventory.CurrentSlots, Is.Zero);
+            Assert.That(state.Connectors, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
     public async Task StoreContainerHandler_PartiallyFilledContainer_LeavesItOnGrid()
     {
         var state = new GameStateService();

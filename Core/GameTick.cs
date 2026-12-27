@@ -92,16 +92,15 @@ public class GameTick
         transferred += TransferContainerOutputs(byPosition);
         foreach (var producer in _components.OfType<AtomProducer>())
         {
-            // Backpressure: do not produce when all connected output containers are full,
-            // so completed atoms are not retained in the producer's output buffer.
+            // Backpressure applies only when every connected atom consumer is blocked.
+            // A full container must not starve another processor that can accept output.
             var outputConnectors = _connectors.Where(c => c.From == producer.Position).ToList();
-            var connectedContainers = outputConnectors
-                .Select(c => byPosition.TryGetValue(c.To, out var target) ? target as MatterContainer : null)
-                .Where(container => container is not null)
-                .Cast<MatterContainer>()
-                .ToList();
+            var hasAvailableOutput = outputConnectors.Any(connector =>
+                byPosition.TryGetValue(connector.To, out var target)
+                && ConnectionRules.AcceptsAtom(target.TypeId)
+                && CanAcceptMatter(target));
 
-            if (connectedContainers.Count > 0 && connectedContainers.All(container => container.IsFull))
+            if (outputConnectors.Count > 0 && !hasAvailableOutput)
             {
                 producer.State = ComponentState.WaitingOutput;
                 continue;

@@ -118,14 +118,35 @@ public static class BlueprintFileStore
             .Select(component => new BlueprintComponent(
                 BlueprintComponentSerializer.Restore(component), component.OffsetX, component.OffsetY))
             .ToArray();
+        if (components.Select(component => (component.OffsetX, component.OffsetY)).Distinct().Count()
+            != components.Length)
+        {
+            throw new InvalidOperationException("Blueprint component offsets must be unique.");
+        }
 
-        var connectors = data.Connectors.Select(connector => new BlueprintConnector(
-            connector.FromOffsetX, connector.FromOffsetY, (PortSide)connector.FromSide,
-            connector.ToOffsetX, connector.ToOffsetY, (PortSide)connector.ToSide,
+        var grid = new ComponentGrid();
+        foreach (var component in components)
+        {
+            var placed = ComponentCloner.CreateFreshCopy(
+                component.Template, (component.OffsetX, component.OffsetY));
+            if (!grid.TryPlace(placed))
+                throw new InvalidOperationException("Blueprint components overlap.");
+        }
+
+        var connectors = data.Connectors.Select(connector => new Connector(
+            (connector.FromOffsetX, connector.FromOffsetY), (PortSide)connector.FromSide,
+            (connector.ToOffsetX, connector.ToOffsetY), (PortSide)connector.ToSide,
             connector.Cells.Select(cell => (cell.X, cell.Y)).ToArray(),
             connector.OutputIndex)).ToArray();
+        if (!ConnectorNetworkValidator.TryValidate(grid, connectors, out var validated))
+            throw new InvalidOperationException("Blueprint connector network is invalid.");
 
-        return new Blueprint(data.Name, components, connectors, data.SavedAt);
+        var restoredConnectors = validated.Select(connector => new BlueprintConnector(
+            connector.From.X, connector.From.Y, connector.FromSide,
+            connector.To.X, connector.To.Y, connector.ToSide,
+            connector.Cells, connector.OutputIndex)).ToArray();
+
+        return new Blueprint(data.Name, components, restoredConnectors, data.SavedAt);
     }
 
     private sealed class BlueprintFileData

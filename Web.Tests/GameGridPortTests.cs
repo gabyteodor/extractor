@@ -9,6 +9,7 @@ using ElementalSynthesis.Web.Components;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
 using NUnit.Framework;
 
 namespace ElementalSynthesis.Web.Tests;
@@ -100,6 +101,41 @@ public class GameGridPortTests
     }
 
     [Test]
+    public async Task OnPortClicked_CoreStabilizerConnected_PushesComponentPortState()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new CoreStabilizer((0, 0)));
+        state.Grid.TryPlace(new AtomProducer((1, 0)));
+        var grid = CreateGrid(state);
+        var module = AttachRecordingModule(grid);
+
+        await grid.OnPortClicked(0, 0, (int)PortSide.Right, "output");
+        await grid.OnPortClicked(1, 0, (int)PortSide.Left, "input");
+
+        Assert.That(module.Calls, Does.Contain("setComponents"));
+    }
+
+    [Test]
+    public async Task OnConnectorRightClicked_CoreStabilizerDisconnected_PushesComponentPortState()
+    {
+        var state = new GameStateService();
+        var stabilizer = new CoreStabilizer((0, 0));
+        state.Grid.TryPlace(stabilizer);
+        state.Grid.TryPlace(new AtomProducer((0, -1)));
+        state.AddConnector(new Connector(
+            stabilizer.Position, PortSide.Top, (0, -1), PortSide.Bottom,
+            Array.Empty<(int X, int Y)>()));
+        var grid = CreateGrid(state);
+        var module = AttachRecordingModule(grid);
+
+        var handled = await grid.OnConnectorRightClicked(
+            0, 0, (int)PortSide.Top, 0, -1, (int)PortSide.Bottom);
+
+        Assert.That(handled, Is.True);
+        Assert.That(module.Calls, Does.Contain("setComponents"));
+    }
+
+    [Test]
     public async Task OnPortClicked_ConnectedCoreStabilizerOtherSide_RejectsAndKeepsSide()
     {
         var state = new GameStateService();
@@ -118,5 +154,30 @@ public class GameGridPortTests
         Assert.That(Field<string>(grid, "notice"),
             Is.EqualTo("Remove the connector from the Core Stabilizer first."));
         Assert.That(StateOf(grid).Connectors.Count, Is.EqualTo(1));
+    }
+
+    private static RecordingJsModule AttachRecordingModule(GameGrid grid)
+    {
+        var module = new RecordingJsModule();
+        typeof(GameGrid)
+            .GetField("module", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(grid, module);
+        return module;
+    }
+
+    private sealed class RecordingJsModule : IJSObjectReference
+    {
+        public List<string> Calls { get; } = new();
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
+        {
+            Calls.Add(identifier);
+            return ValueTask.FromResult(default(TValue)!);
+        }
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken,
+            object?[]? args) => InvokeAsync<TValue>(identifier, args);
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

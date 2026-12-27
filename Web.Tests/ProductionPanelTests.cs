@@ -72,6 +72,20 @@ public class ProductionPanelTests
     }
 
     [Test]
+    public async Task ProductionPanel_LockedFullContainer_DoesNotRenderMoveButton()
+    {
+        var state = new GameStateService();
+        var container = new MatterContainer((0, 0), capacity: 1) { IsLocked = true };
+        container.TryAdd(new Compound(new Atom(4, 0, 0, 0, 5)));
+        state.Grid.TryPlace(container);
+
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Contain("1 / 1 items"));
+        Assert.That(html, Does.Not.Contain("Move to inventory"));
+    }
+
+    [Test]
     public async Task ProductionPanel_PartiallyFilledContainer_DoesNotRenderMoveButton()
     {
         var state = new GameStateService();

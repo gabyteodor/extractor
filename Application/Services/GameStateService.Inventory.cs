@@ -10,8 +10,9 @@ public partial class GameStateService
 {
     /// <summary>
     /// Moves a full container from the grid into the first empty inventory slot.
-    /// The container instance and all of its stored matter are preserved. Efficient
-    /// Handling leaves a connected empty replacement; otherwise connectors are removed.
+    /// The container instance and all of its stored matter are preserved. Locked
+    /// containers remain on the grid. Efficient Handling leaves a connected empty
+    /// replacement; otherwise connectors are removed.
     /// </summary>
     public bool TryStoreContainer((int X, int Y) position, out int slotIndex, out string? error)
     {
@@ -23,6 +24,12 @@ public partial class GameStateService
             if (Grid.GetAt(position.X, position.Y) is not MatterContainer container)
             {
                 error = $"No container at ({position.X}, {position.Y})";
+                return false;
+            }
+
+            if (container.IsLocked)
+            {
+                error = $"Container at ({position.X}, {position.Y}) is locked";
                 return false;
             }
 

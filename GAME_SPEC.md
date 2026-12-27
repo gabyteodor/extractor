@@ -260,9 +260,9 @@ component {
 
 | Component | Role | Inputs | Outputs | Unlock |
 |-----------|------|--------|---------|--------|
-| **EE** (Electron Emitter) | Produces electrons per second | none | 4 (electron outputs) | Tech tree |
+| **EE** (Electron Emitter) | Supplies an electron charge cap to AP | none | 4 (charge-cap outputs to AP) | Tech tree |
 | **CS** (Core Stabilizer) | Produces element X per second | none | 1 (element X output, side configurable per instance) | Tech tree |
-| **AP** (Atom Producer) | Combines EE and CS inputs into atoms | 1–4 EE + 1 CS | 1 (produced atom) | Tech tree |
+| **AP** (Atom Producer) | Combines EE and CS inputs into atoms | 1 EE + 1 CS | 1 (produced atom) | Tech tree |
 | **AA** (Atom Accelerator) | Slams 2 same-type atoms together to create heavier atoms | 2 atoms of same type X | 1 atom with nucleus X–2X (electrons preserved) | Tech tree |
 | **AC** (Atom Collider) | Collides 2 same-nucleus atoms into 1 atom with summed electron areas | 2 atoms of the same nucleus X | 1 atom with nucleus X (each side is the sum, max 4) | Start |
 
@@ -272,7 +272,8 @@ component {
 - 10%: attach 3 electrons to a randomly chosen side
 - 5%: attach 4 electrons to a randomly chosen side
 - After initial attachment, a **25% chance** to attach again to another free side; if it succeeds, the count is rerolled (1-4) for that side (theoretically all 4 sides can be filled).
-- The total electrons per atom cannot exceed the connected EE's ProductionRate (cap). An AP requires one connected EE and one connected CS; otherwise it cannot produce.
+- The total electrons per atom cannot exceed the connected EE's upgrade level (charge cap). An AP requires exactly one connected EE and one connected CS; otherwise it cannot produce.
+- EE does not create movable electron items. Each of its four outputs can supply the same charge cap to a separate AP, and each AP accepts only one EE input.
 
 **AA (Atom Accelerator) Logic:**
 - Takes **2 atoms of the same type X** as input (both must have the same element number X, electrons may differ)
@@ -288,14 +289,14 @@ component {
 - Each electron area of the result is the sum of the same area on both inputs, capped at 4: `Top = min(4, a1.Top + a2.Top)`, and likewise Right, Bottom and Left.
 - Takes **10 seconds** per collision. The **AC Time Reduction** tech lowers this by 0.01s per level (max 99 levels).
 
-**Starter Configuration:** The game begins with 1 EE and 1 CS that produces element 1.
+**Starter Configuration:** The game begins with a preplaced EE + CS + AP + CON starter network; the CS produces element 1. Component-specific tech unlocks govern placing additional EE, CS and AP instances.
 
 ### 4.3 Filter Components
 
 | Component | Role | Inputs | Outputs | Unlock |
 |-----------|------|--------|---------|--------|
-| **EF** (Electron Filter) | Routes to success if electron conditions met per side | 1 | 2 (success / fail) | Tech tree |
-| **NF** (Nucleus Filter) | Routes to success if nucleus number matches (regardless of electrons) | 1 | 2 (success / fail) | Tech tree |
+| **EF** (Electron Filter) | Routes to success if electron conditions met per side | 1 | 2 (success / fail) | Start |
+| **NF** (Nucleus Filter) | Routes to success if nucleus number matches (regardless of electrons) | 1 | 2 (success / fail) | Start |
 
 **EF Conditions:** Can specify electron count conditions for each side (Top, Right, Bottom, Left). If all specified conditions are met, the atom goes to the **success** branch; otherwise it goes to the **fail** branch.
 
@@ -503,6 +504,7 @@ The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards
 - Multi-output components have fixed output role slots (filters and Pattern Match: success/fail/win as applicable; Splitter: output 1/2). Removing an output connector leaves the remaining connectors in their existing roles. A new output connector takes the lowest free role slot.
 - Moving a component re-routes its connectors while preserving connector creation order and every connector's output role; a failed move leaves both unchanged.
 - Copying, pasting, saving and placing blueprints preserve connector creation order and fixed output roles.
+- Creating a connector fails without changing the network when no free route exists; enclosed or unreachable ports terminate the search instead of blocking the game operation.
 - Atoms do **not** physically flow as moving packets. Instead, each component specifies **what happens to each atom** it receives — a static transformation defined by its recipe.
 - Buffers hold elements at each port. If a downstream input buffer is full, the upstream component cannot push (backpressure / blocked).
 - Transformation is evaluated per tick: a component consumes inputs from its buffers, applies its recipe, and places outputs into its output buffers.
@@ -544,14 +546,19 @@ The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards
 - Each revealed node gets a prize: money, power-up, upgrade, compound or special. Prizes are generated per player and hidden until the node is explored. Money is granted on exploration; the other prize kinds are placeholders until their systems exist.
 - Revealed/explored nodes and their prizes are saved with the player's progress.
 
-### 6.3 Example Tech Path
+### 6.3 Component Unlock Path
 ```
-Start: EE, CS, AP, Rotator, Atom Mirror, Storage, Output Beacon, Pattern Match
-  └─ Basic Production (2 tech points) → Reverser, EF, NF, Inventory Slots (+2), Container Capacity (+5)
-        └─ Advanced Synthesis (ruin at map edge + 4 points) → EH, Higher atom numbers (10–30)
-              └─ Complex Bonds (2 ruins + 8 points) → Bond strength 3–4 components
-                    └─ Target Synthesis (3 ruins + 12 points) → can make target compound
+Start: components without a specific unlock node, plus the preplaced EE + CS + AP + CON network
+  ├─ Electron Emitter Unlock → EE
+  ├─ Core Stabilizer Unlock → CS
+  └─ EE + CS prerequisites → Atom Producer Unlock → AP
+       ├─ Atom Accelerator Unlock → AA
+       │    └─ Enhancer Unlock → EH
+       └─ Atomic Fuser Unlock → FZ
+            └─ AA + FZ prerequisites → Compound Fuser Unlock → CF
 ```
+
+The starter network is already placed; unlocks govern additional placement. EF, NF, Reverser and other components without a specific unlock node remain available at start in the current progression model.
 
 ### 6.4 Development Debug
 In the **Development** environment the Tech page shows a **Playergod** button that unlocks and maxes every tech node for free (repeatable nodes go to their maximum level; nodes without a maximum reach at least level 1). It is a development-only cheat and is never shown in Production.
@@ -738,6 +745,7 @@ No separate backend API needed for MVP — Blazor Server hosts game logic on the
 - **Autosave** every 10 seconds and on graceful server shutdown; each player has one save.
 - **Resume:** when a player connects, their session is restored from the save; a player with no save starts with the starter network.
 - Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), money, research atoms and tech-tree state. In-flight production buffers are not restored yet, so components restart idle.
+- Restore validates canonical component port/connector metadata and the complete connector network before changing live state. A malformed or incompatible save is rejected and the current game remains unchanged.
 - **Storage: server file system** at `saves/{userId}.json` under the Web content root (Blazor Server persists save files server-side), written atomically. Manual save/load slots and export/import are not implemented yet.
 - The sidebar footer shows a live persistence indicator (`Saving…` / `Loading…`) and the time of the last save (plus when the save was last loaded).
 
@@ -940,7 +948,7 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 2. **M2 — MediatR wiring & grid placement (Blazor UI, Canvas 2D):** Register `IMediator` in Web. All user actions (place, rotate, connect) dispatched as MediatR commands to Application handlers. Blazor Server infinite/procedural grid view, place all component types, rotate components. Canvas 2D rendering with image assets. Web.Tests cover placement interactions and MediatR dispatch.
 3. **M3 — Inventory & Containers:** Implement player inventory with 10 slots, container system (holds same-type atoms, capacity 10, upgradeable via tech tree), container input/output ports, full indicator when at capacity. Core.Tests cover container logic (capacity, type enforcement, full state).
 4. **M4 — Money & Selling:** Implement money system with atom money formula (X × sum of electrons × count of 4s), compound money formula with bond multiplier, selling items for money, money balance tracking. Core.Tests cover money calculation logic.
-5. **M5 — Production components (EE, CS, AP):** Implement Electron Emitter (x electrons/second, 4 outputs), Core Stabilizer (element X/second, 2 outputs), Atom Producer (1–4 EE + 1 CS input, probability-based electron attachment). Application.Tests cover production logic and AP probability distribution.
+5. **M5 — Production components (EE, CS, AP):** Implement Electron Emitter (upgrade-level charge cap, 4 outputs), Core Stabilizer (element X/second, 1 configurable output), Atom Producer (1 EE + 1 CS input, probability-based electron attachment). Application.Tests cover production logic and AP probability distribution.
 6. **M6 — Server-side game tick loop:** Implement the hosted production loop that advances `Processing` components, production timers, and component state transitions. Application.Tests cover tick simulation.
 7. **M7 — Filter components (EF, NF):** Implement Electron Filter (per-side electron conditions → success/fail branch) and Nucleus Filter (nucleus number match → success/fail branch). Application.Tests cover filter routing logic.
 8. **M8 — Enhancer component (EH):** Implement Electron Enhancer (consumes 10× X(A,0,0,0), outputs X(A+1,0,0,0), failure logic with lowest A + 1, 4-electron cap). Application.Tests cover enhancer transformation logic.
@@ -1152,6 +1160,7 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 - A blueprint stores every selected component's **type, rotation, port layout and user configuration/upgrades** (Core Stabilizer nucleus and output side, filter conditions and time reduction, Atom Accelerator time reduction, Rotator direction, Electron Emitter upgrade level), plus every connection whose **both endpoints** are selected.
 - Runtime state, buffers, stored container contents and the lock flag are **not** saved.
 - Blueprints are stored per player on the server file system (`blueprints/{userId}.json`) and survive restarts.
+- Loading validates component port/connector metadata and the connector network against the normal connection rules. A malformed blueprint is skipped without affecting other saved blueprints.
 
 ### 24.2 Toolbox
 - The toolbox has a **Blueprints** section listing every saved blueprint with its component and connection counts.

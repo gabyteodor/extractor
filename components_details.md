@@ -6,20 +6,20 @@ UI = what it should look, what can be changed by the user
 
 Production (GAME_SPEC.md §4.2)
 Component	ID	Description
-Electron Emitter	EE	Produces electrons per second (4 electron outputs; no inputs)
+Electron Emitter	EE	Supplies its upgrade level as an electron charge cap to connected Atom Producers (4 outputs; no inputs or movable electron items)
 UPG=>16 levels, starts at lvl 1. Cost 10 per level. However this is not a general upgrade, each instance needs its own upgrade.
-TT=>no techtree
-UI=>current e/s
+TT=>ee_unlock
+UI=>current charge cap
 
 Core Stabilizer	CS	Produces element X per second (1 element-X output on a configurable side; no inputs)
 UPG=>99 levels, starts at lvl 1. Cost (10*lvl)^2 per level. This is a general upgrade
-TT=>none
+TT=>cs_unlock
 UI=>current X. For change: A dropdown to select current X. The output side (only 1 output allowed) is chosen directly on the grid by clicking one of the 4 sides while no connector is attached; once connected the side is locked.
 
-Atom Producer	AP	Combines EE and CS inputs into atoms (1–4 EE + 1 CS → 1 produced atom)
+Atom Producer	AP	Combines one EE charge cap and one CS nucleus into an atom with a randomized electron distribution
 UPG=>none
-TT=>change the odds
-UI=>current X and current e/s
+TT=>ap_unlock; the probability distribution is fixed and not configurable
+UI=>current X and current maximum electron charge
 
 Atom Accelerator	AA	Slams 2 same-type atoms together to create a heavier atom (nucleus X→2X, electrons preserved)
 This is a timed operation. each slam takes 10s

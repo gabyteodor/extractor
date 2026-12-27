@@ -69,7 +69,7 @@ public class PasteComponentsHandler : IRequestHandler<PasteComponentsCommand, Pa
 
     /// <summary>
     /// Validates every target cell, places fresh component copies, then
-    /// re-routes the copied connectors between them.
+    /// re-routes the copied connectors between them. Successful pastes raise Changed once.
     /// </summary>
     /// <param name="request">The paste request.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -174,6 +174,7 @@ public class PasteComponentsHandler : IRequestHandler<PasteComponentsCommand, Pa
 
         // Restores tech-derived capacity and processing time on the new instances.
         _gameState.ApplyPurchasedTechEffects();
+        _gameState.NotifyChanged();
         return Task.FromResult(new PasteComponentsResponse(true, placed.Count, added.Count));
     }
 

@@ -41,7 +41,7 @@ public class RemoveConnectorHandler : IRequestHandler<RemoveConnectorCommand, Re
     }
 
     /// <summary>
-    /// Removes the connector matching both endpoints.
+    /// Removes the connector matching both endpoints and raises Changed on success.
     /// </summary>
     /// <param name="request">The removal request.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -60,6 +60,7 @@ public class RemoveConnectorHandler : IRequestHandler<RemoveConnectorCommand, Re
         }
 
         _gameState.RemoveConnector(connector);
+        _gameState.NotifyChanged();
         return Task.FromResult(new RemoveConnectorResponse(true));
     }
 }

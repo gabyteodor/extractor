@@ -92,8 +92,8 @@ public class GameStatePersistenceTests
         {
             GridComponents =
             {
-                new GameSaveData.ComponentData { TypeId = "EE", X = 5, Y = 5 },
-                new GameSaveData.ComponentData { TypeId = "EE", X = 5, Y = 5 }
+                SavedComponent(new ElectronEmitter((5, 5))),
+                SavedComponent(new ElectronEmitter((5, 5)))
             }
         };
 
@@ -160,7 +160,10 @@ public class GameStatePersistenceTests
         {
             GridComponents =
             {
-                new GameSaveData.ComponentData { TypeId = "PM", X = 0, Y = 0 }
+                SavedComponent(new PatternMatch((0, 0))),
+                SavedComponent(new MatterContainer((2, 0))),
+                SavedComponent(new MatterContainer((0, 2))),
+                SavedComponent(new MatterContainer((0, -2)))
             },
             Connectors =
             {
@@ -185,7 +188,10 @@ public class GameStatePersistenceTests
         {
             GridComponents =
             {
-                new GameSaveData.ComponentData { TypeId = "PM", X = 0, Y = 0 }
+                SavedComponent(new PatternMatch((0, 0))),
+                SavedComponent(new MatterContainer((2, 0))),
+                SavedComponent(new MatterContainer((0, 2))),
+                SavedComponent(new MatterContainer((0, -2)))
             },
             Connectors =
             {
@@ -201,6 +207,114 @@ public class GameStatePersistenceTests
         Assert.That(state.Connectors[0].OutputIndex, Is.EqualTo(1));
         Assert.That(state.Connectors[1].OutputIndex, Is.EqualTo(0));
     }
+
+    [Test]
+    public void TryRestoreSave_LegacyLockedRootUnlocks_RemainVisible()
+    {
+        var save = new GameSaveData
+        {
+            TechNodes =
+            {
+                new GameSaveData.TechNodeData { Id = "ee_unlock", IsUnlocked = false },
+                new GameSaveData.TechNodeData { Id = "cs_unlock", IsUnlocked = false }
+            }
+        };
+        var state = new GameStateService();
+
+        var result = state.TryRestoreSave(save);
+
+        Assert.That(result, Is.True);
+        Assert.That(state.TechTree.GetNode("ee_unlock")!.IsUnlocked, Is.True);
+        Assert.That(state.TechTree.GetNode("cs_unlock")!.IsUnlocked, Is.True);
+    }
+
+    [Test]
+    public void TryRestoreSave_InvalidConnectorSide_LeavesStateUnchanged()
+    {
+        var save = CreateValidConnectorSave();
+        save.Connectors[0].FromSide = 99;
+
+        AssertRestoreRejectedLeavesStateUnchanged(save);
+    }
+
+    [Test]
+    public void TryRestoreSave_MissingConnectorEndpoint_LeavesStateUnchanged()
+    {
+        var save = CreateValidConnectorSave();
+        save.Connectors[0].ToX = 9;
+
+        AssertRestoreRejectedLeavesStateUnchanged(save);
+    }
+
+    [Test]
+    public void TryRestoreSave_ConnectorThroughComponent_LeavesStateUnchanged()
+    {
+        var save = CreateValidConnectorSave();
+        save.GridComponents.Add(SavedComponent(new MatterContainer((1, 0))));
+
+        AssertRestoreRejectedLeavesStateUnchanged(save);
+    }
+
+    [Test]
+    public void TryRestoreSave_DuplicateConnector_LeavesStateUnchanged()
+    {
+        var save = CreateValidConnectorSave();
+        save.Connectors.Add(save.Connectors[0]);
+
+        AssertRestoreRejectedLeavesStateUnchanged(save);
+    }
+
+    [Test]
+    public void TryRestoreSave_IncompatibleConnector_LeavesStateUnchanged()
+    {
+        var save = CreateValidConnectorSave();
+        var stabilizer = new CoreStabilizer((0, 0));
+        stabilizer.SetOutputSide(PortSide.Right);
+        save.GridComponents[0] = SavedComponent(stabilizer);
+
+        AssertRestoreRejectedLeavesStateUnchanged(save);
+    }
+
+    [Test]
+    public void TryRestoreSave_InvalidOutputRole_LeavesStateUnchanged()
+    {
+        var save = CreateValidConnectorSave();
+        save.Connectors[0].OutputIndex = 99;
+
+        AssertRestoreRejectedLeavesStateUnchanged(save);
+    }
+
+    private static GameSaveData CreateValidConnectorSave()
+    {
+        var save = new GameSaveData
+        {
+            GridComponents =
+            {
+                SavedComponent(new AtomProducer((0, 0))),
+                SavedComponent(new MatterContainer((2, 0)))
+            }
+        };
+        save.Connectors.Add(GameSaveSerializer.CaptureConnector(new Connector(
+            (0, 0), PortSide.Right, (2, 0), PortSide.Left, new[] { (1, 0) }, 0)));
+        return save;
+    }
+
+    private static void AssertRestoreRejectedLeavesStateUnchanged(GameSaveData save)
+    {
+        var state = new GameStateService(includeStarterNetwork: true) { Money = 99 };
+        var gridCount = state.Grid.Count;
+        var connectorCount = state.Connectors.Count;
+
+        var result = state.TryRestoreSave(save);
+
+        Assert.That(result, Is.False);
+        Assert.That(state.Money, Is.EqualTo(99));
+        Assert.That(state.Grid.Count, Is.EqualTo(gridCount));
+        Assert.That(state.Connectors, Has.Count.EqualTo(connectorCount));
+    }
+
+    private static GameSaveData.ComponentData SavedComponent(Component component) =>
+        GameSaveSerializer.CaptureComponent(component);
 
     private static GameSaveData.ConnectorData SavedConnector(
         int fromX, int fromY, PortSide fromSide,
@@ -239,9 +353,6 @@ public class GameStatePersistenceTests
         container.TryAdd(new Compound(new Atom(1, 2, 3, 4, 17)));
         container.TryAdd(new Compound(new Atom(0, 1, 0, 1, 8)));
         state.Grid.TryPlace(container);
-
-        state.AddConnector(new Connector(
-            (0, 0), PortSide.Right, (-3, 0), PortSide.Left, new[] { (1, 0), (2, 0) }));
 
         var inventoryContainer = new MatterContainer((0, 0), capacity: 50);
         inventoryContainer.TryAdd(new Compound(new Atom(2, 0, 0, 0, 6)));

@@ -149,11 +149,11 @@ public class BlueprintFileStoreTests
     {
         var blueprint = new Blueprint(
             "Connected",
-            new[] { Capture(new ElectronEmitter((0, 0)), 0, 0), Capture(new AtomProducer((1, 0)), 1, 0) },
+            new[] { Capture(new ElectronEmitter((0, 0)), 0, 0), Capture(new AtomProducer((2, 0)), 2, 0) },
             new[]
             {
-                new BlueprintConnector(0, 0, PortSide.Right, 1, 0, PortSide.Left,
-                    new[] { (1, 0), (2, 0) }, 1)
+                new BlueprintConnector(0, 0, PortSide.Right, 2, 0, PortSide.Left,
+                    new[] { (1, 0) }, 1)
             });
 
         Assert.That(BlueprintFileStore.Save(new[] { blueprint }, _path), Is.True);
@@ -162,10 +162,10 @@ public class BlueprintFileStoreTests
         Assert.That(connector.FromOffsetX, Is.EqualTo(0));
         Assert.That(connector.FromOffsetY, Is.EqualTo(0));
         Assert.That(connector.FromSide, Is.EqualTo(PortSide.Right));
-        Assert.That(connector.ToOffsetX, Is.EqualTo(1));
+        Assert.That(connector.ToOffsetX, Is.EqualTo(2));
         Assert.That(connector.ToOffsetY, Is.EqualTo(0));
         Assert.That(connector.ToSide, Is.EqualTo(PortSide.Left));
-        Assert.That(connector.Cells, Is.EqualTo(new[] { (1, 0), (2, 0) }));
+        Assert.That(connector.Cells, Is.EqualTo(new[] { (1, 0) }));
         Assert.That(connector.OutputIndex, Is.EqualTo(1));
     }
 
@@ -201,7 +201,7 @@ public class BlueprintFileStoreTests
             {
               "blueprints": [
                 { "name": "Bad", "components": [ { "typeId": "NOPE" } ] },
-                { "name": "Good", "components": [ { "typeId": "EE" } ] }
+                { "name": "Good", "components": [ { "typeId": "EE", "maxConnectors": 4, "outputs": { "top": 1, "right": 1, "bottom": 1, "left": 1 } } ] }
               ]
             }
             """);
@@ -210,5 +210,47 @@ public class BlueprintFileStoreTests
 
         Assert.That(loaded.Select(blueprint => blueprint.Name), Is.EqualTo(new[] { "Good" }));
         Assert.That(loaded[0].Components[0].Template, Is.InstanceOf<ElectronEmitter>());
+    }
+
+    [Test]
+    public void Load_TamperedConnectorLimit_SkipsThatBlueprint()
+    {
+        File.WriteAllText(_path, """
+            {
+              "blueprints": [
+                {
+                  "name": "Bad",
+                  "components": [
+                    {
+                      "typeId": "CON",
+                      "maxConnectors": 99,
+                      "inputs": { "top": 1, "right": 1, "bottom": 1, "left": 1 },
+                      "outputs": { "top": 1, "right": 1, "bottom": 1, "left": 1 }
+                    }
+                  ]
+                }
+              ]
+            }
+            """);
+
+        Assert.That(BlueprintFileStore.Load(_path), Is.Empty);
+    }
+
+    [Test]
+    public void Load_IncompatibleConnectorNetwork_SkipsThatBlueprint()
+    {
+        var blueprint = new Blueprint(
+            "Bad",
+            new[]
+            {
+                Capture(new ElectronEmitter((0, 0))),
+                Capture(new MatterContainer((1, 0)), 1, 0)
+            },
+            new[] { new BlueprintConnector(0, 0, PortSide.Right, 1, 0, PortSide.Left) });
+        Assert.That(BlueprintFileStore.Save(new[] { blueprint }, _path), Is.True);
+
+        var loaded = BlueprintFileStore.Load(_path);
+
+        Assert.That(loaded, Is.Empty);
     }
 }
