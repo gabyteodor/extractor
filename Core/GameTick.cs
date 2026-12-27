@@ -64,7 +64,7 @@ public class GameTick
             throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
         var byPosition = _components.ToDictionary(component => component.Position);
         ComponentsProcessed = _components.Count(component =>
-            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or AtomColliderComponent or EnhancerComponent or LinkEnhancer or CompoundEnricher or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent);
+            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or AtomColliderComponent or EnhancerComponent or LinkEnhancer or CompoundEnricher or CompoundEnhancer or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent);
         AtomsProduced = 0;
         _transferredByConnector.Clear();
 
@@ -507,6 +507,34 @@ public class GameTick
                 transferred += RouteMatterOutput(outputs[1], splitter.TryTakeSecondOutput, byPosition);
         }
 
+        // Compound Enhancer: pull atoms from producers, process atoms with compounds, then route the result.
+        foreach (var enhancer in _components.OfType<CompoundEnhancer>())
+        {
+            foreach (var connector in _connectors.Where(c => c.To == enhancer.Position))
+            {
+                if (!enhancer.HasInputRoom) break;
+                if (!byPosition.TryGetValue(connector.From, out var source)) continue;
+                if (source is not AtomProducer producer) continue;
+
+                var matter = producer.TakeOutput();
+                if (matter is null) continue;
+
+                enhancer.EnqueueInput(matter);
+                RecordTransfer(connector);
+                transferred++;
+            }
+            enhancer.Update(elapsedSeconds);
+        }
+
+        foreach (var enhancer in _components.OfType<CompoundEnhancer>())
+        {
+            foreach (var connector in _connectors.Where(c => c.From == enhancer.Position))
+            {
+                if (byPosition.TryGetValue(connector.To, out var target))
+                    transferred += RouteCompoundOutput(target, enhancer.TryTakeOutput, connector);
+            }
+        }
+
         // Pattern Match: route queued results. Output connectors are ordered fail, success, win.
         foreach (var pattern in _components.OfType<PatternMatch>())
         {
@@ -660,6 +688,7 @@ public class GameTick
         CompoundFilterComponent filter => filter.PendingCount == 0,
         LinkEnhancer enhancer => enhancer.IsIdle,
         CompoundEnricher enricher => enricher.IsIdle,
+        CompoundEnhancer enhancer => enhancer.HasInputRoom,
         PatternMatch => true,
         _ => false
     };
@@ -681,6 +710,9 @@ public class GameTick
                 return true;
             case CompoundEnricher enricher:
                 enricher.EnqueueInput(matter);
+                return true;
+            case CompoundEnhancer enhancer:
+                enhancer.EnqueueInput(matter);
                 return true;
             case PatternMatch pattern:
                 pattern.Accept(matter, _winCompound);
@@ -707,6 +739,9 @@ public class GameTick
             case CompoundEnricher enricher:
                 enricher.TryTakeOutput(out matter);
                 break;
+            case CompoundEnhancer enhancer:
+                enhancer.TryTakeOutput(out matter);
+                break;
         }
         return matter;
     }
@@ -719,6 +754,7 @@ public class GameTick
         CompoundFilterComponent filter => filter.PendingCount == 0,
         LinkEnhancer enhancer => enhancer.IsIdle,
         CompoundEnricher enricher => enricher.IsIdle,
+        CompoundEnhancer enhancer => enhancer.HasInputRoom,
         PatternMatch => true,
         AtomAcceleratorComponent accelerator => accelerator.IsIdle,
         AtomColliderComponent collider => collider.IsIdle,
@@ -752,6 +788,9 @@ public class GameTick
                 return true;
             case CompoundEnricher enricher:
                 enricher.EnqueueInput(matter);
+                return true;
+            case CompoundEnhancer enhancer:
+                enhancer.EnqueueInput(matter);
                 return true;
             case PatternMatch pattern:
                 pattern.Accept(matter, _winCompound);

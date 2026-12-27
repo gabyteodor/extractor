@@ -18,7 +18,7 @@ public class ComponentCatalogTests
         {
             "EE", "CS", "AP", "AA", "AC",
             "EF", "NF", "CNF", "CLF", "CCF", "CBF", "CSF", "IF",
-            "EH", "LE", "CE",
+            "EH", "LE", "CE", "CH",
             "FZ", "CF", "ROT", "MIR", "REV", "PM", "SPL",
             "CON"
         };
@@ -36,6 +36,14 @@ public class ComponentCatalogTests
         var production = ComponentCatalog.ByCategory(ComponentCategory.Production);
 
         Assert.That(production.Select(e => e.TypeId), Is.EqualTo(new[] { "EE", "CS", "AP", "AA", "AC", "CON" }));
+    }
+
+    [Test]
+    public void Catalog_ByCategory_Enhancer_ReturnsEnhancerComponents()
+    {
+        var enhancers = ComponentCatalog.ByCategory(ComponentCategory.Enhancer);
+
+        Assert.That(enhancers.Select(e => e.TypeId), Is.EqualTo(new[] { "EH", "LE", "CE", "CH" }));
     }
 
     [Test]

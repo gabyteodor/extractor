@@ -39,6 +39,7 @@ public static class ComponentFactory
             "EH" => new EnhancerComponent(position, rotation),
             "LE" => new LinkEnhancer(position, rotation),
             "CE" => new CompoundEnricher(position, rotation),
+            "CH" => new CompoundEnhancer(position, rotation),
             "FZ" => new AtomicFuser(position, rotation),
             "CF" => new CompoundFuser(position, rotation),
             "ROT" => new RotatorComponent(position, rotation),

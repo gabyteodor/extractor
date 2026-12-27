@@ -199,6 +199,42 @@ public class ProductionPanelTests
     }
 
     [Test]
+    public async Task ProductionPanel_CompoundEnhancer_RendersSummaryCurrentAndLastPreview()
+    {
+        var state = new GameStateService();
+        var enhancer = new CompoundEnhancer((0, 0));
+        var sourceCompound = new Compound("*-*");
+        sourceCompound.Atoms.Add(new PositionedAtom(new Atom(0, 1, 0, 0, 5), 0, 0));
+        sourceCompound.Atoms.Add(new PositionedAtom(new Atom(0, 3, 0, 1, 6), 1, 0));
+        sourceCompound.Bonds.Add(new CompoundBond((0, 0), (1, 0), 1));
+        enhancer.EnqueueInput(sourceCompound);
+        enhancer.EnqueueInput(new Atom(0, 0, 0, 3, 7));
+        enhancer.Update(CompoundEnhancer.BaseProcessingTimeSeconds);
+        enhancer.EnqueueInput(new Compound("*-*")
+        {
+            Atoms = new List<PositionedAtom>
+            {
+                new(new Atom(0, 1, 0, 0, 5), 0, 0),
+                new(new Atom(0, 3, 0, 1, 6), 1, 0)
+            },
+            Bonds = new List<CompoundBond> { new((0, 0), (1, 0), 1) }
+        });
+        enhancer.EnqueueInput(new Atom(0, 0, 0, 2, 9));
+        enhancer.Update(CompoundEnhancer.BaseProcessingTimeSeconds);
+        state.Grid.TryPlace(enhancer);
+
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Contain("Compound Enhancer"));
+        Assert.That(html, Does.Contain("Processing time"));
+        Assert.That(html, Does.Contain("1.00 s"));
+        Assert.That(html, Does.Contain("Current compound"));
+        Assert.That(html, Does.Contain("Compound with 2 atoms and 1 bond."));
+        Assert.That(html, Does.Contain("Last enhanced"));
+        Assert.That(html, Does.Contain("Compound with 3 atoms and 2 bonds."));
+    }
+
+    [Test]
     public async Task ProductionPanel_InertFilter_RendersRoutingDescription()
     {
         var state = new GameStateService();

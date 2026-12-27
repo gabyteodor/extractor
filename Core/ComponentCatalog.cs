@@ -74,6 +74,9 @@ public static class ComponentCatalog
         new("CE", "Compound Enricher", ComponentCategory.Enhancer, "🧬", null, availableAtStart: true,
             description: "Adds electrons to a random 0-electron side of a compound, with a chance to break it instead.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 2),
+        new("CH", "Compound Enhancer", ComponentCategory.Enhancer, "🧲", null, availableAtStart: true,
+            description: "Joins an atom with a compound on a random possible link. If no link is possible, the atom is dropped and the compound waits for a new atom.",
+            inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
 
         // Transformation (Spec 4.5 - 4.7)
         new("FZ", "Atomic Fuser", ComponentCategory.Transformation, "⚗️", "fz_unlock", availableAtStart: true,
