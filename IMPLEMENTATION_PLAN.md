@@ -21,6 +21,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 **1.3 Basic Component Anatomy (Spec: Section 4.1)**
 - Component data structure with typeId, tier, position, rotation, inputs, outputs
 - State machine: Idle | Processing | WaitingInput | WaitingOutput | Error
+- ✅ Implemented: per-component runtime processing log (timestamp + processed atom/compound) with a Production-panel log icon opening a centered popup.
 - **Deliverable**: Base Component class, rotation handling
 
 ### Phase 2: Production & Fusing (Weeks 4-6)

@@ -6,6 +6,10 @@
     <div class="production-header">
         <h2 id="production-title">Production</h2>
         <span class="production-live">● Live</span>
+        @if (SelectedComponent is not null)
+        {
+            <button type="button" class="production-log-button" title="View component log" aria-label="Component log" @onclick="OpenLog">📜 Log</button>
+        }
     </div>
 
     <select class="production-selector" value="@SelectedKey" @onchange="SelectComponent" aria-label="Inspect production component">
@@ -508,6 +512,44 @@
     }
 </section>
 
+@if (_logOpen)
+{
+    <div class="production-log-backdrop"
+         style="position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;"
+         role="dialog" aria-modal="true" aria-label="Component log"
+         @onclick="CloseLog">
+        <div class="production-log-modal" @onclick:stopPropagation="true">
+            <div class="production-log-header">
+                <span class="production-log-title">Component log</span>
+                <button type="button" class="production-log-close" @onclick="CloseLog">Close</button>
+            </div>
+            <div class="production-log-body">
+                @if (SelectedComponent is null || SelectedComponent.Log.Count == 0)
+                {
+                    <p class="production-empty">No log entries yet.</p>
+                }
+                else
+                {
+                    <ul class="production-log-list">
+                        @foreach (var entry in SelectedComponent.Log.AsEnumerable().Reverse())
+                        {
+                            <li class="production-log-entry">
+                                <span class="production-log-time">@entry.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</span>
+                                <span class="production-log-message">@entry.Message</span>
+                                @if (entry.Matter is not null)
+                                {
+                                    <CompoundView Compound="entry.Matter" AtomSize="32" BondLength="4" />
+                                    <span>@Notation(entry.Matter)</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     /// <summary>
     /// The grid position shared with the canvas selection.
@@ -522,6 +564,7 @@
     public EventCallback<(int X, int Y)?> SelectedPositionChanged { get; set; }
 
     private string? error;
+    private bool _logOpen;
 
     private IEnumerable<Component> InspectableComponents => GameState.Grid.Components
         .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or AtomColliderComponent or EnhancerComponent or LinkEnhancer or CompoundEnricher or CompoundEnhancer or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent or MatterContainer)
@@ -788,6 +831,10 @@
         var response = await Mediator.Send(new PurgeGridContainerCommand(position.X, position.Y));
         error = response.Error;
     }
+
+    private void OpenLog() => _logOpen = true;
+
+    private void CloseLog() => _logOpen = false;
 
     private void OnGameStateChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 

@@ -16,6 +16,8 @@ UPG=>99 levels, starts at lvl 1. Cost (10*lvl)^2 per level. This is a general up
 TT=>cs_unlock
 UI=>current X. For change: A dropdown to select current X. The output side (only 1 output allowed) is chosen directly on the grid by clicking one of the 4 sides while no connector is attached; once connected the side is locked.
 
+Every component keeps a runtime processing log of processed atoms/compounds with timestamps. The Production panel shows a 📜 Log icon for the selected component that opens this log in a centered popup.
+
 Atom Producer	AP	Combines one EE charge cap and one CS nucleus into an atom with a randomized electron distribution
 UPG=>none
 TT=>ap_unlock; the probability distribution is fixed and not configurable

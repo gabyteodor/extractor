@@ -311,6 +311,17 @@ public class ProductionPanelTests
         Assert.That(html, Does.Match(@"\d+s ago"));
     }
 
+    [Test]
+    public async Task ProductionPanel_SelectedComponent_RendersLogButton()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new RotatorComponent((0, 0)));
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Contain("production-log-button"));
+        Assert.That(html, Does.Contain("📜"));
+    }
+
     private static async Task<string> RenderPanel(GameStateService state, (int X, int Y)? selectedPosition = null)
     {
         var services = new ServiceCollection();

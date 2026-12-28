@@ -256,6 +256,8 @@ component {
 }
 ```
 
+Each placed component also keeps a runtime **processing log**: every processed atom/compound adds an entry with a UTC timestamp and what happened (including the atom/compound involved). The Production panel header shows a log icon for the selected component; clicking it opens that component's log in a centered popup on screen.
+
 ### 4.2 Production Components
 
 | Component | Role | Inputs | Outputs | Unlock |

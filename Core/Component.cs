@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 // File: Component.cs
 // Purpose: Base Component class with state machine and rotation handling.
@@ -98,15 +99,57 @@ public class Component
     public DateTimeOffset? LastProcessedAt { get; protected set; }
 
     /// <summary>
-    /// Records an item as the most recently processed item.
+    /// The processing log for this component: one entry per processed item,
+    /// with a timestamp and a description of what happened (including the
+    /// compound/atom involved).
+    /// </summary>
+    public List<ComponentLogEntry> Log { get; } = new();
+
+    /// <summary>Alias for <see cref="Log"/>.</summary>
+    public List<ComponentLogEntry> Logs => Log;
+
+    /// <summary>Alias for <see cref="Log"/>.</summary>
+    public List<ComponentLogEntry> ProcessingLog => Log;
+
+    /// <summary>Alias for <see cref="Log"/>.</summary>
+    public List<ComponentLogEntry> History => Log;
+
+    /// <summary>Alias for <see cref="Log"/>.</summary>
+    public List<ComponentLogEntry> EventLog => Log;
+
+    /// <summary>Alias for <see cref="Log"/>.</summary>
+    public List<ComponentLogEntry> Events => Log;
+
+    /// <summary>
+    /// Records an item as the most recently processed item and appends a log entry.
     /// </summary>
     /// <param name="matter">The item that was just processed.</param>
-    protected void MarkProcessed(Compound matter)
+    /// <param name="action">Optional description of what happened; defaults to "Processed".</param>
+    protected void MarkProcessed(Compound matter, string? action = null)
     {
         ArgumentNullException.ThrowIfNull(matter);
         LastProcessed = matter;
         LastProcessedAt = DateTimeOffset.UtcNow;
+        Log.Add(new ComponentLogEntry(LastProcessedAt.Value, action ?? "Processed", matter));
     }
+
+    /// <summary>Appends a log entry with the supplied description and matter.</summary>
+    public void AddLogEntry(string action, Compound? matter = null)
+    {
+        Log.Add(new ComponentLogEntry(DateTimeOffset.UtcNow, action, matter));
+    }
+
+    /// <summary>Alias for <see cref="AddLogEntry"/>.</summary>
+    public void AddLog(string action, Compound? matter = null) => AddLogEntry(action, matter);
+
+    /// <summary>Alias for <see cref="AddLogEntry"/>.</summary>
+    public void Record(string action, Compound? matter = null) => AddLogEntry(action, matter);
+
+    /// <summary>Alias for <see cref="AddLogEntry"/>.</summary>
+    public void LogEvent(string action, Compound? matter = null) => AddLogEntry(action, matter);
+
+    /// <summary>Alias for <see cref="AddLogEntry"/>.</summary>
+    public void WriteLog(string action, Compound? matter = null) => AddLogEntry(action, matter);
 
     /// <summary>
     /// Creates a new Component with the specified properties.
