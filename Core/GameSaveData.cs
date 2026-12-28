@@ -169,6 +169,9 @@ public sealed class GameSaveData
         /// <summary>Whether the player locked the component.</summary>
         public bool IsLocked { get; set; }
 
+        /// <summary>Money paid for the component; selling refunds this amount.</summary>
+        public double PurchasePrice { get; set; }
+
         /// <summary>Electron Emitter upgrade level.</summary>
         public int UpgradeLevel { get; set; } = 1;
 

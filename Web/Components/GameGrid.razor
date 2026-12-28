@@ -171,7 +171,7 @@
                 : SelectedTypeId is not null
                     ? $"Click a cell to place {ComponentCatalog.Find(SelectedTypeId)?.Name} · Esc or right-click to cancel"
                     : selectedInstance is not null
-                        ? "Drag to move · Delete to remove · Esc to deselect"
+                        ? "Drag to move · Delete to sell · Esc to deselect"
                         : copiedComponents is { Count: > 0 }
                             ? $"Clipboard: {copiedComponents.Count} component(s) and {copiedConnectors?.Count ?? 0} connection(s) · Ctrl+V to paste"
                             : "Drag to pan · wheel to zoom · click ports to connect · right-click a line to remove";
@@ -609,8 +609,9 @@
     }
 
     /// <summary>
-    /// Deletes every component in the current area selection (and their connections)
-    /// from the grid, then refreshes the canvas and clears the selection.
+    /// Sells every unlocked component in the current area selection (and removes
+    /// their connections) from the grid, refunding 100% of their purchase prices,
+    /// then refreshes the canvas and clears the selection.
     /// </summary>
     [JSInvokable]
     public async Task DeleteAllSelected()
@@ -622,16 +623,11 @@
         selectedConnectors.Clear();
         selectedConnector = null;
 
-        foreach (var (x, y) in positions)
-        {
-            // Locked components are never deleted, even during a bulk delete.
-            var component = GameState.Grid.GetAt(x, y);
-            if (component is not null && component.IsLocked) continue;
-
-            GameState.Grid.RemoveAt(x, y);
-            GameState.NotifyComponentRemoved(x, y);
-            GameState.RemoveConnectorsTouching(x, y);
-        }
+        // Locked components are never sold, even during a bulk sale.
+        GameState.TrySellGridComponents(positions, out var soldCount, out var moneyEarned, out _);
+        notice = soldCount > 0 && moneyEarned > 0
+            ? $"Sold {soldCount} component(s) for {moneyEarned:F0} money"
+            : null;
 
         await PushComponents();
         await PushConnectors();
@@ -766,7 +762,9 @@
         if (response.Success)
         {
             selectedInstance = null;
-            notice = null;
+            notice = response.MoneyEarned > 0
+                ? $"Sold component for {response.MoneyEarned:F0} money"
+                : null;
             await PushComponents();
             await PushConnectors();
             await PushInstance();

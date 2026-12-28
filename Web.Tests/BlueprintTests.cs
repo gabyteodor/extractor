@@ -24,6 +24,7 @@ public class BlueprintTests
 
     private static GameGrid CreateGrid(GameStateService state, BlueprintLibrary library)
     {
+        state.Money = 10_000_000;
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(state);

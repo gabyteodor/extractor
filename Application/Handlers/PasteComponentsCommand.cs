@@ -3,6 +3,7 @@
 // Spec: Section 14 - user actions dispatched as commands
 // Part of: Elemental Synthesis - Game Specification
 
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -48,7 +49,12 @@ public record PasteComponentsCommand(
 /// Response for pasting a clipboard.
 /// </summary>
 public record PasteComponentsResponse(
-    bool Success, int PastedComponents = 0, int PastedConnectors = 0, string? Error = null);
+    bool Success,
+    int PastedComponents = 0,
+    int PastedConnectors = 0,
+    string? Error = null,
+    double Cost = 0,
+    double RemainingMoney = 0);
 
 /// <summary>
 /// Handler for PasteComponentsCommand. Pastes all-or-nothing: every component
@@ -105,10 +111,36 @@ public class PasteComponentsHandler : IRequestHandler<PasteComponentsCommand, Pa
             targets.Add((position, item));
         }
 
+        // Price every pasted instance in order so multiples of the same type
+        // increase in cost just like placing them one by one.
+        var plannedCosts = new Dictionary<(int X, int Y), double>();
+        var instanceCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var totalCost = 0d;
+        foreach (var (position, item) in targets)
+        {
+            var typeId = item.Template.TypeId;
+            if (!instanceCounts.TryGetValue(typeId, out var existingCount))
+            {
+                existingCount = _gameState.GetComponentInstanceCount(typeId);
+            }
+
+            var unitCost = ComponentCostCalculator.CalculateCost(typeId, existingCount);
+            instanceCounts[typeId] = existingCount + 1;
+            plannedCosts[position] = unitCost;
+            totalCost += unitCost;
+        }
+
+        if (_gameState.Money < totalCost)
+        {
+            return Failure(
+                $"Not enough money. Need {totalCost:F0} to paste; balance is {_gameState.Money:F0}.");
+        }
+
         var placed = new List<Component>();
         foreach (var (position, item) in targets)
         {
             var component = ComponentCloner.CreateFreshCopy(item.Template, position);
+            component.PurchasePrice = plannedCosts[position];
             if (!_gameState.Grid.TryPlace(component))
             {
                 Rollback(placed, new List<Connector>());
@@ -174,8 +206,10 @@ public class PasteComponentsHandler : IRequestHandler<PasteComponentsCommand, Pa
 
         // Restores tech-derived capacity and processing time on the new instances.
         _gameState.ApplyPurchasedTechEffects();
+        _gameState.Money -= totalCost;
         _gameState.NotifyChanged();
-        return Task.FromResult(new PasteComponentsResponse(true, placed.Count, added.Count));
+        return Task.FromResult(new PasteComponentsResponse(
+            true, placed.Count, added.Count, null, totalCost, _gameState.Money));
     }
 
     private void Rollback(List<Component> placed, List<Connector> connectors)

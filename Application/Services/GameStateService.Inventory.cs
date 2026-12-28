@@ -272,7 +272,7 @@ public partial class GameStateService
 
     /// <summary>
     /// Sells every atom and compound in an inventory container, consuming the
-    /// container and its contents without adding a separate component resale value.
+    /// container and its contents and refunding the container's full purchase price.
     /// </summary>
     public bool TrySellContainer(int slotIndex, out double moneyEarned, out string? error)
     {
@@ -303,13 +303,15 @@ public partial class GameStateService
 
             var baseMoney = AtomMoneyCalculator.CalculateMoney(container);
             var rewards = PowerUpRecipes.Evaluate(container);
-            var saleMoney = baseMoney * GetSaleBonusMultiplierLocked();
+            var refund = ComponentCostCalculator.GetRefund(container);
+            var saleMoney = baseMoney * GetSaleBonusMultiplierLocked() + refund;
             if (!Inventory.TryRemoveAt(slotIndex, out _))
             {
                 error = "The inventory slot changed before the container could be sold";
                 return false;
             }
 
+            NotifyInventoryComponentRemoved(slotIndex);
             Money += saleMoney;
             moneyEarned = saleMoney;
             grantedPowerUps = rewards;

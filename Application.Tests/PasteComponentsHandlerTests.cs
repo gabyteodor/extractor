@@ -20,7 +20,7 @@ public class PasteComponentsHandlerTests
     /// </summary>
     private static GameStateService StateWithSourceNetwork()
     {
-        var state = new GameStateService();
+        var state = new GameStateService { Money = 10_000_000 };
         state.Grid.TryPlace(new AtomProducer((0, 0)));
         state.Grid.TryPlace(new MatterContainer((1, 0)));
         state.AddConnector(new Connector((0, 0), PortSide.Right, (1, 0), PortSide.Left,
@@ -67,7 +67,7 @@ public class PasteComponentsHandlerTests
     [Test]
     public async Task PasteComponentsHandler_ClipboardConnector_PreservesOutputRoleAndOrder()
     {
-        var state = new GameStateService();
+        var state = new GameStateService { Money = 10_000_000 };
         var handler = new PasteComponentsHandler(state);
         var command = new PasteComponentsCommand(
             5, 5,
@@ -131,7 +131,7 @@ public class PasteComponentsHandlerTests
     [Test]
     public async Task PasteComponentsHandler_EmptyClipboard_ReturnsFailure()
     {
-        var state = new GameStateService();
+        var state = new GameStateService { Money = 10_000_000 };
         var handler = new PasteComponentsHandler(state);
 
         var response = await handler.Handle(new PasteComponentsCommand(
@@ -144,7 +144,7 @@ public class PasteComponentsHandlerTests
     [Test]
     public async Task PasteComponentsHandler_InvalidConnector_RollsBackEverything()
     {
-        var state = new GameStateService();
+        var state = new GameStateService { Money = 10_000_000 };
         state.Grid.TryPlace(new CoreStabilizer((0, 0)));
         state.Grid.TryPlace(new MatterContainer((1, 0)));
         var handler = new PasteComponentsHandler(state);
@@ -166,7 +166,7 @@ public class PasteComponentsHandlerTests
     [Test]
     public async Task PasteComponentsHandler_CoreStabilizer_CopiesConfiguration()
     {
-        var state = new GameStateService();
+        var state = new GameStateService { Money = 10_000_000 };
         var stabilizer = new CoreStabilizer((0, 0)) { ElementType = 5 };
         stabilizer.SetOutputSide(PortSide.Right);
         state.Grid.TryPlace(stabilizer);

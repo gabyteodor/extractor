@@ -195,7 +195,7 @@ public class ImplementedFeaturesTests
     [Test]
     public async Task PlaceComponentHandler_PlacedFilter_InheritsTechTimeReduction()
     {
-        var state = new GameStateService();
+        var state = new GameStateService { Money = 100000 };
         state.TechTree.GetNode("ef_time_reduction")!.CurrentLevel = 4;
         var handler = new PlaceComponentHandler(state);
 
@@ -208,7 +208,7 @@ public class ImplementedFeaturesTests
     [Test]
     public async Task PlaceComponentHandler_CompoundFilter_CreatesRuntimeComponent()
     {
-        var state = new GameStateService();
+        var state = new GameStateService { Money = 100000 };
         var handler = new PlaceComponentHandler(state);
 
         var response = await handler.Handle(new PlaceComponentCommand("CNF", 5, 5), CancellationToken.None);

@@ -103,6 +103,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - ✅ Implemented: move the grid selection to inventory and restore stored components. Restore reuses the original cell when free; otherwise it uses the first free cell and shows a warning with the location used. Connectors are not stored.
 - ✅ Implemented: purge a container's contents in one action from its grid inspector or the Inventory page; the container and its capacity stay.
 - ✅ Implemented: full-container storage enforces component locks and hides the inventory action for locked containers.
+- ✅ Implemented: component purchase costs (CS/AP/EE/CON 1000 + 100 per owned instance; others 10000 + 500 per owned instance) are charged on placement/paste/blueprint placement, shown in the Toolbox, and refunded at 100% on component sale.
 - **Deliverable**: Inventory system, component storage/retrieval
 
 **4.2 Money & Economy (Spec: Section 9)**

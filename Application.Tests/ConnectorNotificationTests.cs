@@ -80,7 +80,7 @@ public class ConnectorNotificationTests
     [Test]
     public async Task PasteComponentsHandler_Success_RaisesChangedOnce()
     {
-        var state = new GameStateService();
+        var state = new GameStateService { Money = 1_000_000 };
         var changed = CountChanges(state);
         var handler = new PasteComponentsHandler(state);
         var command = new PasteComponentsCommand(

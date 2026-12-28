@@ -89,6 +89,12 @@ public class Component
     public bool IsLocked { get; set; }
 
     /// <summary>
+    /// Money paid to acquire this component instance. Selling refunds 100% of
+    /// this amount. Starter and legacy components default to zero.
+    /// </summary>
+    public double PurchasePrice { get; set; }
+
+    /// <summary>
     /// Gets the last item processed by this component, when one exists.
     /// </summary>
     public Compound? LastProcessed { get; protected set; }

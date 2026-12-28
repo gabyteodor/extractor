@@ -19,7 +19,14 @@ public record PlaceComponentCommand(string TypeId, int X, int Y) : IRequest<Plac
 /// <summary>
 /// Response for placing a component.
 /// </summary>
-public record PlaceComponentResponse(bool Success, string TypeId, int X, int Y, string? Error = null);
+public record PlaceComponentResponse(
+    bool Success,
+    string TypeId,
+    int X,
+    int Y,
+    string? Error = null,
+    double Cost = 0,
+    double RemainingMoney = 0);
 
 /// <summary>
 /// Handler for PlaceComponentCommand.
@@ -64,15 +71,16 @@ public class PlaceComponentHandler : IRequestHandler<PlaceComponentCommand, Plac
                 $"Cell ({request.X}, {request.Y}) is crossed by a connector"));
         }
 
-        var component = ComponentFactory.Create(entry, (request.X, request.Y));
-
-        if (!_gameState.Grid.TryPlace(component))
+        if (!_gameState.TryPlacePurchasedComponent(
+                entry, (request.X, request.Y), out _, out var cost, out var purchaseError))
         {
-            return Task.FromResult(new PlaceComponentResponse(false, request.TypeId, request.X, request.Y,
-                $"Cell ({request.X}, {request.Y}) is already occupied"));
+            return Task.FromResult(new PlaceComponentResponse(
+                false, request.TypeId, request.X, request.Y, purchaseError, 0, _gameState.Money));
         }
 
         _gameState.ApplyPurchasedTechEffects();
-        return Task.FromResult(new PlaceComponentResponse(true, request.TypeId, request.X, request.Y));
+        _gameState.NotifyChanged();
+        return Task.FromResult(new PlaceComponentResponse(
+            true, request.TypeId, request.X, request.Y, null, cost, _gameState.Money));
     }
 }

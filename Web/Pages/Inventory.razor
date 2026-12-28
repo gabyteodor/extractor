@@ -10,7 +10,7 @@
 <div class="inventory-page">
     <div class="page-header">
         <h1><span class="page-icon">📦</span>Inventory</h1>
-        <p>Store components and containers, sell container contents, or restore them to your factory.</p>
+        <p>Store components and containers, sell them for money, or restore them to your factory.</p>
     </div>
 
     <div class="inventory-resources">
@@ -82,11 +82,12 @@
                 else if (component is not null)
                 {
                     var entry = ComponentCatalog.Find(component.TypeId);
+                    var componentRefund = GameState.CalculateComponentRefund(component);
                     <div class="inventory-container-title">
                         <span class="inventory-container-icon">@(entry?.Icon ?? "?")</span>
                         <div>
                             <h2>@(entry?.Name ?? component.TypeId)</h2>
-                            <p>Stored component</p>
+                            <p>Stored component · sell value @componentRefund.ToString("F0") money</p>
                         </div>
                     </div>
                 }
@@ -108,8 +109,7 @@
                         </button>
                         @if (component is MatterContainer storedContainer)
                         {
-                            var storedSaleValue = GameState.CalculateSaleProceeds(
-                                AtomMoneyCalculator.CalculateMoney(storedContainer));
+                            var storedSaleValue = GameState.CalculateContainerSaleValue(storedContainer);
                             <button class="inventory-sell" disabled="@busy"
                                     title="Permanently sell the container and all of its contents"
                                     @onclick="async () => await SellContainer(index)">
@@ -123,6 +123,15 @@
                                     Purge @storedContainer.Count item(s)
                                 </button>
                             }
+                        }
+                        else
+                        {
+                            var componentRefund = GameState.CalculateComponentRefund(component);
+                            <button class="inventory-sell" disabled="@busy"
+                                    title="Sell the stored component and get 100% of its purchase price back"
+                                    @onclick="async () => await SellComponent(index)">
+                                Sell for @componentRefund.ToString("F0")
+                            </button>
                         }
                     </div>
                 }
@@ -165,6 +174,18 @@
                 : string.Empty;
             operationResult = response.Success
                 ? $"Sold container contents for {response.MoneyEarned:F0} money. Balance: {response.RemainingMoney:F0}.{rewards}"
+                : response.Error;
+        });
+    }
+
+    private async Task SellComponent(int slotIndex)
+    {
+        await RunOperation(async () =>
+        {
+            var response = await Mediator.Send(new SellComponentCommand(slotIndex));
+            operationSucceeded = response.Success;
+            operationResult = response.Success
+                ? $"Sold component for {response.MoneyEarned:F0} money. Balance: {response.RemainingMoney:F0}."
                 : response.Error;
         });
     }

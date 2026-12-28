@@ -64,10 +64,10 @@ public class InventoryPageTests
     }
 
     [Test]
-    public async Task InventoryPage_StoredComponent_RendersRestoreAction()
+    public async Task InventoryPage_StoredComponent_RendersRestoreAndSellActions()
     {
         var state = new GameStateService();
-        state.Inventory.AddComponent(new ElectronEmitter((2, 3)));
+        state.Inventory.AddComponent(new ElectronEmitter((2, 3)) { PurchasePrice = 1100 });
 
         var html = await RenderPage(state);
 
@@ -76,7 +76,7 @@ public class InventoryPageTests
             Assert.That(html, Does.Contain("Electron Emitter"));
             Assert.That(html, Does.Contain("Stored component"));
             Assert.That(html, Does.Contain("Restore to grid"));
-            Assert.That(html, Does.Not.Contain("Sell for"));
+            Assert.That(html, Does.Contain("Sell for 1100"));
         });
     }
 

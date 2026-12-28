@@ -66,6 +66,7 @@
                             <span class="toolbox-icon">@entry.Icon</span>
                             <span class="toolbox-text">
                                 <span class="toolbox-name">@entry.Name</span>
+                                <span class="toolbox-cost">@GameState.GetComponentPurchaseCost(entry.TypeId).ToString("F0") money</span>
                                 @if (!unlocked)
                                 {
                                     <span class="toolbox-lock">&#128274; @lockReason</span>
@@ -117,6 +118,7 @@
     {
         BlueprintList = Blueprints.Blueprints;
         Blueprints.Changed += OnBlueprintsChanged;
+        if (GameState is not null) GameState.Changed += OnGameStateChanged;
     }
 
     private void OnBlueprintsChanged(object? sender, EventArgs args) =>
@@ -125,6 +127,9 @@
             BlueprintList = Blueprints.Blueprints;
             StateHasChanged();
         });
+
+    private void OnGameStateChanged(object? sender, EventArgs args) =>
+        _ = InvokeAsync(StateHasChanged);
 
     private Task Select(ComponentCatalogEntry entry)
     {
@@ -137,5 +142,9 @@
         return BlueprintSelected.InvokeAsync(next);
     }
 
-    public void Dispose() => Blueprints.Changed -= OnBlueprintsChanged;
+    public void Dispose()
+    {
+        Blueprints.Changed -= OnBlueprintsChanged;
+        if (GameState is not null) GameState.Changed -= OnGameStateChanged;
+    }
 }

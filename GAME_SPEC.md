@@ -665,12 +665,33 @@ For compounds with more than two atoms, the money value generalizes by summing a
 - Active power-up sale bonuses apply to **all** sale paths (container sales, atom sales and compound sales): Useless adds +25% and Market Boom adds +25%. The two bonuses stack additively (both active = +50% total, multiplier 1.5). The Inventory page shows the boosted sale value and active bonus.
 - Container sales also grant every matching container-sale power-up recipe reward (Section 26.4).
 
-### 9.4 Money Usage
-Money is used for **upgrades and research**:
+### 9.4 Component Costs
+Placing a new component instance costs money:
+- **CS, AP, EE, CON:** `1000 + existing instance count × 100`
+- **All other components:** `10000 + existing instance count × 500`
+
+The instance count includes every owned instance of that component type on the
+grid and in inventory, including the preplaced starter components. The cost is
+charged when a component is placed from the toolbox, pasted, or placed from a
+blueprint; restoring a stored component does not charge again. A purchase fails
+without changing the balance or grid when the player cannot afford the cost.
+
+Selling a component (deleting it from the grid, bulk-selling a selection, or
+selling a stored component from the Inventory page) refunds **100% of its
+recorded purchase price**. Starter, legacy and manually created instances
+without a recorded price refund the first-instance price for their type
+(containers sold from inventory refund only their recorded price alongside
+their contents value). Sale bonuses on atom/compound values do not multiply the
+component refund. Selling also removes attached connectors and cancels targeted
+power-up effects on the sold component.
+
+### 9.5 Money Usage
+Money is used for **upgrades, research, and components**:
 - Tech tree unlocks may require both **tech points** and **money**.
 - Inventory slot upgrades require money.
 - Container capacity upgrades require money.
 - Other component capacity or speed upgrades may require money.
+- Buying component instances uses the costs in Section 9.4.
 
 ---
 

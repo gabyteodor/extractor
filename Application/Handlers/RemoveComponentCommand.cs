@@ -16,9 +16,14 @@ namespace ElementalSynthesis.Application.Handlers;
 public record RemoveComponentCommand(int X, int Y) : IRequest<RemoveComponentResponse>;
 
 /// <summary>
-/// Response for deleting a component.
+/// Response for deleting/selling a component.
 /// </summary>
-public record RemoveComponentResponse(bool Success, string? Error = null, int RemovedConnectors = 0);
+public record RemoveComponentResponse(
+    bool Success,
+    string? Error = null,
+    int RemovedConnectors = 0,
+    double MoneyEarned = 0,
+    double RemainingMoney = 0);
 
 /// <summary>
 /// Handler for RemoveComponentCommand.
@@ -37,29 +42,22 @@ public class RemoveComponentHandler : IRequestHandler<RemoveComponentCommand, Re
     }
 
     /// <summary>
-    /// Removes the component and every connector attached to it, then raises Changed.
+    /// Sells the component, refunding its purchase price and removing every
+    /// connector attached to it, then raises Changed.
     /// </summary>
     /// <param name="request">The removal request.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The removal result.</returns>
+    /// <returns>The removal result, including the refund.</returns>
     public Task<RemoveComponentResponse> Handle(RemoveComponentCommand request, CancellationToken cancellationToken)
     {
-        var component = _gameState.Grid.GetAt(request.X, request.Y);
-        if (component is null)
+        var success = _gameState.TrySellGridComponent(
+            (request.X, request.Y), out var moneyEarned, out var removed, out var error);
+        if (!success)
         {
-            return Task.FromResult(new RemoveComponentResponse(false, $"No component at ({request.X}, {request.Y})"));
+            return Task.FromResult(new RemoveComponentResponse(false, error, 0, 0, _gameState.Money));
         }
 
-        if (component.IsLocked)
-        {
-            return Task.FromResult(new RemoveComponentResponse(false, $"Component at ({request.X}, {request.Y}) is locked"));
-        }
-
-        _gameState.Grid.RemoveAt(request.X, request.Y);
-        _gameState.NotifyComponentRemoved(request.X, request.Y);
-        var removed = _gameState.RemoveConnectorsTouching(request.X, request.Y);
-        _gameState.NotifyChanged();
-
-        return Task.FromResult(new RemoveComponentResponse(true, null, removed));
+        return Task.FromResult(new RemoveComponentResponse(
+            true, null, removed, moneyEarned, _gameState.Money));
     }
 }

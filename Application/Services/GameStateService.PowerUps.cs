@@ -265,6 +265,17 @@ public partial class GameStateService
         }
     }
 
+    /// <summary>Cancels targeted effects whose stored component was sold from inventory.</summary>
+    public void NotifyInventoryComponentRemoved(int slotIndex)
+    {
+        lock (_syncRoot)
+        {
+            PowerUps.Active.RemoveAll(effect => effect.Target is PowerUpTarget target
+                && target.Kind == PowerUpTargetKind.InventorySlot
+                && target.SlotIndex == slotIndex);
+        }
+    }
+
     internal void UpdatePowerUpTargetOnStore(Component component, int slotIndex)
     {
         var position = component.Position;

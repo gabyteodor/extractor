@@ -55,6 +55,7 @@ public static class GameSaveSerializer
             Inputs = CapturePorts(component.Inputs),
             Outputs = CapturePorts(component.Outputs),
             IsLocked = component.IsLocked,
+            PurchasePrice = component.PurchasePrice,
 
             UpgradeLevel = config.UpgradeLevel,
             ElementType = config.ElementType,
@@ -132,6 +133,7 @@ public static class GameSaveSerializer
         component.Position = position;
 
         component.IsLocked = data.IsLocked;
+        component.PurchasePrice = ComponentCostCalculator.NormalizePrice(data.PurchasePrice);
 
         if (component is MatterContainer container)
         {

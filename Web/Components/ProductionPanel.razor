@@ -508,6 +508,13 @@
         }
     }
 
+    @if (SelectedComponent is { IsLocked: false } sellableComponent)
+    {
+        <button class="production-action production-sell-action" @onclick="SellSelectedComponent">
+            Sell for @GameState.CalculateComponentRefund(sellableComponent).ToString("F0") money
+        </button>
+    }
+
     @if (SelectedComponent?.LastProcessed is not null)
     {
         <div class="production-summary">
@@ -841,6 +848,17 @@
         if (SelectedPosition is not { } position) return;
         var response = await Mediator.Send(new PurgeGridContainerCommand(position.X, position.Y));
         error = response.Error;
+    }
+
+    private async Task SellSelectedComponent()
+    {
+        if (SelectedPosition is not { } position) return;
+        var response = await Mediator.Send(new RemoveComponentCommand(position.X, position.Y));
+        error = response.Error;
+        if (!response.Success) return;
+
+        SelectedPosition = null;
+        await SelectedPositionChanged.InvokeAsync(null);
     }
 
     private void OpenLog() => _logOpen = true;

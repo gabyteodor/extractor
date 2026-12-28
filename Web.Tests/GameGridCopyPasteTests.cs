@@ -22,6 +22,7 @@ public class GameGridCopyPasteTests
     private static GameGrid CreateGrid(GameStateService? state = null)
     {
         state ??= new GameStateService();
+        state.Money = 10_000_000;
 
         var services = new ServiceCollection();
         services.AddLogging();
