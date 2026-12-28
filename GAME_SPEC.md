@@ -336,7 +336,7 @@ Each placed component also keeps a runtime **processing log**: every processed a
 - Takes **10 seconds** per compound. The **Compound Filter Time Reduction** tech lowers this by 0.03s per level (max 300 levels).
 
 **CH Logic:**
-- Accepts **1 atom and 1 compound** (2 inputs, 1 output) and is available from game start. The two input sources must include an atom-capable output and a compound-capable output; generic matter outputs from containers or Splitters count as either. Incoming matter is queued by its actual atom/compound shape.
+- Accepts **1 atom and 1 compound** (2 inputs, 1 output) and is available from game start. The two input sources must include an atom-capable output and a compound-capable output; generic matter outputs from containers or Splitters count as either. Incoming matter is queued by its actual atom/compound shape, with independent atom and compound queues so one kind filling up never blocks delivery of the other.
 - A **possible link** attaches the atom in an empty orthogonally adjacent grid cell to a compound atom side that has 1–4 electrons and is not already used by a bond, where the atom's opposite side has the same electron count `e`; the new bond has strength `e` (Section 3.4.3). Atoms are not rotated or mirrored.
 - Each operation takes **1 second** (fixed, with no time-reduction tech). If several possible links exist, one is chosen uniformly at random.
 - On success the joined compound is output and becomes the last successful preview. If no link is possible, the atom is **dropped** and the compound **waits for a new atom** to try again. The production inspector shows both the current compound held by the CH (processing, waiting, or queued) and the last successful result.

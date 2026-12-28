@@ -23,7 +23,7 @@ public class CompoundEnhancer : Component
     public const double BaseProcessingTimeSeconds = 1.0;
 
     /// <summary>
-    /// Maximum number of items buffered on the input before backpressure applies.
+    /// Maximum number of atoms or compounds buffered per input queue before backpressure applies.
     /// </summary>
     public const int InputCapacity = 16;
 
@@ -93,9 +93,19 @@ public class CompoundEnhancer : Component
     public bool IsProcessing => _processing;
 
     /// <summary>
-    /// Gets whether the input buffer has room for another item.
+    /// Gets whether the atom input queue has room for another atom.
     /// </summary>
-    public bool HasInputRoom => _atomQueue.Count + _compoundQueue.Count < InputCapacity;
+    public bool HasAtomRoom => _atomQueue.Count < InputCapacity;
+
+    /// <summary>
+    /// Gets whether the compound input queue has room for another compound.
+    /// </summary>
+    public bool HasCompoundRoom => _compoundQueue.Count < InputCapacity;
+
+    /// <summary>
+    /// Gets whether either input queue has room for another item.
+    /// </summary>
+    public bool HasInputRoom => HasAtomRoom || HasCompoundRoom;
 
     /// <summary>
     /// Gets whether the component has nothing waiting and is not processing.

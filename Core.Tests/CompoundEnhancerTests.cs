@@ -499,6 +499,140 @@ public class CompoundEnhancerTests
         Assert.That(enhancer.LastEnhanced, Is.Not.Null);
     }
 
+    [Test]
+    public void EnqueueInput_AtomQueueFull_StillAcceptsAndProcessesCompound()
+    {
+        var enhancer = new CompoundEnhancer((0, 0));
+        for (var index = 0; index < CompoundEnhancer.InputCapacity; index++)
+        {
+            enhancer.EnqueueInput(new Atom(0, 0, 0, 3, 7));
+        }
+
+        Assert.That(enhancer.HasAtomRoom, Is.False);
+        Assert.That(enhancer.HasCompoundRoom, Is.True);
+        Assert.That(enhancer.HasInputRoom, Is.True);
+
+        enhancer.EnqueueInput(LinkableCompound());
+        enhancer.Update(CompoundEnhancer.BaseProcessingTimeSeconds);
+
+        Assert.That(enhancer.TryTakeOutput(out var output), Is.True);
+        Assert.That(output!.Atoms.Count, Is.EqualTo(3));
+        Assert.That(enhancer.Log.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void EnqueueInput_CompoundQueueFull_StillAcceptsAndProcessesAtom()
+    {
+        var enhancer = new CompoundEnhancer((0, 0));
+        for (var index = 0; index < CompoundEnhancer.InputCapacity; index++)
+        {
+            enhancer.EnqueueInput(LinkableCompound());
+        }
+
+        Assert.That(enhancer.HasCompoundRoom, Is.False);
+        Assert.That(enhancer.HasAtomRoom, Is.True);
+        Assert.That(enhancer.HasInputRoom, Is.True);
+
+        enhancer.EnqueueInput(new Atom(0, 0, 0, 3, 7));
+        enhancer.Update(CompoundEnhancer.BaseProcessingTimeSeconds);
+
+        Assert.That(enhancer.TryTakeOutput(out var output), Is.True);
+        Assert.That(output!.Atoms.Count, Is.EqualTo(3));
+        Assert.That(enhancer.Log.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void GameTick_CompoundEnhancer_AtomQueueFull_AcceptsCompoundFromContainer()
+    {
+        var compoundSource = new MatterContainer((0, 0));
+        compoundSource.TryAdd(LinkableCompound());
+        var enhancer = new CompoundEnhancer((1, 0));
+        for (var index = 0; index < CompoundEnhancer.InputCapacity; index++)
+        {
+            enhancer.EnqueueInput(new Atom(0, 0, 0, 3, 7));
+        }
+        var target = new MatterContainer((2, 0));
+        var components = new Component[] { compoundSource, enhancer, target };
+        var connectors = new[]
+        {
+            new Connector(compoundSource.Position, PortSide.Right, enhancer.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>()),
+            new Connector(enhancer.Position, PortSide.Right, target.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>())
+        };
+        var tick = new GameTick(components, mediator: null, connectors);
+
+        tick.Tick(2.2);
+
+        Assert.That(compoundSource.Count, Is.EqualTo(0));
+        Assert.That(target.Count, Is.EqualTo(1));
+        Assert.That(target.Items[0].Atoms.Count, Is.EqualTo(3));
+        Assert.That(enhancer.Log.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void GameTick_CompoundEnhancer_AtomQueueFull_AcceptsCompoundFromFilter()
+    {
+        var filter = new CompoundInertFilter((0, 0))
+        {
+            TimeReductionLevel = CompoundFilterComponent.MaximumTimeReductionLevel
+        };
+        filter.EnqueueInput(LinkableCompound());
+        var enhancer = new CompoundEnhancer((1, 0));
+        for (var index = 0; index < CompoundEnhancer.InputCapacity; index++)
+        {
+            enhancer.EnqueueInput(new Atom(0, 0, 0, 3, 7));
+        }
+        var target = new MatterContainer((2, 0));
+        var components = new Component[] { filter, enhancer, target };
+        var connectors = new[]
+        {
+            new Connector(filter.Position, PortSide.Right, enhancer.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>(), 1),
+            new Connector(enhancer.Position, PortSide.Right, target.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>())
+        };
+        var tick = new GameTick(components, mediator: null, connectors);
+
+        tick.Tick(2.2);
+
+        Assert.That(filter.FailCount, Is.EqualTo(0));
+        Assert.That(target.Count, Is.EqualTo(1));
+        Assert.That(target.Items[0].Atoms.Count, Is.EqualTo(3));
+        Assert.That(enhancer.Log.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void GameTick_CompoundEnhancer_CompoundQueueFull_AcceptsAtomFromProducer()
+    {
+        var emitter = new ElectronEmitter((0, 2));
+        var producer = new AtomProducer((1, 2));
+        producer.TryAddNucleus(5);
+        var enhancer = new CompoundEnhancer((2, 2));
+        for (var index = 0; index < CompoundEnhancer.InputCapacity; index++)
+        {
+            enhancer.EnqueueInput(LinkableCompound());
+        }
+        var target = new MatterContainer((3, 2));
+        var components = new Component[] { emitter, producer, enhancer, target };
+        var atomConnector = new Connector(producer.Position, PortSide.Right, enhancer.Position, PortSide.Left,
+            Array.Empty<(int X, int Y)>());
+        var connectors = new[]
+        {
+            new Connector(emitter.Position, PortSide.Bottom, producer.Position, PortSide.Top,
+                Array.Empty<(int X, int Y)>()),
+            atomConnector,
+            new Connector(enhancer.Position, PortSide.Right, target.Position, PortSide.Left,
+                Array.Empty<(int X, int Y)>())
+        };
+        var tick = new GameTick(components, mediator: null, connectors);
+
+        tick.Tick(2.2);
+
+        Assert.That(tick.TransferredByConnector.GetValueOrDefault(atomConnector), Is.GreaterThan(0));
+        Assert.That(enhancer.Log.Count, Is.GreaterThanOrEqualTo(1));
+    }
+
     private static Compound LinkableCompound()
     {
         var compound = new Compound("*-*");

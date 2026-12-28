@@ -67,7 +67,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 **2.5 Routing Components**
 - ✅ Implemented: Splitter (SPL): 1 matter input, 2 fixed output roles (output 1/2), round-robin distribution with fallback when one output role is blocked by a full buffer or unavailable target.
 - ✅ Implemented: fixed output roles for filters, Pattern Match and Splitter. Roles survive connector removal, component moves, saves, copy/paste and blueprint placement; new output connectors take the lowest free role slot.
-- ✅ Implemented: CH atom/compound input composition and runtime payload checks for generic matter. Typed inputs leave incompatible items queued upstream instead of consuming them.
+- ✅ Implemented: CH atom/compound input composition and runtime payload checks for generic matter. Typed inputs leave incompatible items queued upstream instead of consuming them. Atom and compound input queues enforce independent capacity so one kind cannot block the other.
 - ✅ Implemented: connector routing terminates for enclosed or unreachable ports.
 - ✅ Implemented: successful connector-related commands raise one `Changed` event, and grid port state refreshes immediately after connection changes.
 - ✅ Implemented: selected-connector copy and blueprint capture include only that connector; connector equality and hashing compare ordered routed cells by value.

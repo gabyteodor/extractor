@@ -105,7 +105,7 @@ public class GameTick
             var hasAvailableOutput = outputConnectors.Any(connector =>
                 byPosition.TryGetValue(connector.To, out var target)
                 && ConnectionRules.AcceptsAtom(target.TypeId)
-                && CanAcceptMatter(target));
+                && CanAcceptAtom(target));
 
             if (outputConnectors.Count > 0 && !hasAvailableOutput)
             {
@@ -534,7 +534,7 @@ public class GameTick
         {
             foreach (var connector in _connectors.Where(c => c.To == enhancer.Position))
             {
-                if (!enhancer.HasInputRoom) break;
+                if (!enhancer.HasAtomRoom) break;
                 if (!byPosition.TryGetValue(connector.From, out var source)) continue;
                 if (source is not AtomProducer producer) continue;
 
@@ -665,9 +665,9 @@ public class GameTick
                         transferred++;
                     }
                 }
-                else if (CanAcceptMatter(target)
-                    && container.TryPeek(out var item) && item is not null
-                    && ConnectionRules.AcceptsMatter(target.TypeId, item))
+                else if (container.TryPeek(out var item) && item is not null
+                    && ConnectionRules.AcceptsMatter(target.TypeId, item)
+                    && CanAcceptMatter(target, item))
                 {
                     if (!container.TryTakeForTransfer(out var taken) || taken is null) break;
                     if (!DeliverMatter(target, taken, byPosition))
@@ -718,7 +718,7 @@ public class GameTick
         if (!ConnectionRules.AcceptsAtom(target.TypeId)) return 0;
 
         var routed = 0;
-        while (CanAcceptMatter(target) && take(out var matter) && matter is not null)
+        while (CanAcceptAtom(target) && take(out var matter) && matter is not null)
         {
             if (!DeliverMatter(target, matter, byPosition)) break;
             RecordTransfer(connector);
@@ -740,9 +740,9 @@ public class GameTick
         if (!byPosition.TryGetValue(connector.To, out var target)) return 0;
 
         var routed = 0;
-        while (CanAcceptMatter(target)
-            && splitter.TryPeekOutput(outputIndex, out var item) && item is not null
-            && ConnectionRules.AcceptsMatter(target.TypeId, item))
+        while (splitter.TryPeekOutput(outputIndex, out var item) && item is not null
+            && ConnectionRules.AcceptsMatter(target.TypeId, item)
+            && CanAcceptMatter(target, item))
         {
             if (!splitter.TryTakeOutputForDelivery(outputIndex, out var taken) || taken is null)
                 break;
@@ -773,7 +773,7 @@ public class GameTick
             if (target is PatternMatch)
                 return true;
 
-            return pending == 0 && CanAcceptMatter(target);
+            return pending == 0 && CanAcceptMatter(target, matter);
         };
     }
 
@@ -791,7 +791,7 @@ public class GameTick
         CompoundFilterComponent filter => filter.PendingCount == 0,
         LinkEnhancer enhancer => enhancer.IsIdle,
         CompoundEnricher enricher => enricher.IsIdle,
-        CompoundEnhancer enhancer => enhancer.HasInputRoom,
+        CompoundEnhancer enhancer => enhancer.HasCompoundRoom,
         PatternMatch => true,
         SplitterComponent splitter => splitter.HasInputRoom,
         _ => false
@@ -856,7 +856,15 @@ public class GameTick
         return matter;
     }
 
-    private bool CanAcceptMatter(Component target) => target switch
+    private static bool CanAcceptAtom(Component target) =>
+        target is CompoundEnhancer enhancer ? enhancer.HasAtomRoom : CanAcceptMatter(target);
+
+    private static bool CanAcceptMatter(Component target, Compound matter) =>
+        target is CompoundEnhancer enhancer
+            ? matter.Atoms.Count == 1 ? enhancer.HasAtomRoom : enhancer.HasCompoundRoom
+            : CanAcceptMatter(target);
+
+    private static bool CanAcceptMatter(Component target) => target switch
     {
         MatterContainer container => !container.IsFull,
         ElectronFilterComponent filter => filter.PendingCount == 0,
