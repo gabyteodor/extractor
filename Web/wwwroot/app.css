@@ -525,6 +525,40 @@ a.active::before {
     z-index: 2;
 }
 
+.powerup-target-banner {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: calc(100% - 1.5rem);
+    padding: 0.45rem 0.75rem;
+    border: 1px solid #f59e0b;
+    border-radius: 10px;
+    background: rgba(69, 26, 3, 0.94);
+    color: #fde68a;
+    font-size: 0.8rem;
+    font-weight: 700;
+    z-index: 4;
+    box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.6);
+}
+
+.powerup-target-cancel {
+    padding: 0.25rem 0.6rem;
+    border: 1px solid #b45309;
+    border-radius: 7px;
+    background: #92400e;
+    color: #fef3c7;
+    font-size: 0.75rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.powerup-target-cancel:hover {
+    background: #b45309;
+}
+
 /* Toolbox (right side, below info panel) */
 .toolbox {
     width: 100%;

@@ -254,6 +254,29 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - **Deliverable**: close the game or restart the server and continue from the saved board
 - **Tests**: Core (serializer round-trip), Application (full state round-trip, corrupt save rejection) and Web (file store isolation, restore after restart)
 
+### Phase 8: Power-ups (Spec: Section 26) ✅ Implemented
+**8.1 Core model and recipes**
+- `PowerUpCatalog` defines the 12 power-ups, small/big tiers, targeting rules, timed durations (2/4 min) and charge exceptions (Magic Gnomes 30/40, Surveyor's Charter 1/3).
+- `PowerUpFactory`, payload codecs and atlas `Detail` encoding generate/persist concrete blueprints and Side Odds payloads.
+- `PowerUpRecipes` evaluates all container-sale source recipes (full-container checks use current capacity); Side Odds can grant one reward per matching shared non-zero side.
+- `PowerUpState` stores owned items, active timed/charged effects, target locations (grid position or paused inventory slot) and the lifetime full-container move counter; every 100 full-container moves grants a small 30-charge Magic Gnomes item.
+
+**8.2 Effects and integration**
+- `GameTick` snapshots effects per substep and advances timers in game-loop seconds. AP cycles snapshot Stable Production/Side Odds/Overcharge; filters snapshot Overclock (1 second for EF/NF/all compound filters); LE snapshots Full Circle (all links at once); CE snapshots We are rich! (guaranteed fill all zero sides) and Stabilizer Field (break -> pass-through).
+- Useless and Market Boom stack additively (+25% each) on container, atom and compound sale paths. Surveyor's Charter halves successful Atlas exploration costs and consumes charges only on success. Elemental Vision widens Core Stabilizer selection to 1-99 while active and preserves the configured high nucleus after expiry.
+- Magic Gnomes auto-moves full grid containers (ignoring locks, using normal store rules including Efficient Handling) while an inventory slot is free, consuming one charge per successful move.
+- Save/load persists owned items, active effects (remaining time/charges, payload, target grid position or inventory slot) and the move counter; old saves load with no power-ups and counter 0.
+
+**8.3 UI**
+- New `Web/Pages/PowerUps.razor` page in the sidebar lists owned/active power-ups with tier, payload, timer/charges and target/paused state.
+- Targeted activation navigates to the game grid with a "Select target" banner; clicking a valid AP/LE/CE activates the effect; Escape/Cancel consumes nothing.
+- Inventory previews active sale bonuses and boosted sale values/rewards; Atlas displays Surveyor's Charter discounted costs and concrete power-up prize descriptions; Production panel respects Elemental Vision for Core Stabilizer nucleus options.
+
+**8.4 Tests**
+- `Core.Tests/PowerUpTests.cs`: catalog/tiers, payload codecs, all recipes, effect integrations (AP, LE, CE, Overclock), state timers, save round-trip and old-save compatibility.
+- `Application.Tests/PowerUpServiceTests.cs`: activation/stacking/targeting lifecycle (move/store/pause/restore/remove), Magic Gnomes automation and Efficient Handling, move counter rewards, sale bonuses/rewards, Surveyor's Charter, Elemental Vision, through-loop Stable Production, and power-up persistence.
+- `Web.Tests/PowerUpsPageTests.cs`: Power-ups page rendering, grid target selection/cancel, and Inventory sale bonus preview.
+
 **6.4 Local test account (development only)**
 - Account: `test@test.com` - activated in the SQL Express development database.
 - Password reminder: `T1-8t`

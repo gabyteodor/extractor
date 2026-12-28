@@ -36,7 +36,8 @@ public partial class GameStateService
                 TechNodes = TechTree.GetAllNodes()
                     .Select(GameSaveSerializer.CaptureTechNode)
                     .ToList(),
-                Atlas = Atlas.CaptureData()
+                Atlas = Atlas.CaptureData(),
+                PowerUps = PowerUps.CaptureData()
             };
         }
     }
@@ -155,6 +156,9 @@ public partial class GameStateService
 
             // Reconcile container capacities and timed-component levels with the tech tree.
             ApplyPurchasedTechEffects();
+
+            PendingPowerUpActivation = null;
+            PowerUps.Restore(data.PowerUps, IsValidPowerUpTarget);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);

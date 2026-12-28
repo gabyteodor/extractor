@@ -39,9 +39,8 @@ public class SellAtomHandler : IRequestHandler<SellAtomCommand, SellItemResponse
     public async Task<SellItemResponse> Handle(SellAtomCommand request, CancellationToken cancellationToken)
     {
         var atom = new Atom(request.Top, request.Right, request.Bottom, request.Left, request.NucleusNumber);
-        double moneyEarned = AtomMoneyCalculator.CalculateMoney(atom);
-
-        _gameState.Money += moneyEarned;
+        var baseMoney = AtomMoneyCalculator.CalculateMoney(atom);
+        var moneyEarned = _gameState.CreditSaleProceeds(baseMoney);
 
         return new SellItemResponse(true, moneyEarned, _gameState.Money);
     }
@@ -61,9 +60,8 @@ public class SellCompoundHandler : IRequestHandler<SellCompoundCommand, SellItem
 
     public async Task<SellItemResponse> Handle(SellCompoundCommand request, CancellationToken cancellationToken)
     {
-        double moneyEarned = AtomMoneyCalculator.CalculateCompoundMoney(request.AtomA, request.AtomB, request.BondMultiplier);
-
-        _gameState.Money += moneyEarned;
+        var baseMoney = AtomMoneyCalculator.CalculateCompoundMoney(request.AtomA, request.AtomB, request.BondMultiplier);
+        var moneyEarned = _gameState.CreditSaleProceeds(baseMoney);
 
         return new SellItemResponse(true, moneyEarned, _gameState.Money);
     }

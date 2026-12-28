@@ -45,6 +45,8 @@ public class CompoundEnricher : Component
     private readonly Queue<Compound> _outputQueue = new();
     private Compound? _current;
     private double _remainingSeconds;
+    private bool _currentWeAreRich;
+    private bool _currentStabilizerField;
 
     /// <summary>
     /// Gets or sets the tech reduction level applied to the processing time.
@@ -133,10 +135,12 @@ public class CompoundEnricher : Component
     }
 
     /// <summary>
-    /// Advances processing by the supplied elapsed time.
+    /// Advances processing by the supplied elapsed time. Targeted power-up effects
+    /// are snapshotted when an item starts processing.
     /// </summary>
     /// <param name="elapsedSeconds">Elapsed time in seconds.</param>
-    public void Update(double elapsedSeconds)
+    /// <param name="effects">Active power-up snapshot for this tick.</param>
+    public void Update(double elapsedSeconds, PowerUpEffects? effects = null)
     {
         if (!double.IsFinite(elapsedSeconds) || elapsedSeconds < 0) return;
 
@@ -152,6 +156,8 @@ public class CompoundEnricher : Component
                 }
                 _current = _inputQueue.Dequeue();
                 _remainingSeconds = ProcessingTimeSeconds;
+                _currentWeAreRich = effects?.IsWeAreRichActive(Position) == true;
+                _currentStabilizerField = effects?.IsStabilizerFieldActive(Position) == true;
                 State = ComponentState.Processing;
             }
 
@@ -179,6 +185,13 @@ public class CompoundEnricher : Component
             _outputQueue.Enqueue(passed);
             MarkProcessed(passed);
         }
+        else if (_currentWeAreRich)
+        {
+            var result = EnrichAllZeroSides(compound);
+            _outputQueue.Enqueue(result);
+            LastEnriched = result;
+            MarkProcessed(result);
+        }
         else if (Random.Shared.Next(100) < SuccessChancePercent)
         {
             var result = Enrich(compound, Random.Shared.Next(zeroSides.Count), Random.Shared.Next(1, 5), succeeds: true);
@@ -189,6 +202,13 @@ public class CompoundEnricher : Component
                 MarkProcessed(result);
             }
         }
+        else if (_currentStabilizerField)
+        {
+            // Stabilizer Field turns break outcomes into an unchanged pass-through.
+            var passed = Clone(compound);
+            _outputQueue.Enqueue(passed);
+            MarkProcessed(passed);
+        }
         else
         {
             // Broken: the compound is destroyed and nothing is output.
@@ -197,6 +217,8 @@ public class CompoundEnricher : Component
         }
 
         _current = null;
+        _currentWeAreRich = false;
+        _currentStabilizerField = false;
     }
 
     /// <summary>
@@ -251,6 +273,26 @@ public class CompoundEnricher : Component
             case "Right": atom.Right = Math.Min(4, atom.Right + electrons); break;
             case "Bottom": atom.Bottom = Math.Min(4, atom.Bottom + electrons); break;
             case "Left": atom.Left = Math.Min(4, atom.Left + electrons); break;
+        }
+
+        return result;
+    }
+
+    private static Compound EnrichAllZeroSides(Compound compound)
+    {
+        var zeroSides = FindZeroSides(compound);
+        var result = Clone(compound);
+        foreach (var target in zeroSides)
+        {
+            var atom = result.Atoms[target.AtomIndex].Atom;
+            var electrons = Random.Shared.Next(1, 5);
+            switch (target.Side)
+            {
+                case "Top": atom.Top = electrons; break;
+                case "Right": atom.Right = electrons; break;
+                case "Bottom": atom.Bottom = electrons; break;
+                case "Left": atom.Left = electrons; break;
+            }
         }
 
         return result;

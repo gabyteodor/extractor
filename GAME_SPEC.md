@@ -548,8 +548,8 @@ The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards
 - A node can be explored only when it is revealed, not yet explored, and **orthogonally adjacent** to an explored node.
 - Exploring costs **`100 × Manhattan distance from origin`** money.
 - Rarity is fixed when both coordinates are multiples of 5 (Rare), 10 (Epic), 50 (Legendary) or 100 (Mythic), with the larger divisor winning. Other nodes roll on reveal with per-100 chances: 1 Mythic, 4 Legendary, 15 Epic, 30 Rare, 50 Normal.
-- Each revealed node gets a prize: money, power-up, upgrade, compound or special. Prizes are generated per player and hidden until the node is explored. Money is granted on exploration; the other prize kinds are placeholders until their systems exist.
-- Revealed/explored nodes and their prizes are saved with the player's progress.
+- Each revealed node gets a prize: money, power-up, upgrade, compound or special. Prizes are generated per player and hidden until the node is explored. Money is granted on exploration. Power-up prizes use the existing Legendary/Mythic odds, roll one of the twelve concrete power-ups uniformly, and store their tier and payload in the prize detail: Legendary nodes grant the small tier and Mythic nodes grant the big tier. Upgrade, compound and special prizes remain placeholders until their systems exist (Section 26).
+- Revealed/explored nodes and their prizes are saved with the player's progress. Surveyor's Charter (Section 26) halves the money cost of each successful exploration while active.
 
 ### 6.3 Component Unlock Path
 ```
@@ -615,6 +615,8 @@ Inventory slots can hold **containers**. A container stores atoms and compounds;
 - When full, no more items can be pushed into it; the full indicator shows.
 - Stored items are withdrawn in FIFO order via the output port.
 - A container can be **purged** (emptied) in one action from its inspector on the grid or from the Inventory page. Purging removes every stored atom/compound but keeps the container and its capacity.
+- Selling an inventory container consumes the container and its contents, pays the normal contents value (including active sale bonuses, Section 9.3) and grants every matching container-sale power-up recipe reward (Section 26.4).
+- Moving a **full** container from the grid to inventory — manually or via Magic Gnomes — increments the persistent lifetime move counter. Every 100 lifetime full-container moves grants a small 30-charge Magic Gnomes power-up; the counter repeats.
 
 ### 8.5 Container Alarms
 
@@ -660,6 +662,8 @@ For compounds with more than two atoms, the money value generalizes by summing a
 ### 9.3 Selling
 - Every produced atom or compound has a worth and can be **sold** to earn money.
 - Selling removes the item from inventory/buffers and adds its money value to the player's balance.
+- Active power-up sale bonuses apply to **all** sale paths (container sales, atom sales and compound sales): Useless adds +25% and Market Boom adds +25%. The two bonuses stack additively (both active = +50% total, multiplier 1.5). The Inventory page shows the boosted sale value and active bonus.
+- Container sales also grant every matching container-sale power-up recipe reward (Section 26.4).
 
 ### 9.4 Money Usage
 Money is used for **upgrades and research**:
@@ -762,7 +766,7 @@ No separate backend API needed for MVP — Blazor Server hosts game logic on the
 
 - **Autosave** every 10 seconds and on graceful server shutdown; each player has one save.
 - **Resume:** when a player connects, their session is restored from the save; a player with no save starts with the starter network.
-- Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), container alarm configurations and latched states, money, research atoms and tech-tree state. In-flight production buffers are not restored yet, so components restart idle.
+- Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), container alarm configurations and latched states, money, research atoms, tech-tree state, atlas state and power-up state (owned items, active effects with remaining time/charges and target location, and the lifetime full-container move counter). In-flight production buffers are not restored yet, so components restart idle. Old saves without power-up data load with no power-ups and a zero counter.
 - Restore validates canonical component port/connector metadata and the complete connector network before changing live state. A malformed or incompatible save is rejected and the current game remains unchanged.
 - **Storage: server file system** at `saves/{userId}.json` under the Web content root (Blazor Server persists save files server-side), written atomically. Manual save/load slots and export/import are not implemented yet.
 - The sidebar footer shows a live persistence indicator (`Saving…` / `Loading…`) and the time of the last save (plus when the save was last loaded).
@@ -897,6 +901,8 @@ MediatR pipeline behaviors (`IPipelineBehavior<TRequest, TResponse>`) wrap every
 5. **Tech Panel** — Show unlocked nodes, available unlocks, tech points, exploration sites found.
 6. **Pause / Save Menu** — Save, load, settings, return to main menu.
 7. **Settings** — Display preferences: whether zero electron counts are drawn in compound previews (default: off), hiding UI/game animations, and hiding warning indicators/messages. Display preferences are stored per player on the server and restored between sessions (Section 25.4). Compound previews also offer a copy button for their notation and can be enlarged in a popup with zoom levels, so even tall compounds stay reachable by scrolling.
+8. **Power-ups Screen** — Dedicated sidebar page (no inventory slots) listing owned power-ups with tier, payload and effect description, plus active effects with remaining time or charges and target status. Eligibility, activation, targeting, and effect rules are in Section 26.
+9. **Targeting Banner** — When a targeted power-up is activated, the game grid shows a "Select target" banner and hint; clicking a valid AP/LE/CE applies the effect, while Escape or Cancel returns to normal play without consuming the item.
 
 **UI testing:** Every Blazor component and page in the Web project is covered by tests in `Web.Tests` using NUnit (with `HtmlRenderer` where rendering is needed). UI is treated as a pure projection of server state; tests verify rendering, user interactions (place, rotate, connect), and that actions correctly delegate to the Application layer.
 
@@ -1226,6 +1232,57 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 - Accounts are stored with ASP.NET Core Identity in SQL Server through `ApplicationDbContext` (`AspNetUsers`, `AspNetRoles`, ...).
 - The schema is created at startup with `EnsureCreated` until migrations are added.
 - Connection strings come from configuration (`DefaultConnection`); secrets are never committed.
+
+---
+
+## 26. Power-ups
+
+**Purpose:** Collectible, manually activated boosts earned from atlas exploration, qualifying container sales, and full-container storage milestones.
+
+### 26.1 Tiers, Charges and Inventory
+- There are twelve power-ups: Stable Production, Side Odds, Magic Gnomes, Overcharge, Full Circle, We are rich!, Useless, Overclock, Stabilizer Field, Market Boom, Surveyor's Charter and Elemental Vision.
+- Power-ups have **small** and **big** tiers. Timed effects last **2 minutes (small)** or **4 minutes (big)** measured in game-loop seconds, so they pause while the server/player is offline and persist in saves.
+- Charge-based exceptions: **Magic Gnomes** has 30 (small) / 40 (big) charges. **Surveyor's Charter** has 1 (small) / 3 (big) charges.
+- Atlas power-up prizes grant small on Legendary nodes and big on Mythic nodes. All container-sale recipe rewards grant small.
+- Owned power-ups live on the dedicated **Power-ups** page in the sidebar, not in inventory slots. Each owned item keeps its tier and rolled payload; payloads are generated when the item is obtained.
+- Activation is manual. Activating an item consumes it into an active effect. **Same-type activation is blocked while any instance of that type is active**; different types stack. Charge-based effects that reach zero charges end automatically.
+- Timed and charged effect state, rolled payloads and the full-container move counter are saved.
+
+### 26.2 Targeting, Timing and Snapshots
+- Targeted power-ups: Stable Production, Side Odds and Overcharge target an **Atom Producer (AP)**; Full Circle targets a **Link Enhancer (LE)**; We are rich! and Stabilizer Field target a **Compound Enricher (CE)**.
+- Activating a targeted power-up opens a "Select target" flow on the game grid and consumes nothing until a valid component is clicked. Clicking any other cell/component shows an error and keeps targeting active. Escape or Cancel cancels targeting and leaves the item owned.
+- Only **one targeted buff per component** may be active at a time; selecting a component that already has a targeted buff is rejected.
+- Moving a target keeps the effect attached to it. Storing a target in inventory pauses its timer and suspends its effect. Restoring it resumes the effect on the grid. Removing/deleting the target cancels the effect.
+- Effects snapshot at operation start: activating a power-up while an item/cycle is already processing affects the **next** item/cycle; expiring mid-operation does not interrupt the current one. Overclock only affects filters that start processing while it is active.
+
+### 26.3 Effect Reference
+- **Stable Production** (AP-targeted, 2/4 min): each AP cycle outputs the payload's exact blueprint atom (nucleus 1-99, sides 0-4, at least one electron), ignoring the buffered nucleus value and EE cap. It still requires a connected EE and CS nucleus and consumes one buffered nucleus per cycle.
+- **Side Odds** (AP-targeted, 2/4 min): payload is a random side plus 1-4 electrons. That guaranteed side receives its payload electrons and ignores its EE cost; the other sides roll normally using the full EE cap. Still requires EE and CS.
+- **Magic Gnomes** (30/40 charges, no pause/deactivation): automatically moves any full grid container into a free inventory slot, ignoring container locks. It uses normal store rules including Efficient Handling. Each successful move consumes one charge; a full inventory or no full container does nothing and consumes no charge. Ends at 0 charges.
+- **Overcharge** (AP-targeted, 2/4 min): raises AP's next-side continuation chance from 25% to 80%; the EE cap still applies.
+- **Full Circle** (LE-targeted, 2/4 min): normal processing time; on completion creates all possible links at once with no randomness. No possible links = unchanged pass-through.
+- **We are rich!** (CE-targeted, 2/4 min): guaranteed success with no break roll; every 0-electron side gains a random 1-4 electrons. With no empty sides the compound passes through.
+- **Useless** (global, 2/4 min): +25% money on all sale paths. Additive with Market Boom.
+- **Overclock** (global, 2/4 min): all filters (EF, NF and all compound filters) process items in 1 second. AA, AC, LE, CE and CH are unaffected.
+- **Stabilizer Field** (CE-targeted, 2/4 min): CE break outcomes become an unchanged pass-through instead of destroying the compound.
+- **Market Boom** (global, 2/4 min): +25% money on all sale paths. Additive with Useless (both active = +50% total).
+- **Surveyor's Charter** (global, 1/3 charges): each successful Atlas exploration costs 50% less and consumes one charge. Failed explorations consume no charge. Another Surveyor's Charter cannot be activated while charges remain.
+- **Elemental Vision** (global, 2/4 min): Core Stabilizers may select any nucleus 1-99 ignoring the Nucleus Enhancer limit. When it expires, the configured high nucleus continues producing, but new over-limit selections are blocked.
+
+### 26.4 Container-Sale Recipe Rewards
+Selling an inventory container evaluates its contents before consumption and grants every matching power-up (small tier, one each except Side Odds). All "full" checks compare against the container's current capacity (`50 + 10 * container_capacity` tech level).
+- **Stable Production**: full container of identical single atoms. Grants a random blueprint, not the sold atom's blueprint.
+- **Side Odds**: full container of only single atoms. Compare the first atom's four sides against every atom; each side where all atoms share the same count 1-4 grants one matching power-up. Shared 0 is ignored; multiple matching sides can grant multiple power-ups.
+- **Overcharge**: full container where every stored item is a compound with an odd atom count and there are at least 40 structurally distinct compounds (using `Compound.SameAs`).
+- **Full Circle**: any container (any fill level) containing at least one cyclic compound.
+- **We are rich!**: full container where every stored item is non-inert (has at least one open side using the Inert Filter rule).
+- **Useless**: full container where every stored item is inert (no open side using the Inert Filter rule).
+- **Overclock**: full container where all stored items are odd-atom compounds and there are at least 40 structurally distinct compounds.
+- **Stabilizer Field**: full container where every stored item is a compound with at least one 0-electron side and at least 25 such compounds are present.
+- **Market Boom**: full container where every stored item is a compound with at least one strength-4 bond; single atoms disqualify.
+- **Surveyor's Charter**: full container where every stored item is a single atom with nucleus >= 25 and at least 5 distinct nuclei are present.
+- **Elemental Vision**: full container where every stored item is a single atom with nucleus >= 40 and at least one electron.
+- **Magic Gnomes** is not a container-sale reward; see Section 8.4 for the 100-move lifetime counter.
 
 ---
 

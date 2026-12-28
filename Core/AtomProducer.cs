@@ -109,9 +109,13 @@ public class AtomProducer : Component
         new(AtomPattern.Create(nucleusNumber, Math.Clamp(MaximumElectronsPerAtom <= 0 ? 1 : MaximumElectronsPerAtom, 1, 16), Rotation));
 
     /// <summary>
-    /// Runs production and returns the number of atoms completed.
+    /// Runs production and returns the number of atoms completed. Power-up effects
+    /// are snapshotted when each cycle starts; an active effect does not alter a
+    /// cycle that is already in progress.
     /// </summary>
-    public int Produce(double elapsedSeconds)
+    /// <param name="elapsedSeconds">Elapsed production time in seconds.</param>
+    /// <param name="effects">Active power-up snapshot for this tick, or null.</param>
+    public int Produce(double elapsedSeconds, PowerUpEffects? effects = null)
     {
         if (!double.IsFinite(elapsedSeconds) || elapsedSeconds < 0)
             throw new ArgumentOutOfRangeException(nameof(elapsedSeconds));
@@ -140,7 +144,27 @@ public class AtomProducer : Component
                 }
 
                 _cycleNucleus = _nuclei.Dequeue();
-                _cycleSides = RollElectrons(MaximumElectronsPerAtom, Random.Shared);
+                if (effects is not null
+                    && effects.TryGetStableBlueprint(Position, out var blueprint))
+                {
+                    _cycleNucleus = blueprint.NucleusNumber;
+                    _cycleSides = new[] { blueprint.Top, blueprint.Right, blueprint.Bottom, blueprint.Left };
+                }
+                else
+                {
+                    SideOddsPayload? sideOdds = null;
+                    if (effects is not null
+                        && effects.TryGetSideOdds(Position, out var payload))
+                    {
+                        sideOdds = payload;
+                    }
+
+                    var continuationChance = effects is not null && effects.IsOverchargeActive(Position)
+                        ? 0.80
+                        : 0.25;
+                    _cycleSides = RollElectrons(MaximumElectronsPerAtom, Random.Shared, continuationChance, sideOdds);
+                }
+
                 CycleProgress = 0;
                 _inProgress = true;
                 State = ComponentState.Processing;
@@ -186,13 +210,20 @@ public class AtomProducer : Component
     /// </summary>
     public bool Process(double elapsedSeconds) => Produce(elapsedSeconds) > 0;
 
-    private static int[] RollElectrons(int cap, Random rng)
+    private static int[] RollElectrons(
+        int cap, Random rng, double continuationChance = 0.25, SideOddsPayload? guaranteed = null)
     {
         var sides = new int[4];
+        var free = new List<int> { 0, 1, 2, 3 };
+        if (guaranteed is { } sideOdds)
+        {
+            sides[sideOdds.Side] = Math.Clamp(sideOdds.Electrons, 1, 4);
+            free.Remove(sideOdds.Side);
+        }
+
         if (cap <= 0) return sides;
 
         var remaining = cap;
-        var free = new List<int> { 0, 1, 2, 3 };
 
         while (free.Count > 0 && remaining > 0)
         {
@@ -207,7 +238,7 @@ public class AtomProducer : Component
             remaining -= roll;
 
             if (free.Count == 0 || remaining <= 0) break;
-            if (rng.NextDouble() >= 0.25) break;
+            if (rng.NextDouble() >= continuationChance) break;
         }
 
         return sides;

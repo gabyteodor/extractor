@@ -24,6 +24,40 @@ public partial class GameGrid
     private string blueprintName = string.Empty;
     private string? blueprintError;
 
+    private async Task<bool> TryCompletePowerUpTarget(int x, int y)
+    {
+        var pending = GameState.PendingPowerUpActivation;
+        if (pending is null) return false;
+
+        var response = await Mediator.Send(new SelectPowerUpTargetCommand(x, y));
+        if (response.Success)
+        {
+            notice = $"{pending.Item.Name} activated on ({x}, {y})";
+            selectedInstance = null;
+            await PushInstance();
+            await SelectedPositionChanged.InvokeAsync(null);
+            await PushComponents();
+            SafeStateHasChanged();
+            return true;
+        }
+
+        notice = response.Error;
+        selectedInstance = null;
+        await PushInstance();
+        SafeStateHasChanged();
+        return false;
+    }
+
+    private async Task CancelPowerUpTargeting()
+    {
+        await Mediator.Send(new CancelPowerUpTargetingCommand());
+        notice = null;
+        SafeStateHasChanged();
+    }
+
+    private static string TargetComponentName(string typeId) =>
+        ComponentCatalog.Find(typeId)?.Name ?? typeId;
+
     /// <summary>
     /// Copies the current selection into the clipboard. In selection mode the
     /// selected components and the connectors between them are copied; otherwise

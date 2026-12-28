@@ -14,7 +14,7 @@ UI=>current charge cap
 Core Stabilizer	CS	Produces element X per second (1 element-X output on a configurable side; no inputs)
 UPG=>99 levels, starts at lvl 1. Cost (10*lvl)^2 per level. This is a general upgrade
 TT=>cs_unlock
-UI=>current X. For change: A dropdown to select current X. The output side (only 1 output allowed) is chosen directly on the grid by clicking one of the 4 sides while no connector is attached; once connected the side is locked.
+UI=>current X. For change: A dropdown to select current X. The output side (only 1 output allowed) is chosen directly on the grid by clicking one of the 4 sides while no connector is attached; once connected the side is locked. While Elemental Vision is active the dropdown allows nuclei 1-99; after expiry the configured high nucleus keeps producing but new over-limit selections are rejected.
 
 Every component keeps a runtime processing log of processed atoms/compounds with timestamps. The Production panel shows a 📜 Log icon for the selected component that opens this log in a centered popup.
 
@@ -22,6 +22,7 @@ Atom Producer	AP	Combines one EE charge cap and one CS nucleus into an atom with
 UPG=>none
 TT=>ap_unlock; the probability distribution is fixed and not configurable
 UI=>current X and current maximum electron charge
+Power-ups=>Stable Production outputs the stored blueprint atom ignoring nucleus and EE cap (still requires EE + CS and consumes a nucleus); Side Odds guarantees its payload side's electrons while other sides roll with the full EE cap; Overcharge raises next-side continuation from 25% to 80%. Effects snapshot at cycle start.
 
 Atom Accelerator	AA	Slams 2 same-type atoms together to create a heavier atom (nucleus X→2X, electrons preserved)
 This is a timed operation. each slam takes 10s
@@ -54,7 +55,7 @@ UI=>configured condition(s). Can select: any (default), exact, less than, more t
 
 Compound Filters (IMPLEMENTATION_PLAN.md §3.2)
 
-All compound filters take 1 compound input and have success/fail outputs. Their connected outputs are marked on the grid with a green ✓ (success) and red ✕ (fail). They are timed operations (10s per compound, reducible through the Compound Filter Time Reduction tech: 0.03s per level, max 300 levels).
+All compound filters take 1 compound input and have success/fail outputs. Their connected outputs are marked on the grid with a green ✓ (success) and red ✕ (fail). They are timed operations (10s per compound, reducible through the Compound Filter Time Reduction tech: 0.03s per level, max 300 levels). While Overclock is active, atom and compound filters started during the effect process in 1 second; effects snapshot at operation start (activation/expiry mid-operation affects the next item only). AA/AC/LE/CE/CH are unaffected.
 
 Component	ID	Description
 Compound Number Filter	CNF	Routes to success when the compound contains an atom whose nucleus number satisfies the condition (any/exact/less/more, 1–99)
@@ -68,8 +69,8 @@ Enhancer (GAME_SPEC.md §4.4)
 
 Component	ID	Description
 Electron Enhancer	EH	Adds 1 electron to the Top area (10 identical atoms → 1 atom)
-Link Enhancer	LE	Creates one possible link between 2 adjacent atoms of a compound; passes the compound through unchanged when no link is possible. Timed (10s, shared compound filter time reduction).
-Compound Enricher	CE	Adds 1–4 electrons to a random 0-electron side of a compound; 50% success (up to 95% with CE Success Chance tech), otherwise the compound is destroyed. Timed (10s, shared compound filter time reduction).
+Link Enhancer	LE	Creates one possible link between 2 adjacent atoms of a compound; passes the compound through unchanged when no link is possible. Timed (10s, shared compound filter time reduction). Full Circle power-up instead creates every possible link at once on completion; effect snapshots at operation start.
+Compound Enricher	CE	Adds 1–4 electrons to a random 0-electron side of a compound; 50% success (up to 95% with CE Success Chance tech), otherwise the compound is destroyed. Timed (10s, shared compound filter time reduction). We are rich! guarantees success and fills every zero-electron side with 1-4 electrons; Stabilizer Field turns break outcomes into unchanged pass-through. Target buffs snapshot at operation start.
 Compound Enhancer	CH	Joins an atom with a compound on a random possible link. Its two input sources must include an atom-capable and a compound-capable output; generic CON/SPL outputs count as either, and incoming items are queued by their actual shape. Atom and compound queues have independent capacity, so a full queue of one kind does not block the other. If no link is possible, the atom is dropped and the compound waits for a new atom. Timed (1s, fixed; no time reduction). UI previews the current compound while one is held (processing, waiting, or queued) and the last successful result.
 
 Transformation (GAME_SPEC.md §4.5–4.7)
@@ -95,8 +96,9 @@ Container	CON	Stores atoms/compounds (1 input + 1 output, any sides)
 Inventory (GAME_SPEC.md §8.2)
 
 - The grid's move-to-inventory button stores the current selection (one component or an area selection), 1 slot per component. Connectors attached to moved components are permanently removed; locked components stay on the grid.
-- The Inventory page lists stored components and containers. Restore reuses the original grid cell when it is available; otherwise it uses the first free cell and shows a warning with the location used.
-- Containers keep their stored atoms/compounds in inventory and can be sold from the Inventory page.
+- The Inventory page lists stored components and containers. Restore reuses the original grid cell when it is available; otherwise it uses the first free cell and shows a warning with the location used. Restoring a targeted power-up's stored component resumes its paused effect on the grid.
+- Containers keep their stored atoms/compounds in inventory and can be sold from the Inventory page. The page previews active sale bonuses (Useless +25%, Market Boom +25%, additive) and shows boosted contents value/sell button. Selling consumes the container, pays normal money with active bonuses, and grants every matching container-sale power-up recipe reward (reported in the result message).
+- Moving a full container to inventory (manually or via Magic Gnomes) increments the persistent lifetime counter; every 100 moves grants a small 30-charge Magic Gnomes item.
 - A container can be purged (emptied) in one action from its grid inspector or the Inventory page; the container and its capacity stay.
 
 Container alarms (GAME_SPEC.md §8.5)
@@ -110,9 +112,17 @@ Container alarms (GAME_SPEC.md §8.5)
 Atlas (GAME_SPEC.md §6.2)
 
 - The Atlas page shows an 11×11 pannable viewport of the infinite grid. Nodes within Manhattan distance 4 of an explored node are revealed: their rarity is visible but their prize stays hidden until explored.
-- Exploring a revealed node orthogonally adjacent to an explored one costs 100 × Manhattan distance money and claims its prize. Money prizes are added to the balance; power-up, upgrade, compound and special prizes are placeholders until their systems exist.
-- Rarity is fixed where both coordinates are multiples of 5/10/50/100 (Rare/Epic/Legendary/Mythic); other nodes roll 1/4/15/30/50 per 100 on reveal. Revealed/explored nodes and their prizes are saved with the player's progress.
+- Exploring a revealed node orthogonally adjacent to an explored one costs 100 × Manhattan distance money and claims its prize. Money prizes are added to the balance. Power-up prizes roll one of the twelve power-ups uniformly and store the concrete item (tier, payload and description) in the prize detail: Legendary grants small, Mythic grants big. Upgrade, compound and special prizes remain placeholders. While Surveyor's Charter is active, each successful exploration costs 50% less and consumes one charge; failed explorations consume none.
+- Rarity is fixed where both coordinates are multiples of 5/10/50/100 (Rare/Epic/Legendary/Mythic); other nodes roll 1/4/15/30/50 per 100 on reveal. Revealed/explored nodes and their prizes (including concrete power-up details) are saved with the player's progress.
 
 Toolbox (GAME_SPEC.md §24)
 
 The Blueprints section lists saved groups of components. A blueprint keeps each component's configuration/upgrades and the connectors between them; placing it recreates fresh instances through the same path as paste. Saving a selected connector captures both endpoints and only that connector, even when other connectors join the same components.
+
+Power-ups (GAME_SPEC.md section 26)
+
+- A dedicated Power-ups page in the sidebar lists owned items (tier, payload and description) and active effects (remaining time/charges, target and paused status). No inventory slots are used.
+- Activation is manual; same-type activation is blocked while an active instance exists, different types stack, and only one targeted buff per component is allowed.
+- Targeted items (Stable Production/Side Odds/Overcharge on AP; Full Circle on LE; We are rich!/Stabilizer Field on CE) navigate to the game grid and show a "Select target" banner with Cancel. Valid component clicks consume the item and start the effect; Escape/Cancel consumes nothing. Moving a target follows it, storing it in inventory pauses the timer/effect, restoring resumes it, and deleting it cancels the effect.
+- Global timed effects (Useless, Overclock, Market Boom, Elemental Vision) run 2/4 minutes of game-loop time and persist in saves. Charge effects: Magic Gnomes 30/40 charges auto-moves full containers (ignoring locks, using normal store rules); Surveyor's Charter 1/3 charges discounts successful atlas explores by 50%.
+- Effect timing snapshots at operation start for AP cycles, filters, LE and CE. Save data stores owned items, active effects with payloads/targets/remaining time or charges, and the lifetime container-move counter; old saves load with no power-ups and counter 0.

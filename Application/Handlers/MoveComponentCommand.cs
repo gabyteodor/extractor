@@ -129,6 +129,7 @@ public class MoveComponentHandler : IRequestHandler<MoveComponentCommand, MoveCo
                     _gameState.AddConnectorAt(item.OriginalIndex, item.Connector);
                 }
 
+                _gameState.NotifyComponentMoved(from, to);
                 _gameState.NotifyChanged();
                 return Task.FromResult(new MoveComponentResponse(true));
             }

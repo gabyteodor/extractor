@@ -19,6 +19,7 @@ public class GameTick
     private readonly Component[] _components;
     private readonly Connector[] _connectors;
     private readonly Compound? _winCompound;
+    private readonly PowerUpState? _powerUps;
     private readonly Dictionary<Connector, int> _transferredByConnector = new();
 
     /// <summary>
@@ -48,11 +49,12 @@ public class GameTick
     /// Creates a tick processor for a component network.
     /// </summary>
     public GameTick(IEnumerable<Component> components, IMediator? mediator, IEnumerable<Connector> connectors,
-        Compound? winCompound = null)
+        Compound? winCompound = null, PowerUpState? powerUps = null)
     {
         _components = components?.ToArray() ?? throw new ArgumentNullException(nameof(components));
         _connectors = connectors?.ToArray() ?? throw new ArgumentNullException(nameof(connectors));
         _winCompound = winCompound;
+        _powerUps = powerUps;
     }
 
     /// <summary>
@@ -79,7 +81,9 @@ public class GameTick
         while (remaining > 1e-9)
         {
             var step = Math.Min(0.1, remaining);
-            transferred += TickStep(byPosition, step, nucleusTransfers, atomTransfers);
+            var effects = _powerUps?.CaptureEffects() ?? PowerUpEffects.Empty;
+            transferred += TickStep(byPosition, step, nucleusTransfers, atomTransfers, effects);
+            _powerUps?.AdvanceTimers(step);
             remaining -= step;
         }
 
@@ -87,7 +91,7 @@ public class GameTick
     }
 
     private int TickStep(IReadOnlyDictionary<(int X, int Y), Component> byPosition, double elapsedSeconds,
-        Connector[] nucleusTransfers, Connector[] atomTransfers)
+        Connector[] nucleusTransfers, Connector[] atomTransfers, PowerUpEffects effects)
     {
         foreach (var stabilizer in _components.OfType<CoreStabilizer>())
         {
@@ -114,7 +118,7 @@ public class GameTick
             }
 
             producer.SetMaximumElectronsPerAtom(GetMaximumElectronsPerAtom(byPosition, _connectors, producer));
-            AtomsProduced += producer.Produce(elapsedSeconds);
+            AtomsProduced += producer.Produce(elapsedSeconds, effects);
         }
 
         // Enqueue atoms from connected producers into electron filters and advance their timers.
@@ -137,7 +141,7 @@ public class GameTick
                     }
                 }
             }
-            filter.Update(elapsedSeconds);
+            filter.Update(elapsedSeconds, effects.OverclockActive);
         }
 
         // Route processed filter atoms to their connected success/fail targets.
@@ -170,7 +174,7 @@ public class GameTick
                     }
                 }
             }
-            filter.Update(elapsedSeconds);
+            filter.Update(elapsedSeconds, effects.OverclockActive);
         }
 
         foreach (var filter in _components.OfType<NucleusFilterComponent>())
@@ -430,7 +434,7 @@ public class GameTick
                 RecordTransfer(connector);
                 transferred++;
             }
-            filter.Update(elapsedSeconds);
+            filter.Update(elapsedSeconds, effects.OverclockActive);
         }
 
         foreach (var filter in _components.OfType<CompoundFilterComponent>())
@@ -464,7 +468,7 @@ public class GameTick
                 RecordTransfer(connector);
                 transferred++;
             }
-            enhancer.Update(elapsedSeconds);
+            enhancer.Update(elapsedSeconds, effects);
         }
 
         foreach (var enhancer in _components.OfType<LinkEnhancer>())
@@ -492,7 +496,7 @@ public class GameTick
                 RecordTransfer(connector);
                 transferred++;
             }
-            enricher.Update(elapsedSeconds);
+            enricher.Update(elapsedSeconds, effects);
         }
 
         foreach (var enricher in _components.OfType<CompoundEnricher>())

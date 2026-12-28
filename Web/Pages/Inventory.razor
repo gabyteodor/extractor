@@ -16,6 +16,10 @@
     <div class="inventory-resources">
         <span>Money: <strong>@GameState.Money.ToString("F0")</strong></span>
         <span>Slots: <strong>@GameState.Inventory.CurrentSlots / @GameState.Inventory.Slots.Length</strong></span>
+        @if (GameState.SaleBonusMultiplier > 1)
+        {
+            <span>Sale bonus: <strong>+@(((GameState.SaleBonusMultiplier - 1) * 100).ToString("0"))%</strong></span>
+        }
         <NavLink href="game" class="inventory-game-link">Open game</NavLink>
     </div>
 
@@ -62,9 +66,17 @@
                         }
                     </div>
 
+                    var baseValue = AtomMoneyCalculator.CalculateMoney(container);
+                    var saleValue = GameState.CalculateSaleProceeds(baseValue);
                     <div class="inventory-value">
                         Contents value
-                        <strong>@AtomMoneyCalculator.CalculateMoney(container).ToString("F0") money</strong>
+                        <strong>
+                            @baseValue.ToString("F0") money
+                            @if (saleValue > baseValue)
+                            {
+                                <span class="inventory-boosted-value">→ @saleValue.ToString("F0") money with bonus</span>
+                            }
+                        </strong>
                     </div>
                 }
                 else if (component is not null)
@@ -96,10 +108,12 @@
                         </button>
                         @if (component is MatterContainer storedContainer)
                         {
+                            var storedSaleValue = GameState.CalculateSaleProceeds(
+                                AtomMoneyCalculator.CalculateMoney(storedContainer));
                             <button class="inventory-sell" disabled="@busy"
                                     title="Permanently sell the container and all of its contents"
                                     @onclick="async () => await SellContainer(index)">
-                                Sell for @AtomMoneyCalculator.CalculateMoney(storedContainer).ToString("F0")
+                                Sell for @storedSaleValue.ToString("F0")
                             </button>
                             @if (storedContainer.Count > 0)
                             {
@@ -146,8 +160,11 @@
         {
             var response = await Mediator.Send(new SellContainerCommand(slotIndex));
             operationSucceeded = response.Success;
+            var rewards = response.GrantedPowerUps is { Count: > 0 }
+                ? $" Power-ups earned: {string.Join(", ", response.GrantedPowerUps)}."
+                : string.Empty;
             operationResult = response.Success
-                ? $"Sold container contents for {response.MoneyEarned:F0} money. Balance: {response.RemainingMoney:F0}."
+                ? $"Sold container contents for {response.MoneyEarned:F0} money. Balance: {response.RemainingMoney:F0}.{rewards}"
                 : response.Error;
         });
     }

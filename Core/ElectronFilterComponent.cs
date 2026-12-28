@@ -91,9 +91,13 @@ public class ElectronFilterComponent : Component
     }
 
     /// <summary>
-    /// Advances processing by the supplied elapsed time.
+    /// Advances processing by the supplied elapsed time. <paramref name="overclock"/>
+    /// is snapshotted when an item starts processing so Overclock only affects
+    /// operations started while it is active.
     /// </summary>
-    public void Update(double elapsedSeconds)
+    /// <param name="elapsedSeconds">Elapsed processing time in seconds.</param>
+    /// <param name="overclock">Whether Overclock is active when the next item starts.</param>
+    public void Update(double elapsedSeconds, bool overclock = false)
     {
         if (!double.IsFinite(elapsedSeconds) || elapsedSeconds < 0) return;
 
@@ -108,7 +112,7 @@ public class ElectronFilterComponent : Component
                     return;
                 }
                 _current = _inputQueue.Dequeue();
-                _remainingSeconds = ProcessingTimeSeconds;
+                _remainingSeconds = overclock ? 1.0 : ProcessingTimeSeconds;
                 State = ComponentState.Processing;
             }
 

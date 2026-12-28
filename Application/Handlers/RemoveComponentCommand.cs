@@ -56,6 +56,7 @@ public class RemoveComponentHandler : IRequestHandler<RemoveComponentCommand, Re
         }
 
         _gameState.Grid.RemoveAt(request.X, request.Y);
+        _gameState.NotifyComponentRemoved(request.X, request.Y);
         var removed = _gameState.RemoveConnectorsTouching(request.X, request.Y);
         _gameState.NotifyChanged();
 

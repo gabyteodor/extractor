@@ -44,6 +44,66 @@ public sealed class GameSaveData
     /// <summary>Saved exploration atlas state.</summary>
     public AtlasData Atlas { get; set; } = new();
 
+    /// <summary>Saved owned/active power-ups and lifetime container-move counter.</summary>
+    public PowerUpData PowerUps { get; set; } = new();
+
+    /// <summary>Saved power-up state. Old saves have none and start empty.</summary>
+    public sealed class PowerUpData
+    {
+        /// <summary>Owned, not-yet-activated power-up items.</summary>
+        public List<PowerUpItemData> Owned { get; set; } = new();
+
+        /// <summary>Activated power-up effects.</summary>
+        public List<ActivePowerUpData> Active { get; set; } = new();
+
+        /// <summary>Lifetime full-container moves to inventory.</summary>
+        public int FullContainerMoves { get; set; }
+    }
+
+    /// <summary>One saved owned power-up item.</summary>
+    public sealed class PowerUpItemData
+    {
+        /// <summary>Stable power-up identifier.</summary>
+        public string TypeId { get; set; } = string.Empty;
+
+        /// <summary>Tier as a <see cref="PowerUpTier"/> value.</summary>
+        public int Tier { get; set; }
+
+        /// <summary>Concrete payload rolled when the item was obtained.</summary>
+        public string Payload { get; set; } = string.Empty;
+    }
+
+    /// <summary>One saved active power-up effect.</summary>
+    public sealed class ActivePowerUpData
+    {
+        /// <summary>Stable power-up identifier.</summary>
+        public string TypeId { get; set; } = string.Empty;
+
+        /// <summary>Tier as a <see cref="PowerUpTier"/> value.</summary>
+        public int Tier { get; set; }
+
+        /// <summary>Concrete payload rolled when the item was obtained.</summary>
+        public string Payload { get; set; } = string.Empty;
+
+        /// <summary>Remaining seconds for timed effects.</summary>
+        public double RemainingSeconds { get; set; }
+
+        /// <summary>Remaining charges for charge-based effects.</summary>
+        public int ChargesRemaining { get; set; }
+
+        /// <summary>Target location kind as a <see cref="PowerUpTargetKind"/> value.</summary>
+        public int TargetKind { get; set; }
+
+        /// <summary>Target grid X for grid-targeted effects.</summary>
+        public int TargetX { get; set; }
+
+        /// <summary>Target grid Y for grid-targeted effects.</summary>
+        public int TargetY { get; set; }
+
+        /// <summary>Target inventory slot for stored-targeted effects, or -1.</summary>
+        public int TargetSlot { get; set; } = -1;
+    }
+
     /// <summary>Saved atlas nodes. Old saves have no atlas and start fresh.</summary>
     public sealed class AtlasData
     {

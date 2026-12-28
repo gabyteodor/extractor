@@ -38,13 +38,24 @@
 
             <div><span>State</span><strong>@stabilizer.State</strong></div>
             <div><span>Enhancer level</span><strong>@GameState.NucleusEnhancerLevel</strong></div>
+            @if (GameState.IsElementalVisionActive)
+            {
+                <div><span>Elemental Vision</span><strong>1-99 active</strong></div>
+            }
         </div>
         <div>
             <label for="cs-nucleus">Nucleus number</label>
+            @{
+                var maximumNucleus = GameState.MaximumSelectableNucleus;
+            }
             <select id="cs-nucleus" class="production-selector" value="@stabilizer.ElementType" @onchange="ConfigureStabilizer">
-                @for (var n = 1; n <= GameState.NucleusEnhancerLevel; n++)
+                @for (var n = 1; n <= maximumNucleus; n++)
                 {
                     <option value="@n">@n</option>
+                }
+                @if (stabilizer.ElementType > maximumNucleus)
+                {
+                    <option value="@stabilizer.ElementType">@stabilizer.ElementType</option>
                 }
             </select>
         </div>

@@ -120,10 +120,12 @@ public abstract class CompoundFilterComponent : Component
     }
 
     /// <summary>
-    /// Advances processing by the supplied elapsed time.
+    /// Advances processing by the supplied elapsed time. Overclock is snapshotted
+    /// when an item starts processing.
     /// </summary>
     /// <param name="elapsedSeconds">Elapsed time in seconds.</param>
-    public void Update(double elapsedSeconds)
+    /// <param name="overclock">Whether Overclock is active when the next item starts.</param>
+    public void Update(double elapsedSeconds, bool overclock = false)
     {
         if (!double.IsFinite(elapsedSeconds) || elapsedSeconds < 0) return;
 
@@ -138,7 +140,7 @@ public abstract class CompoundFilterComponent : Component
                     return;
                 }
                 _current = _inputQueue.Dequeue();
-                _remainingSeconds = ProcessingTimeSeconds;
+                _remainingSeconds = overclock ? 1.0 : ProcessingTimeSeconds;
                 State = ComponentState.Processing;
             }
 

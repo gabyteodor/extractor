@@ -1,0 +1,184 @@
+@page "/powerups"
+@page "/power-ups"
+@attribute [Authorize]
+@inject IMediator Mediator
+@inject GameStateService GameState
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<PageTitle>Power-ups - Elemental Synthesis</PageTitle>
+
+<div class="powerups-page">
+    <div class="page-header">
+        <h1><span class="page-icon">✨</span>Power-ups</h1>
+        <p>Activate power-ups found in the atlas or earned by selling qualifying containers.</p>
+    </div>
+
+    <div class="powerups-resources">
+        <span>Money: <strong>@GameState.Money.ToString("F0")</strong></span>
+        <span>Active: <strong>@GameState.GetActivePowerUps().Count</strong></span>
+        <span>Owned: <strong>@GameState.GetOwnedPowerUps().Count</strong></span>
+        <span>Container moves: <strong>@GameState.PowerUps.FullContainerMoveProgress / 100</strong></span>
+        <NavLink href="game" class="powerups-game-link">Open game</NavLink>
+    </div>
+
+    @if (resultMessage is not null)
+    {
+        <div class="result @(resultSucceeded ? "success" : "error")" role="@(resultSucceeded ? "status" : "alert")">
+            @resultMessage
+        </div>
+    }
+
+    @if (GameState.PendingPowerUpActivation is { } pending)
+    {
+        <div class="powerups-pending">
+            <span>Selecting target for <strong>@pending.Item.Name</strong> — click a @ComponentName(pending.TargetComponentTypeId) on the game grid.</span>
+            <NavLink href="game" class="powerups-pending-link">Go to grid</NavLink>
+            <button type="button" class="powerups-cancel" @onclick="CancelTargeting">Cancel</button>
+        </div>
+    }
+
+    <section class="powerups-section">
+        <h2>Active effects</h2>
+        @{
+            var active = GameState.GetActivePowerUps();
+        }
+        @if (active.Count == 0)
+        {
+            <p class="powerups-empty">No power-ups are active.</p>
+        }
+        else
+        {
+            <div class="powerups-grid">
+                @foreach (var effect in active)
+                {
+                    <article class="powerup-card active @TierClass(effect.Tier)">
+                        <div class="powerup-card-heading">
+                            <h3>@effect.Name</h3>
+                            <span class="powerup-tier">@effect.TierLabel</span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(effect.PayloadDescription))
+                        {
+                            <p class="powerup-payload">@effect.PayloadDescription</p>
+                        }
+                        <p class="powerup-description">@effect.Definition.Description</p>
+                        <div class="powerup-status">
+                            @if (effect.IsChargeBased)
+                            {
+                                <span>@effect.ChargesRemaining charge(s) remaining</span>
+                            }
+                            else
+                            {
+                                <span>@FormatTime(effect.RemainingSeconds) remaining</span>
+                            }
+                            @if (effect.Target is { } target)
+                            {
+                                <span class="powerup-target">
+                                    Target: @(target.Kind == PowerUpTargetKind.InventorySlot
+                                        ? $"inventory slot {target.SlotIndex + 1}"
+                                        : $"({target.X}, {target.Y})")
+                                    @(effect.IsPaused ? " — paused" : string.Empty)
+                                </span>
+                            }
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="powerups-section">
+        <h2>Owned power-ups</h2>
+        @{
+            var owned = GameState.GetOwnedPowerUps();
+        }
+        @if (owned.Count == 0)
+        {
+            <p class="powerups-empty">No power-ups owned. Explore the atlas or sell qualifying full containers to find more.</p>
+        }
+        else
+        {
+            <div class="powerups-grid">
+                @for (var index = 0; index < owned.Count; index++)
+                {
+                    var itemIndex = index;
+                    var item = owned[index];
+                    <article class="powerup-card @TierClass(item.Tier)">
+                        <div class="powerup-card-heading">
+                            <h3>@item.Name</h3>
+                            <span class="powerup-tier">@item.TierLabel</span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(item.PayloadDescription))
+                        {
+                            <p class="powerup-payload">@item.PayloadDescription</p>
+                        }
+                        <p class="powerup-description">@item.Definition.Description</p>
+                        <button type="button" class="powerup-activate" disabled="@busy"
+                                @onclick="async () => await Activate(itemIndex, item)">
+                            @(item.Definition.IsTargeted ? "Select target" : "Activate")
+                        </button>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    private string? resultMessage;
+    private bool resultSucceeded;
+    private bool busy;
+
+    protected override void OnInitialized() => GameState.Changed += OnGameStateChanged;
+
+    private void OnGameStateChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => GameState.Changed -= OnGameStateChanged;
+
+    private async Task Activate(int index, PowerUpItem item)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            var response = await Mediator.Send(new ActivatePowerUpCommand(index));
+            if (!response.Success)
+            {
+                resultSucceeded = false;
+                resultMessage = response.Error;
+                return;
+            }
+
+            if (response.RequiresTarget)
+            {
+                Navigation.NavigateTo("game");
+                return;
+            }
+
+            resultSucceeded = true;
+            resultMessage = $"Activated {item.Name} ({item.TierLabel}).";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task CancelTargeting()
+    {
+        await Mediator.Send(new CancelPowerUpTargetingCommand());
+    }
+
+    private static string TierClass(PowerUpTier tier) => tier == PowerUpTier.Big ? "tier-big" : "tier-small";
+
+    private static string ComponentName(string typeId) =>
+        ComponentCatalog.Find(typeId)?.Name ?? typeId;
+
+    private static string FormatTime(double seconds)
+    {
+        var clamped = Math.Max(0, seconds);
+        var minutes = (int)(clamped / 60);
+        var secs = (int)(clamped % 60);
+        return $"{minutes}:{secs:00}";
+    }
+}

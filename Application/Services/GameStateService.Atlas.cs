@@ -35,7 +35,9 @@ public partial class GameStateService
                 return false;
             }
 
-            cost = Atlas.GetExploreCost(position.X, position.Y);
+            var surveyor = PowerUps.FindActive(PowerUpType.SurveyorsCharter);
+            var baseCost = Atlas.GetExploreCost(position.X, position.Y);
+            cost = surveyor is not null ? baseCost * 0.5 : baseCost;
             if (Money < cost)
             {
                 error = $"Not enough money: {cost:F0} required to explore ({position.X}, {position.Y}).";
@@ -48,6 +50,16 @@ public partial class GameStateService
             if (prize is { Type: AtlasPrizeType.Money })
             {
                 Money += prize.Money;
+            }
+            else if (prize is { Type: AtlasPrizeType.PowerUp }
+                && PowerUpPayloads.TryDecodeDetail(prize.Detail, out var item))
+            {
+                PowerUps.Owned.Add(item);
+            }
+
+            if (surveyor is not null)
+            {
+                PowerUps.ConsumeCharge(surveyor);
             }
         }
 

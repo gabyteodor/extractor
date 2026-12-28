@@ -103,8 +103,10 @@ public partial class GameStateService
         int processed;
         lock (_syncRoot)
         {
-            var tick = new GameTick(Grid.Components, mediator: null, _connectors, WinCondition.TargetCompound);
+            var tick = new GameTick(
+                Grid.Components, mediator: null, _connectors, WinCondition.TargetCompound, PowerUps);
             tick.Tick(elapsedSeconds);
+            ProcessMagicGnomesLocked();
             UpdateConnectionActivity(elapsedSeconds, tick);
             processed = tick.ComponentsProcessed;
         }

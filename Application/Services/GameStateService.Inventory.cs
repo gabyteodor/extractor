@@ -2,6 +2,8 @@
 // Purpose: Synchronized container storage, restoration, and selling operations.
 // Part of: Elemental Synthesis - Game Specification
 
+using System.Collections.Generic;
+using System.Linq;
 using ElementalSynthesis.Core;
 
 namespace ElementalSynthesis.Application.Services;
@@ -16,72 +18,88 @@ public partial class GameStateService
     /// </summary>
     public bool TryStoreContainer((int X, int Y) position, out int slotIndex, out string? error)
     {
-        slotIndex = -1;
-        error = null;
-
+        bool success;
         lock (_syncRoot)
         {
-            if (Grid.GetAt(position.X, position.Y) is not MatterContainer container)
-            {
-                error = $"No container at ({position.X}, {position.Y})";
-                return false;
-            }
-
-            if (container.IsLocked)
-            {
-                error = $"Container at ({position.X}, {position.Y}) is locked";
-                return false;
-            }
-
-            if (!container.IsFull)
-            {
-                error = "Only a full container can be moved to inventory";
-                return false;
-            }
-
-            if (Inventory.Slots.All(slot => slot.State == InventorySlotState.Occupied))
-            {
-                error = "Inventory is full";
-                return false;
-            }
-
-            var replacement = TechTree.GetNode(TechTree.EfficientHandlingId)?.IsPurchased == true
-                ? new MatterContainer(position, container.Rotation, container.Capacity)
-                : null;
-
-            if (!Grid.RemoveAt(position.X, position.Y))
-            {
-                error = $"No container at ({position.X}, {position.Y})";
-                return false;
-            }
-
-            if (!Inventory.AddComponent(container, out slotIndex))
-            {
-                Grid.TryPlace(container);
-                error = "Inventory is full";
-                return false;
-            }
-
-            if (replacement is not null)
-            {
-                if (!Grid.TryPlace(replacement))
-                {
-                    Inventory.TryRemoveAt(slotIndex, out _);
-                    Grid.TryPlace(container);
-                    slotIndex = -1;
-                    error = "The grid cell changed before an empty replacement could be placed";
-                    return false;
-                }
-            }
-            else
-            {
-                RemoveConnectorsTouching(position.X, position.Y);
-            }
-
-            container.SetAlarmsEnabled(false);
+            success = TryStoreContainerCore(position, ignoreLock: false, out slotIndex, out error, out _);
         }
 
-        Changed?.Invoke(this, EventArgs.Empty);
+        if (success) Changed?.Invoke(this, EventArgs.Empty);
+        return success;
+    }
+
+    private bool TryStoreContainerCore(
+        (int X, int Y) position,
+        bool ignoreLock,
+        out int slotIndex,
+        out string? error,
+        out MatterContainer? storedContainer)
+    {
+        slotIndex = -1;
+        storedContainer = null;
+        error = null;
+
+        if (Grid.GetAt(position.X, position.Y) is not MatterContainer container)
+        {
+            error = $"No container at ({position.X}, {position.Y})";
+            return false;
+        }
+
+        if (!ignoreLock && container.IsLocked)
+        {
+            error = $"Container at ({position.X}, {position.Y}) is locked";
+            return false;
+        }
+
+        if (!container.IsFull)
+        {
+            error = "Only a full container can be moved to inventory";
+            return false;
+        }
+
+        if (Inventory.Slots.All(slot => slot.State == InventorySlotState.Occupied))
+        {
+            error = "Inventory is full";
+            return false;
+        }
+
+        var replacement = TechTree.GetNode(TechTree.EfficientHandlingId)?.IsPurchased == true
+            ? new MatterContainer(position, container.Rotation, container.Capacity)
+            : null;
+
+        if (!Grid.RemoveAt(position.X, position.Y))
+        {
+            error = $"No container at ({position.X}, {position.Y})";
+            return false;
+        }
+
+        if (!Inventory.AddComponent(container, out slotIndex))
+        {
+            Grid.TryPlace(container);
+            error = "Inventory is full";
+            return false;
+        }
+
+        if (replacement is not null)
+        {
+            if (!Grid.TryPlace(replacement))
+            {
+                Inventory.TryRemoveAt(slotIndex, out _);
+                Grid.TryPlace(container);
+                slotIndex = -1;
+                error = "The grid cell changed before an empty replacement could be placed";
+                return false;
+            }
+        }
+        else
+        {
+            RemoveConnectorsTouching(position.X, position.Y);
+        }
+
+        container.SetAlarmsEnabled(false);
+        UpdatePowerUpTargetOnStore(container, slotIndex);
+        RecordFullContainerMoveLocked();
+        storedContainer = container;
         return true;
     }
 
@@ -162,6 +180,14 @@ public partial class GameStateService
                 storedSlots.Add(slotIndex);
             }
 
+            for (var index = 0; index < components.Count; index++)
+            {
+                var component = components[index];
+                UpdatePowerUpTargetOnStore(component, storedSlots[index]);
+                if (component is MatterContainer { IsFull: true })
+                    RecordFullContainerMoveLocked();
+            }
+
             foreach (var component in components)
             {
                 Grid.RemoveAt(component.Position.X, component.Position.Y);
@@ -237,6 +263,7 @@ public partial class GameStateService
             }
 
             if (component is MatterContainer container) container.SetAlarmsEnabled(true);
+            UpdatePowerUpTargetOnRestore(slotIndex, position);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
@@ -249,7 +276,21 @@ public partial class GameStateService
     /// </summary>
     public bool TrySellContainer(int slotIndex, out double moneyEarned, out string? error)
     {
+        return TrySellContainer(slotIndex, out moneyEarned, out _, out error);
+    }
+
+    /// <summary>
+    /// Sells every atom and compound in an inventory container, applying active
+    /// sale bonuses and granting every matching power-up recipe reward.
+    /// </summary>
+    public bool TrySellContainer(
+        int slotIndex,
+        out double moneyEarned,
+        out IReadOnlyList<PowerUpItem> grantedPowerUps,
+        out string? error)
+    {
         moneyEarned = 0;
+        grantedPowerUps = System.Array.Empty<PowerUpItem>();
         error = null;
 
         lock (_syncRoot)
@@ -260,15 +301,19 @@ public partial class GameStateService
                 return false;
             }
 
-            moneyEarned = AtomMoneyCalculator.CalculateMoney(container);
+            var baseMoney = AtomMoneyCalculator.CalculateMoney(container);
+            var rewards = PowerUpRecipes.Evaluate(container);
+            var saleMoney = baseMoney * GetSaleBonusMultiplierLocked();
             if (!Inventory.TryRemoveAt(slotIndex, out _))
             {
-                moneyEarned = 0;
                 error = "The inventory slot changed before the container could be sold";
                 return false;
             }
 
-            Money += moneyEarned;
+            Money += saleMoney;
+            moneyEarned = saleMoney;
+            grantedPowerUps = rewards;
+            PowerUps.Owned.AddRange(rewards);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
@@ -404,10 +449,13 @@ public partial class GameStateService
                 return false;
             }
 
-            var maxLevel = NucleusEnhancerLevel;
+            var visionActive = PowerUps.HasActive(PowerUpType.ElementalVision);
+            var maxLevel = visionActive ? 99 : NucleusEnhancerLevel;
             if (nucleusNumber < 1 || nucleusNumber > maxLevel)
             {
-                error = $"Nucleus number {nucleusNumber} is not available. Maximum is {maxLevel} (Nucleus Enhancer level {maxLevel}).";
+                error = visionActive
+                    ? $"Nucleus number {nucleusNumber} is not available. Maximum is 99 (Elemental Vision active)."
+                    : $"Nucleus number {nucleusNumber} is not available. Maximum is {maxLevel} (Nucleus Enhancer level {maxLevel}).";
                 return false;
             }
 

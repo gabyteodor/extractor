@@ -71,7 +71,9 @@ public sealed class AtlasPrize
     public string Describe() => Type switch
     {
         AtlasPrizeType.Money => $"{Money:F0} money",
-        AtlasPrizeType.PowerUp => "Power-up (coming soon)",
+        AtlasPrizeType.PowerUp => PowerUpPayloads.TryDecodeDetail(Detail, out var item)
+            ? $"Power-up: {item.DisplayName}"
+            : "Power-up",
         AtlasPrizeType.Upgrade => "Tech upgrade (coming soon)",
         AtlasPrizeType.Compound => "Compound (coming soon)",
         AtlasPrizeType.Special => "Special prize (coming soon)",
@@ -422,6 +424,18 @@ public sealed class Atlas
                 : AtlasPrizeType.Upgrade,
             _ => AtlasPrizeType.Money
         };
+
+        if (type == AtlasPrizeType.PowerUp)
+        {
+            var definition = PowerUpCatalog.All[_random.Next(PowerUpCatalog.All.Count)];
+            var tier = rarity == AtlasRarity.Mythic ? PowerUpTier.Big : PowerUpTier.Small;
+            var item = PowerUpFactory.Create(definition.Type, tier, _random);
+            return new AtlasPrize
+            {
+                Type = AtlasPrizeType.PowerUp,
+                Detail = PowerUpPayloads.EncodeDetail(item)
+            };
+        }
 
         if (type != AtlasPrizeType.Money)
         {

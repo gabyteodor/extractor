@@ -2,7 +2,10 @@
 // Purpose: Sells all matter in an inventory container.
 // Part of: Elemental Synthesis - Game Specification
 
+using System.Collections.Generic;
+using System.Linq;
 using ElementalSynthesis.Application.Services;
+using ElementalSynthesis.Core;
 using MediatR;
 
 namespace ElementalSynthesis.Application.Handlers;
@@ -15,7 +18,12 @@ public record SellContainerCommand(int SlotIndex) : IRequest<SellContainerRespon
 /// <summary>
 /// Result of selling a container's contents.
 /// </summary>
-public record SellContainerResponse(bool Success, double MoneyEarned, double RemainingMoney, string? Error = null);
+public record SellContainerResponse(
+    bool Success,
+    double MoneyEarned,
+    double RemainingMoney,
+    string? Error = null,
+    IReadOnlyList<string>? GrantedPowerUps = null);
 
 /// <summary>
 /// Handles container-content sales.
@@ -31,7 +39,10 @@ public class SellContainerHandler : IRequestHandler<SellContainerCommand, SellCo
 
     public Task<SellContainerResponse> Handle(SellContainerCommand request, CancellationToken cancellationToken)
     {
-        var success = _gameState.TrySellContainer(request.SlotIndex, out var moneyEarned, out var error);
-        return Task.FromResult(new SellContainerResponse(success, moneyEarned, _gameState.Money, error));
+        var success = _gameState.TrySellContainer(
+            request.SlotIndex, out var moneyEarned, out var rewards, out var error);
+        var granted = rewards.Select(item => item.DisplayName).ToArray();
+        return Task.FromResult(new SellContainerResponse(
+            success, moneyEarned, _gameState.Money, error, granted.Length == 0 ? null : granted));
     }
 }

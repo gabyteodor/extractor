@@ -38,6 +38,7 @@ public class LinkEnhancer : Component
     private readonly Queue<Compound> _outputQueue = new();
     private Compound? _current;
     private double _remainingSeconds;
+    private bool _currentFullCircle;
 
     /// <summary>
     /// Gets or sets the tech reduction level applied to the processing time.
@@ -110,10 +111,12 @@ public class LinkEnhancer : Component
     }
 
     /// <summary>
-    /// Advances processing by the supplied elapsed time.
+    /// Advances processing by the supplied elapsed time. Full Circle is snapshotted
+    /// when an item starts so activation/expiry mid-operation affects the next item.
     /// </summary>
     /// <param name="elapsedSeconds">Elapsed time in seconds.</param>
-    public void Update(double elapsedSeconds)
+    /// <param name="effects">Active power-up snapshot for this tick.</param>
+    public void Update(double elapsedSeconds, PowerUpEffects? effects = null)
     {
         if (!double.IsFinite(elapsedSeconds) || elapsedSeconds < 0) return;
 
@@ -129,6 +132,7 @@ public class LinkEnhancer : Component
                 }
                 _current = _inputQueue.Dequeue();
                 _remainingSeconds = ProcessingTimeSeconds;
+                _currentFullCircle = effects?.IsFullCircleActive(Position) == true;
                 State = ComponentState.Processing;
             }
 
@@ -138,11 +142,12 @@ public class LinkEnhancer : Component
 
             if (_remainingSeconds <= 1e-9)
             {
-                var result = Enhance(_current);
+                var result = _currentFullCircle ? EnhanceAll(_current) : Enhance(_current);
                 _outputQueue.Enqueue(result);
                 LastEnhanced = result;
                 MarkProcessed(result);
                 _current = null;
+                _currentFullCircle = false;
                 State = _inputQueue.Count > 0 ? ComponentState.Processing : ComponentState.Idle;
             }
         }
@@ -197,6 +202,23 @@ public class LinkEnhancer : Component
 
         var link = links[Random.Shared.Next(links.Count)];
         result.Bonds.Add(new CompoundBond(link.From, link.To, link.Strength));
+        return result;
+    }
+
+    /// <summary>
+    /// Creates every possible link at once and returns a new compound. When no
+    /// link is possible, an unchanged copy (pass-through) is returned.
+    /// </summary>
+    /// <param name="compound">The compound to enhance.</param>
+    /// <returns>The enhanced (or unchanged) compound.</returns>
+    public static Compound EnhanceAll(Compound compound)
+    {
+        ArgumentNullException.ThrowIfNull(compound);
+
+        var result = Clone(compound);
+        var links = FindPossibleLinks(compound);
+        foreach (var link in links)
+            result.Bonds.Add(new CompoundBond(link.From, link.To, link.Strength));
         return result;
     }
 

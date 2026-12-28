@@ -6,6 +6,13 @@
 
 <div class="game-grid">
     <canvas @ref="canvas" aria-label="@GridAccessibilityLabel"></canvas>
+    @if (GameState.PendingPowerUpActivation is { } pendingPowerUp)
+    {
+        <div class="powerup-target-banner" role="status">
+            <span>Select target: <strong>@pendingPowerUp.Item.Name</strong> — click a @TargetComponentName(pendingPowerUp.TargetComponentTypeId)</span>
+            <button type="button" class="powerup-target-cancel" @onclick="CancelPowerUpTargeting">Cancel</button>
+        </div>
+    }
     @if (notice is not null)
     {
         <div class="grid-notice">@notice</div>
@@ -149,7 +156,9 @@
         }
     }
 
-    private string HintText => pastePreviewActive
+    private string HintText => GameState.PendingPowerUpActivation is { } pendingPowerUp
+        ? $"Select target: click a {TargetComponentName(pendingPowerUp.TargetComponentTypeId)} · Esc or Cancel to cancel"
+        : pastePreviewActive
         ? blueprintPreviewActive
             ? "Blueprint preview · Right-click to rotate · Click a cell to place · Esc to cancel"
             : "Paste preview · Right-click to rotate · Click a cell to place · Esc to cancel"
@@ -328,6 +337,9 @@
     [JSInvokable]
     public async Task<bool> OnPortClicked(int x, int y, int side, string role)
     {
+        if (GameState.PendingPowerUpActivation is not null)
+            return await TryCompletePowerUpTarget(x, y);
+
         var port = (X: x, Y: y, Side: (PortSide)side);
 
         // A Core Stabilizer with no connector can emit from any side. Choosing a
@@ -441,6 +453,8 @@
     [JSInvokable]
     public async Task OnCancelSelection()
     {
+        if (GameState.PendingPowerUpActivation is not null)
+            await Mediator.Send(new CancelPowerUpTargetingCommand());
         await CancelPastePreview();
         pendingPort = null;
         pendingPortRole = null;
@@ -615,6 +629,7 @@
             if (component is not null && component.IsLocked) continue;
 
             GameState.Grid.RemoveAt(x, y);
+            GameState.NotifyComponentRemoved(x, y);
             GameState.RemoveConnectorsTouching(x, y);
         }
 
@@ -671,6 +686,12 @@
     [JSInvokable]
     public async Task OnInstanceSelected(bool hasValue, int x, int y)
     {
+        if (hasValue && GameState.PendingPowerUpActivation is not null)
+        {
+            await TryCompletePowerUpTarget(x, y);
+            return;
+        }
+
         selectedInstance = hasValue ? (x, y) : null;
         await SelectedPositionChanged.InvokeAsync(selectedInstance);
         SafeStateHasChanged();
