@@ -563,6 +563,8 @@ Start: components without a specific unlock node, plus the preplaced EE + CS + A
             └─ AA + FZ prerequisites → Compound Fuser Unlock → CF
 ```
 
+The Schematix Market node (`schematix_unlock`, 500 money) requires both Electron Emitter Unlock and Core Stabilizer Unlock and unlocks schematic creation and market purchasing.
+
 The starter network is already placed; unlocks govern additional placement. EF, NF, Reverser and other components without a specific unlock node remain available at start in the current progression model.
 
 ### 6.4 Development Debug
@@ -698,49 +700,51 @@ Money is used for **upgrades, research, and components**:
 ## 10. Schematix Feature
 
 ### 10.1 Overview
-A **Schematic** (via the Schematix feature) is a blueprint that the user can build from a configured grid area and then **sell on the market** for money. Schematix is unlocked on the tech tree.
+A **Schematic** (via the Schematix feature) is a blueprint that the user can build from a configured grid area and then **sell on the market** for money. Schematix is unlocked on the tech tree through the **Schematix Market** node (`schematix_unlock`): 500 money, prerequisites `ee_unlock` and `cs_unlock`. Purchasing that node unlocks schematic creation and purchasing; schematics already owned remain usable.
 
 ### 10.2 How It Works
 
-**Step 1 — Build on Grid (or buy components):**  
-The user can either build a complete arrangement of components on the square grid, **or buy components and store them in their inventory** (each component occupies 1 slot). The arrangement defines what the schematic does.
+**Step 1 - Build on Grid (or buy components):**  
+The user can either build a complete arrangement of components on the square grid, **or buy components and store them in their inventory** (each component occupies 1 slot). The arrangement defines what the schematic does. Schematic creation analyzes a grid selection (single component, selected connector endpoints, or rectangle area selection) containing the arrangement; stored inventory components can be restored to the grid before selecting.
 
-**Step 2 — Create Schematic:**  
-The user presses **"Create Schematic"** and selects the grid area (bounding box) containing the components. The system analyzes the selection and generates a schematic with:
+**Step 2 - Create Schematic:**  
+The user presses **"Create Schematic"** (grid toolbar) and selects the grid area (bounding box) containing the components. The system analyzes the selection and generates a schematic with:
 
-- **Requirements:** Based on the input atoms/components needed by the schematic's components (e.g., EE outputs, CS outputs, etc.)
-- **Output description:** Describes what the schematic produces (e.g., "Produces X(2,0,0,0) from EE + CS inputs")
+- **Requirements:** Based on input matter needed by the schematic's components. Components that produce their own matter (EE, CS, AP) are not external requirements. Any other component with an input port and no incoming connection contributes one requirement; nucleus filters use their configured nucleus for exact conditions, electron filters use exact side values, and other inputs use a representative nucleus #1 atom. Identical requirements are merged with a count.
+- **Output description:** A deterministic human-readable summary of what the arrangement produces (for example, `Produces atoms (nucleus 1, electron charge 1) from EE + AP inputs`).
+- **Footprint:** The bounding box of the selected components (`gridWidth x gridHeight`).
+- **Component cost:** Derived from the arrangement on every use (never stored per component).
 
-**Step 3 — Place on Market:**  
-The user can list the schematic on the **market** (visible to all players) with **one price**: the **schematic price** (the seller's blueprint fee). No component cost is charged at listing time.
+**Step 3 - Place on Market:**  
+The user can list the schematic on the **market** (visible to all players) with **one price**: the **schematic price** (the seller's blueprint fee). No component cost is charged at listing time. The schematic market is shared by the whole server and persisted at `Web/market.json`; listing names are unique among active listings (case-insensitive), prices must be between 0 and 1,000,000,000, and listing is free.
 
-**Step 4 — Purchase:**  
-Buyers pay only the **schematic price** (the blueprint fee) to purchase the schematic. **No component cost is paid upfront.**
+**Step 4 - Purchase:**  
+Buyers pay only the **schematic price** (the blueprint fee) to purchase the schematic. **No component cost is paid upfront.** A purchase requires the Schematix unlock, cannot be made by the seller on their own listing, and cannot be repeated for an already-owned schematic id. The listing remains active for other buyers until the seller delists it; each buyer receives a full embedded copy of the schematic in their save. The seller receives the schematic price through pending market earnings, which are claimed automatically when their session loads or is autosaved.
 
-**Step 5 — Usage (unlimited):**  
+**Step 5 - Usage (unlimited):**  
 After purchase, the buyer can use the schematic **unlimited times**. Each time the schematic is used:
 
 - The system checks if the required components are in the buyer's **inventory**
 - If components are found in inventory, they are **consumed** (removed from inventory)
 - The **component cost** is **deducted** from the buyer's money balance
-- If no components are in inventory, the schematic uses components from the grid placement (if any), or fails if no components are available
-- The schematic's output is produced and added to the player's buffers/inventory
+- If inventory components are insufficient or absent, the schematic uses components from the grid placement (if any), or fails if no components are available
+- A fresh copy of the schematic arrangement is placed on the first free footprint, and its output is produced by that deployed arrangement through the normal production loop (output is not injected instantly)
 
-**Space Requirement:** Each schematic has a space requirement (grid footprint: width × height cells) that must be available on the buyer's grid to place it after purchase.
+**Space Requirement:** Each schematic has a space requirement (grid footprint: width x height cells) that must be available on the buyer's grid to place it on use. The usage footprint is checked as a full rectangle; use searches free anchors in square rings around the grid origin (up to radius 512). The footprint check applies to usage, not to purchasing the license.
 
 ### 10.3 Schematic Data
 ```
 // Note: componentCost is derived from the schematic's component types and their levels.
 // All components of the same type have the same price (depending on their level).
-// No need to store individual component prices — the cost is calculated per usage
+// No need to store individual component prices - the cost is calculated per usage
 // based on the component types present in the schematic.
 
 schematic {
   id: string
   name: string
-  gridWidth: number        // space requirement (cells)
-  gridHeight: number       // space requirement (cells)
-  components: Component[]  // the component arrangement
+  gridWidth: number        // space requirement (cells), derived from component offsets
+  gridHeight: number       // space requirement (cells), derived from component offsets
+  components: Component[]  // the component arrangement with offsets from top-left
   connections: Connection[]// links between components
   inputRequirements: AtomRequirement[] // atoms needed as inputs (per usage)
   outputDescription: string// what the schematic produces
@@ -751,21 +755,29 @@ schematic {
 }
 ```
 
+**Derivation details (implementation resolution):**
+- `gridWidth`/`gridHeight` are `max(offsetX)+1` and `max(offsetY)+1`; offsets are non-negative and unique.
+- `componentCost` is the sum over each component template of `ComponentCostCalculator.CalculateCost(typeId, priorSameTypeCount) + max(0, level - 1) * instanceIncrement(typeId)`, where `level` is Electron Emitter `UpgradeLevel` or otherwise the component `Tier` (minimum 1).
+- `inputRequirements` and `outputDescription` are deterministic functions of the arrangement; persisted values are recalculated and validated on restore.
+- Loading validates component configuration, canonical ports, overlap, connector direction/payload/limits, fixed output roles and connector networks exactly like blueprints.
+
 ### 10.4 Market Flow
 
 | Action | Cost Paid |
 |--------|-----------|
 | List schematic on market | Seller sets schematic price only |
-| Purchase schematic | Buyer pays schematic price (blueprint fee) |
+| Purchase schematic | Buyer pays schematic price (blueprint fee); seller receives it |
 | Use schematic (each time) | Buyer pays component cost (components consumed from inventory or grid) |
 | Unlimited usage | No additional schematic fee |
 
 ### 10.5 Inventory Component Usage
-- Components stored in inventory (1 slot each) are automatically consumed when a schematic is used
-- The component cost (as defined in the schematic's `componentCost`) is deducted from the buyer's money balance
-- If inventory components are insufficient or absent, the schematic falls back to grid-placed components or fails
-- After consumption, the schematic produces its outputs normally
-
+- Components stored in inventory (1 slot each) are automatically consumed when a schematic is used. Components are matched by type; configuration/level of the source component does not change the schematic copy placed.
+- Components not covered by inventory are taken from unlocked grid placements (for example, two required components can be one from inventory and one from the grid). Locked grid components are never consumed.
+- Consuming a grid component removes its attached connectors; consuming a container discards its stored contents. Consumed inventory slots are freed normally.
+- The component cost (as defined by `componentCost`) is deducted from the buyer's money balance.
+- If enough components are unavailable, or the balance/footprint/connector routing is invalid, the use fails without changing the grid, inventory, connectors or balance.
+- On success, fresh configured component copies are placed at the free anchor, connections are re-routed preserving fixed output roles, tech-derived values are applied, and the arrangement produces its outputs through normal ticking.
+- The component cost is charged even when the schematic's components already existed in the buyer's inventory or on the grid; the consumed components and the fee are both per-use costs.
 ---
 
 ## 11. Technical Stack (MVP)
@@ -787,7 +799,8 @@ No separate backend API needed for MVP — Blazor Server hosts game logic on the
 
 - **Autosave** every 10 seconds and on graceful server shutdown; each player has one save.
 - **Resume:** when a player connects, their session is restored from the save; a player with no save starts with the starter network.
-- Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), container alarm configurations and latched states, money, research atoms, tech-tree state, atlas state (including queued inventory rewards) and power-up state (owned items, active effects with remaining time/charges and target location, and the lifetime full-container move counter). In-flight production buffers are not restored yet, so components restart idle. Old saves without power-up data load with no power-ups and a zero counter.
+- Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), container alarm configurations and latched states, money, research atoms, tech-tree state, atlas state (including queued inventory rewards), power-up state (owned items, active effects with remaining time/charges and target location, and the lifetime full-container move counter) and owned schematic copies. In-flight production buffers are not restored yet, so components restart idle. Old saves without power-up, atlas or schematic data load with no power-ups/counter, a fresh atlas or no owned schematics as appropriate. The shared schematic market (active listings plus pending seller earnings) persists separately at `Web/market.json`.
+- On restore, tech nodes whose prerequisites are already purchased are refreshed as unlocked, so saves created before a new node was added expose it without repeating prerequisite research.
 - Restore validates canonical component port/connector metadata and the complete connector network before changing live state. A malformed or incompatible save is rejected and the current game remains unchanged.
 - **Storage: server file system** at `saves/{userId}.json` under the Web content root (Blazor Server persists save files server-side), written atomically. Manual save/load slots and export/import are not implemented yet.
 - The sidebar footer shows a live persistence indicator (`Saving…` / `Loading…`) and the time of the last save (plus when the save was last loaded).
@@ -1244,8 +1257,9 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 - The registry is in-process: running several web servers requires a distributed session registry to enforce this globally.
 
 ### 25.4 Per-User Isolation
-- `GameStateService` is scoped per Blazor circuit and resolved from `GameSessionManager` by the authenticated user id: grid, inventory, tech tree, money and atoms are per player.
+- `GameStateService` is scoped per Blazor circuit and resolved from `GameSessionManager` by the authenticated user id: grid, inventory, tech tree, money, atoms and owned schematics are per player.
 - `GameSettings` and the blueprint library are per player as well; blueprints persist at `blueprints/{userId}.json` and display settings at `settings/{userId}.json`.
+- The Schematix market is a server-wide singleton shared by all players; listings and pending seller earnings persist at `Web/market.json`.
 - The shared `GameLoopService` advances every player's production independently.
 - Game progress is autosaved per player to `saves/{userId}.json` every 10 seconds and on graceful shutdown, and restored when the player's session is first created (Section 11.1).
 

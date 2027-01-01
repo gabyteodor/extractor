@@ -1185,3 +1185,241 @@ a.active::before {
 .tech-debug {
     margin-top: 1rem;
 }
+
+/* ========================================
+   Schematix Market
+   ======================================== */
+.market-page {
+    max-width: 1080px;
+    padding-bottom: 2rem;
+}
+
+.market-resources {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+    padding: 0.9rem 1.1rem;
+    background: #111827;
+    border: 1px solid #1e293b;
+    border-radius: 12px;
+    color: #cbd5e1;
+    font-size: 0.9rem;
+}
+
+.market-resources strong {
+    color: #f8fafc;
+}
+
+.market-game-link {
+    margin-left: auto;
+    color: #93c5fd;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.market-locked {
+    margin-bottom: 1rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid #f59e0b;
+    border-radius: 10px;
+    background: #451a03;
+    color: #fde68a;
+    font-size: 0.9rem;
+}
+
+.market-locked a {
+    color: #fef3c7;
+    font-weight: 700;
+}
+
+.market-section {
+    margin-top: 1.6rem;
+}
+
+.market-section h2 {
+    margin: 0 0 0.75rem;
+    color: #e2e8f0;
+    font-size: 1.15rem;
+}
+
+.market-empty,
+.market-help {
+    margin: 0;
+    color: #94a3b8;
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.market-help {
+    margin-bottom: 0.75rem;
+}
+
+.market-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 1rem;
+}
+
+.schematic-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding: 1rem;
+    background: linear-gradient(180deg, #172131 0%, #0f172a 100%);
+    border: 1px solid #263449;
+    border-radius: 12px;
+    box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.7);
+}
+
+.schematic-card.own {
+    border-color: #3b82f6;
+}
+
+.schematic-card.owned {
+    border-color: #14532d;
+}
+
+.schematic-card-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.schematic-card-heading h3 {
+    margin: 0;
+    color: #f8fafc;
+    font-size: 1.05rem;
+    overflow-wrap: anywhere;
+}
+
+.schematic-price {
+    flex-shrink: 0;
+    padding: 0.25rem 0.5rem;
+    border-radius: 999px;
+    background: #1d4ed8;
+    color: #dbeafe;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.schematic-badge {
+    flex-shrink: 0;
+    padding: 0.25rem 0.5rem;
+    border-radius: 999px;
+    background: #064e3b;
+    color: #a7f3d0;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.schematic-owner {
+    margin: 0;
+    color: #94a3b8;
+    font-size: 0.78rem;
+}
+
+.schematic-description {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+.schematic-facts {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin: 0;
+}
+
+.schematic-facts div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    font-size: 0.78rem;
+}
+
+.schematic-facts dt {
+    color: #64748b;
+    font-weight: 600;
+}
+
+.schematic-facts dd {
+    margin: 0;
+    color: #e2e8f0;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.schematic-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: auto;
+    padding-top: 0.25rem;
+}
+
+.market-button {
+    display: inline-block;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    background: #111827;
+    color: #e2e8f0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.market-button.primary {
+    border-color: #2563eb;
+    background: #1d4ed8;
+    color: #eff6ff;
+}
+
+.market-button.danger {
+    border-color: #b91c1c;
+    color: #fecaca;
+}
+
+.market-button:hover:not(:disabled) {
+    filter: brightness(1.12);
+}
+
+.market-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.schematic-dialog {
+    width: min(420px, 100%);
+}
+
+.schematic-price-label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    color: #94a3b8;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.schematic-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.65rem;
+    border: 1px solid #263449;
+    border-radius: 8px;
+    background: #0b1220;
+    color: #cbd5e1;
+    font-size: 0.76rem;
+    line-height: 1.35;
+}
+
+.schematic-preview p {
+    margin: 0;
+}

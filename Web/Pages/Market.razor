@@ -1,0 +1,281 @@
+@page "/market"
+@attribute [Authorize]
+@inject IMediator Mediator
+@inject GameStateService GameState
+@inject SchematicMarket MarketService
+@inject PlayerContext Player
+@implements IDisposable
+
+<PageTitle>Schematix Market - Elemental Synthesis</PageTitle>
+
+<div class="market-page">
+    <div class="page-header">
+        <h1><span class="page-icon">&#128230;</span>Schematix Market</h1>
+        <p>Buy reusable factory schematics, or list your own arrangements for other players.</p>
+    </div>
+
+    <div class="market-resources">
+        <span>Money: <strong>@GameState.Money.ToString("F0")</strong></span>
+        <span>Owned schematics: <strong>@Owned.Count</strong></span>
+        <span>Active listings: <strong>@Listings.Count</strong></span>
+        @if (PendingEarnings > 0)
+        {
+            <span>Pending sales: <strong>@PendingEarnings.ToString("F0")</strong></span>
+        }
+        <NavLink href="game" class="market-game-link">Open game</NavLink>
+    </div>
+
+    @if (!GameState.HasSchematixUnlocked)
+    {
+        <div class="market-locked" role="status">
+            Schematix is locked. Research <strong>Schematix Market</strong> on the
+            <NavLink href="tech">Tech Tree</NavLink> to create and buy schematics.
+        </div>
+    }
+
+    @if (resultMessage is not null)
+    {
+        <div class="result @(resultSucceeded ? "success" : "error")"
+             role="@(resultSucceeded ? "status" : "alert")">
+            @resultMessage
+        </div>
+    }
+
+    <section class="market-section">
+        <h2>Market listings</h2>
+        @if (Listings.Count == 0)
+        {
+            <p class="market-empty">No schematics are listed yet. Create one from a grid selection and list it here.</p>
+        }
+        else
+        {
+            <div class="market-grid">
+                @foreach (var listing in Listings)
+                {
+                    var isOwn = listing.SellerId == Player.UserId;
+                    <article class="schematic-card @(isOwn ? "own" : null)">
+                        <div class="schematic-card-heading">
+                            <h3>@listing.Name</h3>
+                            <span class="schematic-price">@listing.SchematicPrice.ToString("F0") money</span>
+                        </div>
+                        <p class="schematic-owner">
+                            @(isOwn ? "Your listing" : $"Seller {Shorten(listing.SellerId)}")
+                            &middot; @listing.GridWidth&times;@listing.GridHeight cells
+                        </p>
+                        <p class="schematic-description">@listing.OutputDescription</p>
+                        <dl class="schematic-facts">
+                            <div>
+                                <dt>Components</dt>
+                                <dd>@ComponentSummary(listing)</dd>
+                            </div>
+                            <div>
+                                <dt>Inputs per use</dt>
+                                <dd>@RequirementSummary(listing)</dd>
+                            </div>
+                            <div>
+                                <dt>Component cost per use</dt>
+                                <dd>@listing.ComponentCost.ToString("F0") money</dd>
+                            </div>
+                        </dl>
+                        <div class="schematic-actions">
+                            @if (isOwn)
+                            {
+                                <button type="button" class="market-button danger" disabled="@busy"
+                                        @onclick="async () => await Delist(listing)">
+                                    Delist
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button" class="market-button primary"
+                                        disabled="@(busy || !GameState.HasSchematixUnlocked || GameState.Money < listing.SchematicPrice)"
+                                        title="@(GameState.Money < listing.SchematicPrice ? "Not enough money" : "Buy this schematic once")"
+                                        @onclick="async () => await Buy(listing)">
+                                    Buy for @listing.SchematicPrice.ToString("F0")
+                                </button>
+                            }
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="market-section">
+        <h2>Owned schematics</h2>
+        @if (Owned.Count == 0)
+        {
+            <p class="market-empty">You do not own any schematics yet.</p>
+        }
+        else
+        {
+            <div class="market-grid">
+                @foreach (var schematic in Owned)
+                {
+                    <article class="schematic-card owned">
+                        <div class="schematic-card-heading">
+                            <h3>@schematic.Name</h3>
+                            <span class="schematic-badge">Unlimited uses</span>
+                        </div>
+                        <p class="schematic-description">@schematic.OutputDescription</p>
+                        <dl class="schematic-facts">
+                            <div>
+                                <dt>Footprint</dt>
+                                <dd>@schematic.GridWidth&times;@schematic.GridHeight cells</dd>
+                            </div>
+                            <div>
+                                <dt>Components per use</dt>
+                                <dd>@ComponentSummary(schematic)</dd>
+                            </div>
+                            <div>
+                                <dt>Inputs per use</dt>
+                                <dd>@RequirementSummary(schematic)</dd>
+                            </div>
+                            <div>
+                                <dt>Component cost per use</dt>
+                                <dd>@schematic.ComponentCost.ToString("F0") money</dd>
+                            </div>
+                        </dl>
+                        <div class="schematic-actions">
+                            <button type="button" class="market-button primary"
+                                    disabled="@(busy || GameState.Money < schematic.ComponentCost)"
+                                    title="Consume matching components from inventory or grid, pay the component cost, and deploy the arrangement"
+                                    @onclick="async () => await Use(schematic)">
+                                Use schematic
+                            </button>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="market-section">
+        <h2>Sell a schematic</h2>
+        <p class="market-help">
+            Select an arrangement on the game grid (single component, connector or area selection),
+            press the <strong>Create Schematic</strong> button in the grid toolbar, name it and set its
+            one-time price. Listing is free; buyers pay only your schematic price.
+        </p>
+        <NavLink href="game" class="market-button">Go to the grid</NavLink>
+    </section>
+</div>
+
+@code {
+    private IReadOnlyList<Schematic> Listings = Array.Empty<Schematic>();
+    private IReadOnlyList<Schematic> Owned = Array.Empty<Schematic>();
+    private string? resultMessage;
+    private bool resultSucceeded;
+    private bool busy;
+
+    private double PendingEarnings => MarketService.GetPendingEarnings(Player.UserId);
+
+    protected override void OnInitialized()
+    {
+        MarketService.Changed += OnMarketChanged;
+        GameState.Changed += OnGameStateChanged;
+        ClaimEarnings();
+        Refresh();
+    }
+
+    private void OnMarketChanged(object? sender, EventArgs args) =>
+        _ = InvokeAsync(() =>
+        {
+            Refresh();
+            StateHasChanged();
+        });
+
+    private void OnGameStateChanged(object? sender, EventArgs args) =>
+        _ = InvokeAsync(() =>
+        {
+            Refresh();
+            StateHasChanged();
+        });
+
+    private void Refresh()
+    {
+        Listings = MarketService.Listings;
+        Owned = GameState.OwnedSchematics;
+    }
+
+    private void ClaimEarnings()
+    {
+        var amount = MarketService.ClaimEarnings(Player.UserId);
+        if (amount > 0) GameState.CreditSchematicEarnings(amount);
+    }
+
+    private async Task Buy(Schematic schematic)
+    {
+        await RunOperation(async () =>
+        {
+            var response = await Mediator.Send(new PurchaseSchematicCommand(schematic.Id, Player.UserId));
+            resultSucceeded = response.Success;
+            resultMessage = response.Success
+                ? $"Purchased '{response.SchematicName}' for {response.PricePaid:F0} money. Balance: {response.RemainingMoney:F0}."
+                : response.Error;
+        });
+    }
+
+    private async Task Use(Schematic schematic)
+    {
+        await RunOperation(async () =>
+        {
+            var response = await Mediator.Send(new UseSchematicCommand(schematic.Id));
+            resultSucceeded = response.Success;
+            resultMessage = response.Success
+                ? $"Deployed '{schematic.Name}' at ({response.AnchorX}, {response.AnchorY}). "
+                    + $"Consumed {response.FromInventory} from inventory and {response.FromGrid} from the grid; "
+                    + $"paid {response.Cost:F0} money. Balance: {response.RemainingMoney:F0}."
+                : response.Error;
+        });
+    }
+
+    private async Task Delist(Schematic schematic)
+    {
+        await RunOperation(async () =>
+        {
+            var response = await Mediator.Send(new DelistSchematicCommand(schematic.Id, Player.UserId));
+            resultSucceeded = response.Success;
+            resultMessage = response.Success
+                ? $"Removed '{schematic.Name}' from the market."
+                : response.Error;
+        });
+    }
+
+    private async Task RunOperation(Func<Task> operation)
+    {
+        if (busy) return;
+        busy = true;
+        resultMessage = null;
+        try
+        {
+            await operation();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string ComponentSummary(Schematic schematic)
+    {
+        var grouped = schematic.Components
+            .GroupBy(component => component.Template.TypeId, StringComparer.OrdinalIgnoreCase)
+            .Select(group => $"{group.Count()}x {group.Key}");
+        return string.Join(", ", grouped);
+    }
+
+    private static string RequirementSummary(Schematic schematic) =>
+        schematic.InputRequirements.Count == 0
+            ? "None (self-contained)"
+            : string.Join(", ", schematic.InputRequirements.Select(requirement => requirement.Display));
+
+    private static string Shorten(string value) =>
+        value.Length <= 8 ? value : value[..8];
+
+    public void Dispose()
+    {
+        MarketService.Changed -= OnMarketChanged;
+        GameState.Changed -= OnGameStateChanged;
+    }
+}

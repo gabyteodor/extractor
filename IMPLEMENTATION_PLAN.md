@@ -112,11 +112,15 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - Bond multipliers: 1(weak)-4(powerful)
 - **Deliverable**: Money calculation, selling mechanic
 
-**4.3 Schematix Feature (Spec: Section 10)**
-- One price only: schematicPrice (blueprint fee) at listing/purchase
-- Per-usage componentCost deducted from buyer's balance
-- Unlimited usage after purchase
-- **Deliverable**: Market system, schematic blueprint + usage cost
+**4.3 Schematix Feature (Spec: Section 10)** ✅ Implemented
+- One price only: schematicPrice (blueprint fee) at listing/purchase; seller receives it through pending market earnings
+- Per-usage componentCost deducted from buyer's balance and derived from component types/levels
+- Unlimited usage after purchase; usage consumes matching components from inventory first, then unlocked grid placements, and deploys a fresh arrangement on a free footprint
+- **Tech-tree unlock:** `schematix_unlock` ("Schematix Market", 500 money, prerequisites `ee_unlock` and `cs_unlock`); save restore refreshes prerequisite unlocks so existing saves see the node
+- **Market:** server-wide singleton persisted at `Web/market.json`; listings remain active until the seller delists them; sellers cannot buy their own listings and buyers cannot purchase the same schematic id twice
+- **Creation and UI:** grid "Create Schematic" dialog analyzes the selected arrangement (requirements, output description, footprint and cost), lists it with a price; the Schematix page shows listings and owned schematics with buy/delist/use actions
+- **Persistence:** owned schematic copies are embedded in each player's save so they survive delisting; old saves load with no schematics
+- **Tests:** Core analysis/serialization/validation, Application market/handlers/usage/persistence and Web page/grid/earnings tests
 
 **4.4 Container Alarms (Spec: Section 8.5)** ✅ Implemented
 - Container-owned add-ons support multiple Count changed, Count > x, Is full and Is not empty alarms.
@@ -238,7 +242,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 
 ### Phase 7: Game Persistence (Spec: Section 11.1) ✅ Implemented
 **7.1 Snapshot format**
-- `GameSaveData` (Core) captures money, atoms, grid components, connectors, inventory, tech tree, atlas state (including queued inventory rewards) and power-up state.
+- `GameSaveData` (Core) captures money, atoms, grid components, connectors, inventory, tech tree, atlas state (including queued inventory rewards), power-up state and owned schematic copies. The shared Schematix market persists separately at `Web/market.json`.
 - `GameSaveSerializer` round-trips components, stored matter and connectors to JSON.
 
 **7.2 Per-user saves**

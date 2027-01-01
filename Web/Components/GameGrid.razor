@@ -2,6 +2,7 @@
 @inject IMediator Mediator
 @inject GameStateService GameState
 @inject BlueprintLibrary Blueprints
+@inject PlayerContext Player
 @implements IAsyncDisposable
 
 <div class="game-grid">
@@ -36,6 +37,11 @@
             <button class="grid-zoom-btn" @onclick="OpenBlueprintDialog"
                     title="Save selection as blueprint" aria-label="Save selection as blueprint">&#128190;</button>
         }
+        @if (HasSavableSelection && GameState.HasSchematixUnlocked)
+        {
+            <button class="grid-zoom-btn" @onclick="OpenSchematicDialog"
+                    title="Create schematic and list on the market" aria-label="Create schematic">&#128230;</button>
+        }
         @if (HasSelectedComponents)
         {
             <button class="grid-zoom-btn" @onclick="StoreSelectionInInventory"
@@ -65,6 +71,47 @@
             </div>
         </div>
     }
+    @if (schematicDialogOpen)
+    {
+        <div class="blueprint-dialog-backdrop">
+            <div class="blueprint-dialog schematic-dialog" role="dialog" aria-modal="true" aria-labelledby="schematic-dialog-title">
+                <h3 id="schematic-dialog-title">Create schematic</h3>
+                <p class="blueprint-dialog-caption">
+                    Lists the selected arrangement on the global market. Listing is free; buyers pay your one-time schematic price.
+                </p>
+                <input class="blueprint-name-input" @bind="schematicName" @bind:event="oninput"
+                       placeholder="Schematic name" maxlength="60" autofocus @onkeydown="OnSchematicNameKeyDown" />
+                <label class="schematic-price-label">
+                    Schematic price
+                    <input class="blueprint-name-input" type="number" min="0" step="1"
+                           @bind="schematicPrice" @onkeydown="OnSchematicNameKeyDown" />
+                </label>
+                @if (schematicPreview is { } preview)
+                {
+                    <div class="schematic-preview">
+                        <p><strong>@preview.OutputDescription</strong></p>
+                        <p>Footprint: @schematicWidth&times;@schematicHeight cells</p>
+                        <p>Component cost per use: @preview.ComponentCost.ToString("F0") money</p>
+                        <p>
+                            Inputs per use:
+                            @(preview.InputRequirements.Count == 0
+                                ? "None (self-contained)"
+                                : string.Join(", ", preview.InputRequirements.Select(requirement => requirement.Display)))
+                        </p>
+                    </div>
+                }
+                @if (schematicError is not null)
+                {
+                    <p class="blueprint-error">@schematicError</p>
+                }
+                <div class="blueprint-dialog-actions">
+                    <button class="blueprint-action-btn" @onclick="CancelSchematicDialog">Cancel</button>
+                    <button class="blueprint-action-btn primary" @onclick="ConfirmSchematicCreate"
+                            disabled="@string.IsNullOrWhiteSpace(schematicName)">List schematic</button>
+                </div>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
@@ -73,6 +120,7 @@
     private ElementReference canvas;
     private IJSObjectReference? module;
     private DotNetObjectReference<GameGrid>? selfRef;
+    private bool disposed;
     private int zoomLevel;
     private (int X, int Y, PortSide Side)? pendingPort;
     private string? pendingPortRole; // "output" or "input"
@@ -178,31 +226,56 @@
 
     protected override void OnInitialized() => GameState.Changed += OnGameStateChanged;
 
-    private void OnGameStateChanged(object? sender, EventArgs args) => _ = InvokeAsync(PushVisualState);
+    private void OnGameStateChanged(object? sender, EventArgs args)
+    {
+        if (disposed) return;
+        _ = InvokeAsync(PushVisualState);
+    }
 
     private async Task PushVisualState()
     {
+        if (disposed) return;
+
         await PushComponents();
         await PushConnectors();
-        SafeStateHasChanged();
+        if (!disposed) SafeStateHasChanged();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
+        if (!firstRender || disposed) return;
 
-        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/game-grid.js?v=" + DateTime.Now.ToString("yyyyMMddHHmmss"));
-        selfRef = DotNetObjectReference.Create(this);
-        await module.InvokeVoidAsync("init", canvas, selfRef);
-        pushedHideAnimations = HideAnimations;
-        await module.InvokeVoidAsync("setAnimationsEnabled", !HideAnimations);
-        await PushSelection();
-        await PushSelectionMode(selectionMode);
-        await PushInstance();
-        await PushSelectedInstances();
-        await PushSelectedConnectors();
-        await PushComponents();
-        await PushConnectors();
+        IJSObjectReference? imported = null;
+        try
+        {
+            imported = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./js/game-grid.js?v=" + DateTime.Now.ToString("yyyyMMddHHmmss"));
+            if (disposed)
+            {
+                await DisposeModuleReferenceAsync(imported);
+                return;
+            }
+
+            module = imported;
+            imported = null;
+            selfRef = DotNetObjectReference.Create(this);
+            await InvokeModuleVoidAsync("init", canvas, selfRef);
+            pushedHideAnimations = HideAnimations;
+            await InvokeModuleVoidAsync("setAnimationsEnabled", !HideAnimations);
+            await PushSelection();
+            await PushSelectionMode(selectionMode);
+            await PushInstance();
+            await PushSelectedInstances();
+            await PushSelectedConnectors();
+            await PushComponents();
+            await PushConnectors();
+        }
+        catch (Exception exception) when (exception is JSDisconnectedException or JSException
+            or ObjectDisposedException or OperationCanceledException)
+        {
+            // The circuit or component went away while the canvas was initializing.
+            if (imported is not null) await DisposeModuleReferenceAsync(imported);
+        }
     }
 
     protected override void OnParametersSet()
@@ -271,22 +344,8 @@
         _ = PushSelectedConnectors();
     }
 
-    private async Task PushAnimationsAsync()
-    {
-        if (module is null) return;
-
-        try
-        {
-            await module.InvokeVoidAsync("setAnimationsEnabled", !HideAnimations);
-        }
-        catch (JSDisconnectedException)
-        {
-            // The circuit disconnected while the setting was being pushed.
-        }
-        catch (JSException)
-        {
-        }
-    }
+    private Task PushAnimationsAsync() =>
+        InvokeModuleVoidAsync("setAnimationsEnabled", !HideAnimations);
 
     /// <summary>
     /// Called from the canvas module whenever the zoom level changes.
@@ -811,8 +870,6 @@
 
     private Task PushSelectedConnector()
     {
-        if (module is null) return Task.CompletedTask;
-
         object? connector = null;
         if (selectedConnector is { } selected)
         {
@@ -833,7 +890,7 @@
             };
         }
 
-        return module.InvokeVoidAsync("setSelectedConnector", connector).AsTask();
+        return InvokeModuleVoidAsync("setSelectedConnector", connector);
     }
 
     private Task PushInstance()
@@ -842,18 +899,18 @@
             ? null
             : new { x = selectedInstance.Value.X, y = selectedInstance.Value.Y };
 
-        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelectedInstance", instance).AsTask();
+        return InvokeModuleVoidAsync("setSelectedInstance", instance);
     }
 
     private Task PushSelectionMode(bool on)
     {
-        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelectionMode", on).AsTask();
+        return InvokeModuleVoidAsync("setSelectionMode", on);
     }
 
     private Task PushSelectedInstances()
     {
         var instances = selectedInstances.Select(i => new { x = i.X, y = i.Y }).ToArray();
-        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelectedInstances", new object[] { instances }).AsTask();
+        return InvokeModuleVoidAsync("setSelectedInstances", new object[] { instances });
     }
 
     private Task PushSelectedConnectors()
@@ -865,7 +922,7 @@
             cells = c.Cells.Select(p => new { x = p.X, y = p.Y }).ToArray()
         }).ToArray();
 
-        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelectedConnectors", new object[] { connectors }).AsTask();
+        return InvokeModuleVoidAsync("setSelectedConnectors", new object[] { connectors });
     }
 
     private Task PushConnectors()
@@ -881,7 +938,7 @@
             })
             .ToArray();
 
-        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setConnectors", new object[] { connectors }).AsTask();
+        return InvokeModuleVoidAsync("setConnectors", new object[] { connectors });
     }
 
     private Task PushPending()
@@ -896,7 +953,7 @@
                 role = pendingPortRole
             };
 
-        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setPendingPort", port).AsTask();
+        return InvokeModuleVoidAsync("setPendingPort", port);
     }
 
     private Task PushComponents()
@@ -948,12 +1005,12 @@
             })
             .ToArray();
 
-        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setComponents", new object[] { components }).AsTask();
+        return InvokeModuleVoidAsync("setComponents", new object[] { components });
     }
 
     private Task PushSelection()
     {
-        return module is null ? Task.CompletedTask : module.InvokeVoidAsync("setSelection", SelectedTypeId).AsTask();
+        return InvokeModuleVoidAsync("setSelection", SelectedTypeId);
     }
 
     /// <summary>
@@ -966,9 +1023,9 @@
         {
             StateHasChanged();
         }
-        catch (InvalidOperationException)
+        catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException)
         {
-            // No render context available; the component is not rendered.
+            // No render context available, or the component was disposed.
         }
     }
 
@@ -985,27 +1042,58 @@
 
     private Task Invoke(string function, params object[] args)
     {
-        return module is null ? Task.CompletedTask : module.InvokeVoidAsync(function, args).AsTask();
+        return InvokeModuleVoidAsync(function, args);
+    }
+
+    private async Task InvokeModuleVoidAsync(string identifier, params object?[] args)
+    {
+        var current = module;
+        if (disposed || current is null) return;
+
+        try
+        {
+            await current.InvokeVoidAsync(identifier, args);
+        }
+        catch (Exception exception) when (exception is JSDisconnectedException or JSException
+            or ObjectDisposedException or OperationCanceledException)
+        {
+            // The component/circuit went away while the call was in flight.
+        }
+    }
+
+    private static async Task DisposeModuleReferenceAsync(IJSObjectReference reference)
+    {
+        try
+        {
+            await reference.DisposeAsync();
+        }
+        catch (Exception exception) when (exception is JSDisconnectedException or JSException
+            or ObjectDisposedException or OperationCanceledException)
+        {
+            // The circuit already disconnected; the browser tears the module down with it.
+        }
     }
 
     public async ValueTask DisposeAsync()
     {
+        disposed = true;
         GameState.Changed -= OnGameStateChanged;
-        if (module is not null)
+
+        var moduleToDispose = module;
+        module = null;
+        if (moduleToDispose is not null)
         {
             try
             {
-                await module.InvokeVoidAsync("dispose");
-                await module.DisposeAsync();
+                await moduleToDispose.InvokeVoidAsync("dispose");
             }
-            catch (JSDisconnectedException)
+            catch (Exception exception) when (exception is JSDisconnectedException or JSException
+                or ObjectDisposedException or OperationCanceledException)
             {
                 // Circuit already disconnected; the browser page tears down with it.
             }
-            catch (JSException)
-            {
-                // Circuit already disconnected; nothing to clean up in the browser.
-            }
+
+            await DisposeModuleReferenceAsync(moduleToDispose);
         }
 
         selfRef?.Dispose();

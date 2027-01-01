@@ -12,8 +12,9 @@ public partial class GameStateService
 {
     /// <summary>
     /// Captures money, research atoms, the grid, connectors, inventory, tech
-    /// tree, atlas state (including queued inventory rewards) and power-ups as a
-    /// consistent snapshot. In-flight production buffers are not included.
+    /// tree, atlas state (including queued inventory rewards), power-ups and
+    /// owned schematics as a consistent snapshot. In-flight production buffers
+    /// are not included.
     /// </summary>
     public GameSaveData CaptureSave()
     {
@@ -47,7 +48,10 @@ public partial class GameStateService
                         Detail = reward.Detail
                     })
                     .ToList(),
-                PowerUps = PowerUps.CaptureData()
+                PowerUps = PowerUps.CaptureData(),
+                OwnedSchematics = _ownedSchematics
+                    .Select(SchematicSerializer.Capture)
+                    .ToList()
             };
         }
     }
@@ -66,9 +70,21 @@ public partial class GameStateService
         List<Component> gridComponents;
         List<Connector> connectors;
         List<Component?> inventoryComponents;
+        var ownedSchematics = new List<Schematic>();
         var pendingRewards = new List<AtlasPrize>();
         try
         {
+            foreach (var savedSchematic in data.OwnedSchematics ?? new List<SchematicData>())
+            {
+                if (savedSchematic is null) continue;
+                var schematic = SchematicSerializer.Restore(savedSchematic);
+                if (ownedSchematics.All(existing =>
+                        !string.Equals(existing.Id, schematic.Id, StringComparison.Ordinal)))
+                {
+                    ownedSchematics.Add(schematic);
+                }
+            }
+
             foreach (var savedReward in data.PendingAtlasRewards
                 ?? new List<GameSaveData.PendingAtlasRewardData>())
             {
@@ -130,6 +146,7 @@ public partial class GameStateService
             _connectors.Clear();
             _connectionActivity.Clear();
             _pendingAtlasRewards.Clear();
+            _ownedSchematics.Clear();
 
             foreach (var savedNode in data.TechNodes)
             {
@@ -140,6 +157,8 @@ public partial class GameStateService
                 node.IsPurchased = savedNode.IsPurchased;
                 node.CurrentLevel = savedNode.CurrentLevel;
             }
+
+            TechTree.RefreshUnlockedNodes();
 
             Money = data.Money;
             Atoms = data.Atoms;
@@ -180,6 +199,7 @@ public partial class GameStateService
             }
 
             _pendingAtlasRewards.AddRange(pendingRewards);
+            _ownedSchematics.AddRange(ownedSchematics);
 
             // Reconcile container capacities and timed-component levels with the tech tree.
             ApplyPurchasedTechEffects();

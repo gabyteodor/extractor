@@ -25,16 +25,18 @@ public sealed class GameSessionManager
     private readonly IGameSaveStore _saveStore;
     private readonly GamePersistenceStatus _status;
     private readonly WinCondition? _winCondition;
+    private readonly SchematicMarket? _market;
 
     /// <summary>
     /// Creates the manager.
     /// </summary>
     public GameSessionManager(IGameSaveStore saveStore, GamePersistenceStatus status,
-        WinCondition? winCondition = null)
+        WinCondition? winCondition = null, SchematicMarket? market = null)
     {
         _saveStore = saveStore;
         _status = status;
         _winCondition = winCondition;
+        _market = market;
     }
 
     /// <summary>
@@ -45,23 +47,23 @@ public sealed class GameSessionManager
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
 
-        return _sessions.GetOrAdd(userId, id =>
+        var state = _sessions.GetOrAdd(userId, id =>
         {
             _status.BeginLoad(id);
             try
             {
-                var state = new GameStateService(winCondition: _winCondition);
+                var created = new GameStateService(winCondition: _winCondition);
                 var save = _saveStore.Load(id);
-                if (save is not null && state.TryRestoreSave(save))
+                if (save is not null && created.TryRestoreSave(save))
                 {
                     _status.EndLoad(id, save.SavedAt);
-                    return state;
+                    return created;
                 }
 
-                state.InitializeStarterNetwork();
-                state.Money = StartingMoney;
+                created.InitializeStarterNetwork();
+                created.Money = StartingMoney;
                 _status.EndLoad(id, null);
-                return state;
+                return created;
             }
             catch
             {
@@ -69,6 +71,22 @@ public sealed class GameSessionManager
                 throw;
             }
         });
+
+        CreditPendingMarketEarnings(userId, state);
+        return state;
+    }
+
+    /// <summary>
+    /// Credits any Schematix sale proceeds that arrived while the seller was
+    /// offline or not yet loaded.
+    /// </summary>
+    /// <param name="userId">Seller identity.</param>
+    /// <param name="state">The seller's live game state.</param>
+    public void CreditPendingMarketEarnings(string userId, GameStateService state)
+    {
+        if (_market is null) return;
+        var amount = _market.ClaimEarnings(userId);
+        if (amount > 0) state.CreditSchematicEarnings(amount);
     }
 
     /// <summary>

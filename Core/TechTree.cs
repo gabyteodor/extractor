@@ -106,6 +106,11 @@ public class TechTree
     public const string EfficientHandlingId = "efficient_handling";
 
     /// <summary>
+    /// Identifier for the tech node that unlocks the Schematix market.
+    /// </summary>
+    public const string SchematixId = "schematix_unlock";
+
+    /// <summary>
     /// All tech nodes in the tree.
     /// </summary>
     private Dictionary<string, TechNode> _nodes;
@@ -341,6 +346,15 @@ public class TechTree
             costMoney: 350,
             prerequisites: new List<string> { "inventory11" });
 
+        // Schematix: unlocks creating and purchasing schematics on the global market.
+        _nodes[SchematixId] = new TechNode(
+            SchematixId,
+            "Schematix Market",
+            "Unlocks schematic creation and the global Schematix market.",
+            costAtoms: 0,
+            costMoney: 500,
+            prerequisites: new List<string> { "ee_unlock", "cs_unlock" });
+
         // Tier 5: Advanced features
         _nodes["cf_unlock"] = new TechNode(
             "cf_unlock",
@@ -486,6 +500,25 @@ public class TechTree
         ArgumentNullException.ThrowIfNull(node);
         var level = node.IsRepeatable && node.IsPurchased ? node.CurrentLevel + 1 : 1;
         return (node.CostAtoms * level, GetPurchaseCost(node, level));
+    }
+
+    /// <summary>
+    /// Unlocks every purchased-prerequisite node that is still locked. This
+    /// reconciles saves created before a new node was added to the tree.
+    /// </summary>
+    public void RefreshUnlockedNodes()
+    {
+        foreach (var node in _nodes.Values)
+        {
+            if (node.IsPurchased || node.IsUnlocked || node.Prerequisites.Count == 0)
+                continue;
+
+            if (node.Prerequisites.All(prereqId =>
+                    _nodes.TryGetValue(prereqId, out var prerequisite) && prerequisite.IsPurchased))
+            {
+                node.IsUnlocked = true;
+            }
+        }
     }
 
     /// <summary>

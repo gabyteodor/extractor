@@ -13,12 +13,12 @@ namespace ElementalSynthesis.Core;
 /// blueprint file. Only user configuration and upgrades are kept: runtime
 /// state, buffers, stored contents and the lock flag are never saved.
 /// </summary>
-internal static class BlueprintComponentSerializer
+public static class BlueprintComponentSerializer
 {
     /// <summary>
     /// The saved configuration of one blueprint component.
     /// </summary>
-    internal sealed class ComponentData
+    public sealed class ComponentData
     {
         public string TypeId { get; set; } = string.Empty;
         public int OffsetX { get; set; }
@@ -61,7 +61,7 @@ internal static class BlueprintComponentSerializer
     }
 
     /// <summary>An untriggered alarm configuration stored in a blueprint.</summary>
-    internal sealed class AlarmData
+    public sealed class AlarmData
     {
         public int Condition { get; set; }
         public int Threshold { get; set; }
@@ -70,7 +70,7 @@ internal static class BlueprintComponentSerializer
     /// <summary>
     /// Per-side port counts.
     /// </summary>
-    internal sealed class PortData
+    public sealed class PortData
     {
         public int Top { get; set; }
         public int Right { get; set; }

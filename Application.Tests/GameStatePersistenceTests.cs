@@ -229,6 +229,37 @@ public class GameStatePersistenceTests
     }
 
     [Test]
+    public void TryRestoreSave_LegacySaveWithPurchasedPrerequisites_UnlocksSchematixNode()
+    {
+        var save = new GameSaveData
+        {
+            TechNodes =
+            {
+                new GameSaveData.TechNodeData
+                {
+                    Id = "ee_unlock", IsUnlocked = true, IsPurchased = true, CurrentLevel = 1
+                },
+                new GameSaveData.TechNodeData
+                {
+                    Id = "cs_unlock", IsUnlocked = true, IsPurchased = true, CurrentLevel = 1
+                },
+                new GameSaveData.TechNodeData
+                {
+                    Id = TechTree.SchematixId, IsUnlocked = false, IsPurchased = false
+                }
+            }
+        };
+        var state = new GameStateService();
+
+        var result = state.TryRestoreSave(save);
+
+        Assert.That(result, Is.True);
+        Assert.That(state.TechTree.GetNode(TechTree.SchematixId)!.IsUnlocked, Is.True);
+        Assert.That(state.TechTree.GetUnlockedNodes().Select(node => node.Id),
+            Does.Contain(TechTree.SchematixId));
+    }
+
+    [Test]
     public void TryRestoreSave_InvalidConnectorSide_LeavesStateUnchanged()
     {
         var save = CreateValidConnectorSave();

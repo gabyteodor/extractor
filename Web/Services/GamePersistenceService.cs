@@ -19,6 +19,7 @@ public sealed class GamePersistenceService : BackgroundService
     private readonly IGameSaveStore _saveStore;
     private readonly GamePersistenceStatus _status;
     private readonly ILogger<GamePersistenceService> _logger;
+    private readonly SchematicMarket? _market;
 
     /// <summary>
     /// Creates the autosave loop.
@@ -27,12 +28,14 @@ public sealed class GamePersistenceService : BackgroundService
         GameSessionManager sessions,
         IGameSaveStore saveStore,
         GamePersistenceStatus status,
-        ILogger<GamePersistenceService> logger)
+        ILogger<GamePersistenceService> logger,
+        SchematicMarket? market = null)
     {
         _sessions = sessions;
         _saveStore = saveStore;
         _status = status;
         _logger = logger;
+        _market = market;
     }
 
     /// <summary>
@@ -76,6 +79,12 @@ public sealed class GamePersistenceService : BackgroundService
         _status.BeginSave(session.UserId);
         try
         {
+            if (_market is not null)
+            {
+                var earnings = _market.ClaimEarnings(session.UserId);
+                if (earnings > 0) session.State.CreditSchematicEarnings(earnings);
+            }
+
             var data = session.State.CaptureSave();
             succeeded = _saveStore.Save(session.UserId, data);
             if (!succeeded)

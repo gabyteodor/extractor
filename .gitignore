@@ -432,3 +432,6 @@ blueprints.json
 Web/blueprints/
 Web/saves/
 Web/settings/
+
+# Shared Schematix market (runtime data)
+Web/market.json

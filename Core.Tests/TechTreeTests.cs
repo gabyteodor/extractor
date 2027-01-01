@@ -77,6 +77,23 @@ public class TechTreeTests
     }
 
     [Test]
+    public void TechTree_RefreshUnlockedNodes_UnlocksSatisfiedDependencies()
+    {
+        var tree = new TechTree();
+        var schematix = tree.GetNode(TechTree.SchematixId)!;
+        tree.GetNode("ee_unlock")!.IsPurchased = true;
+        tree.GetNode("cs_unlock")!.IsPurchased = true;
+
+        Assert.That(schematix.IsUnlocked, Is.False);
+
+        tree.RefreshUnlockedNodes();
+
+        Assert.That(schematix.IsUnlocked, Is.True);
+        Assert.That(tree.GetNode("ap_unlock")!.IsUnlocked, Is.True);
+        Assert.That(tree.GetNode("aa_unlock")!.IsUnlocked, Is.False);
+    }
+
+    [Test]
     public void TechTree_EfficientHandling_IsVisibleFreeAndPurchasableWithoutResources()
     {
         var tree = new TechTree();

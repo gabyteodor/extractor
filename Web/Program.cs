@@ -58,6 +58,9 @@ builder.Services.AddSingleton<IGameSaveStore>(sp => new FileGameSaveStore(
     Path.Combine(builder.Environment.ContentRootPath, "saves"),
     sp.GetRequiredService<ILogger<FileGameSaveStore>>()));
 builder.Services.AddSingleton<GamePersistenceStatus>();
+// The Schematix market is server-wide and persists in one shared file.
+builder.Services.AddSingleton(new SchematicMarket(
+    Path.Combine(builder.Environment.ContentRootPath, "market.json")));
 builder.Services.AddSingleton<GameSessionManager>();
 // Temporary win compound until target synthesis configuration exists:
 // a vertical chain of atoms 1-2-3-4, each with one electron on every side.

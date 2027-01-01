@@ -50,6 +50,12 @@ public sealed class GameSaveData
     /// <summary>Saved owned/active power-ups and lifetime container-move counter.</summary>
     public PowerUpData PowerUps { get; set; } = new();
 
+    /// <summary>
+    /// Schematics purchased by the player. Full arrangements are embedded so a
+    /// purchased schematic remains usable if the seller later delists it.
+    /// </summary>
+    public List<SchematicData> OwnedSchematics { get; set; } = new();
+
     /// <summary>Saved power-up state. Old saves have none and start empty.</summary>
     public sealed class PowerUpData
     {
