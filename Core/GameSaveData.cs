@@ -50,6 +50,9 @@ public sealed class GameSaveData
     /// <summary>Saved owned/active power-ups and lifetime container-move counter.</summary>
     public PowerUpData PowerUps { get; set; } = new();
 
+    /// <summary>Saved Codex entries (compounds that partially matched the win compound).</summary>
+    public CodexData Codex { get; set; } = new();
+
     /// <summary>
     /// Schematics purchased by the player. Full arrangements are embedded so a
     /// purchased schematic remains usable if the seller later delists it.
@@ -111,6 +114,23 @@ public sealed class GameSaveData
 
         /// <summary>Target inventory slot for stored-targeted effects, or -1.</summary>
         public int TargetSlot { get; set; } = -1;
+    }
+
+    /// <summary>Saved Codex entries. Old saves have no codex and start empty.</summary>
+    public sealed class CodexData
+    {
+        /// <summary>Distinct partially matching compounds discovered by the player.</summary>
+        public List<CodexEntryData> Entries { get; set; } = new();
+    }
+
+    /// <summary>One saved compound in the player's Codex.</summary>
+    public sealed class CodexEntryData
+    {
+        /// <summary>The stored compound matter.</summary>
+        public MatterData Compound { get; set; } = new();
+
+        /// <summary>Number of times this compound has been found.</summary>
+        public int FoundCount { get; set; } = 1;
     }
 
     /// <summary>Saved atlas nodes. Old saves have no atlas and start fresh.</summary>

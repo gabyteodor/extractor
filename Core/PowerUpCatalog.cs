@@ -9,7 +9,7 @@ using System.Linq;
 namespace ElementalSynthesis.Core;
 
 /// <summary>
-/// The twelve power-up kinds granted by the atlas and by selling qualifying containers.
+/// The thirteen power-up kinds granted by the atlas and by selling qualifying containers.
 /// </summary>
 public enum PowerUpType
 {
@@ -24,7 +24,8 @@ public enum PowerUpType
     StabilizerField,
     MarketBoom,
     SurveyorsCharter,
-    ElementalVision
+    ElementalVision,
+    PatternInsight
 }
 
 /// <summary>
@@ -134,7 +135,7 @@ public sealed class PowerUpDefinition
 /// </summary>
 public static class PowerUpCatalog
 {
-    /// <summary>All twelve power-up definitions.</summary>
+    /// <summary>All thirteen power-up definitions.</summary>
     public static IReadOnlyList<PowerUpDefinition> All { get; } = new List<PowerUpDefinition>
     {
         new(PowerUpType.StableProduction, "stable_production", "Stable Production",
@@ -168,7 +169,9 @@ public static class PowerUpCatalog
             "Each successful atlas exploration costs 50% less and consumes one charge.",
             isChargeBased: true),
         new(PowerUpType.ElementalVision, "elemental_vision", "Elemental Vision",
-            "Core Stabilizers may select any nucleus 1-99 while active.")
+            "Core Stabilizers may select any nucleus 1-99 while active."),
+        new(PowerUpType.PatternInsight, "pattern_insight", "Pattern Insight",
+            "All Pattern Match components process each compound in 5 seconds.")
     };
 
     private static readonly Dictionary<PowerUpType, PowerUpDefinition> ByType =

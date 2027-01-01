@@ -14,10 +14,10 @@ namespace ElementalSynthesis.Core.Tests;
 public class PowerUpTests
 {
     [Test]
-    public void Catalog_HasTwelveUniquePowerUpsWithExpectedTargetsAndTiers()
+    public void Catalog_HasThirteenUniquePowerUpsWithExpectedTargetsAndTiers()
     {
-        Assert.That(PowerUpCatalog.All, Has.Count.EqualTo(12));
-        Assert.That(PowerUpCatalog.All.Select(definition => definition.Id).Distinct().Count(), Is.EqualTo(12));
+        Assert.That(PowerUpCatalog.All, Has.Count.EqualTo(13));
+        Assert.That(PowerUpCatalog.All.Select(definition => definition.Id).Distinct().Count(), Is.EqualTo(13));
 
         Assert.That(PowerUpCatalog.Find(PowerUpType.StableProduction).TargetComponentTypeId, Is.EqualTo("AP"));
         Assert.That(PowerUpCatalog.Find(PowerUpType.SideOdds).TargetComponentTypeId, Is.EqualTo("AP"));
@@ -26,12 +26,30 @@ public class PowerUpTests
         Assert.That(PowerUpCatalog.Find(PowerUpType.WeAreRich).TargetComponentTypeId, Is.EqualTo("CE"));
         Assert.That(PowerUpCatalog.Find(PowerUpType.StabilizerField).TargetComponentTypeId, Is.EqualTo("CE"));
 
+        Assert.That(PowerUpCatalog.Find(PowerUpType.PatternInsight).IsTargeted, Is.False);
+        Assert.That(PowerUpCatalog.Find(PowerUpType.PatternInsight).IsChargeBased, Is.False);
+        Assert.That(PowerUpCatalog.Find(PowerUpType.PatternInsight).DurationSeconds(PowerUpTier.Small),
+            Is.EqualTo(120));
+        Assert.That(PowerUpCatalog.Find(PowerUpType.PatternInsight).DurationSeconds(PowerUpTier.Big),
+            Is.EqualTo(240));
+
         Assert.That(PowerUpCatalog.Find(PowerUpType.StableProduction).DurationSeconds(PowerUpTier.Small), Is.EqualTo(120));
         Assert.That(PowerUpCatalog.Find(PowerUpType.StableProduction).DurationSeconds(PowerUpTier.Big), Is.EqualTo(240));
         Assert.That(PowerUpCatalog.Find(PowerUpType.MagicGnomes).InitialCharges(PowerUpTier.Small), Is.EqualTo(30));
         Assert.That(PowerUpCatalog.Find(PowerUpType.MagicGnomes).InitialCharges(PowerUpTier.Big), Is.EqualTo(40));
         Assert.That(PowerUpCatalog.Find(PowerUpType.SurveyorsCharter).InitialCharges(PowerUpTier.Small), Is.EqualTo(1));
         Assert.That(PowerUpCatalog.Find(PowerUpType.SurveyorsCharter).InitialCharges(PowerUpTier.Big), Is.EqualTo(3));
+    }
+
+    [Test]
+    public void PatternInsight_EffectSnapshot_IsActiveForFiveSecondScans()
+    {
+        var state = new PowerUpState();
+        state.AddActive(new PowerUpItem { Type = PowerUpType.PatternInsight, Tier = PowerUpTier.Small }, null);
+
+        var effects = state.CaptureEffects();
+
+        Assert.That(effects.PatternInsightActive, Is.True);
     }
 
     [Test]

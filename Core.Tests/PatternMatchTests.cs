@@ -1,6 +1,6 @@
 // File: PatternMatchTests.cs
 // Purpose: Unit tests for the PatternMatch win condition component and its subgraph matcher.
-// Spec: Section 7 - Goal & Progression
+// Spec: Section 4.10 - Pattern Match (Win Condition)
 // Part of: Elemental Synthesis - Game Specification
 
 using System.Linq;
@@ -152,20 +152,47 @@ public class PatternMatchTests
     [Test]
     public void Match_Subcompound_ReturnsPartialMatch()
     {
-        var result = PatternMatcher.Match(Subcompound(HorizontalChain(3), 2), HorizontalChain(3));
+        var result = PatternMatcher.Match(Subcompound(HorizontalChain(4), 3), HorizontalChain(4));
 
         Assert.That(result, Is.EqualTo(PatternMatchOutcome.PartialMatch));
     }
 
     [Test]
+    public void Match_TwoAtomsOneLink_ReturnsNoMatch()
+    {
+        var result = PatternMatcher.Match(HorizontalChain(2), HorizontalChain(2));
+
+        Assert.That(result, Is.EqualTo(PatternMatchOutcome.NoMatch));
+    }
+
+    [Test]
+    public void Match_ThreeAtomsOneLink_ReturnsNoMatch()
+    {
+        var tested = HorizontalChain(3);
+        tested.Bonds.RemoveAt(1);
+
+        var result = PatternMatcher.Match(tested, HorizontalChain(3));
+
+        Assert.That(result, Is.EqualTo(PatternMatchOutcome.NoMatch));
+    }
+
+    [Test]
     public void Match_TranslationDoesNotMatter()
     {
-        var shifted = new Compound("*-*");
-        shifted.Atoms.Add(new PositionedAtom(new Atom(0, 1, 0, 0, 1), 55, 56));
-        shifted.Atoms.Add(new PositionedAtom(new Atom(0, 0, 0, 1, 1), 56, 56));
-        shifted.Bonds.Add(new CompoundBond((55, 56), (56, 56), 1));
+        var shifted = HorizontalChain(3);
+        foreach (var atom in shifted.Atoms)
+        {
+            atom.X += 55;
+            atom.Y += 56;
+        }
+        var shiftedBonds = shifted.Bonds
+            .Select(bond => (From: (bond.From.X + 55, bond.From.Y + 56), To: (bond.To.X + 55, bond.To.Y + 56)))
+            .ToList();
+        shifted.Bonds.Clear();
+        foreach (var (from, to) in shiftedBonds)
+            shifted.Bonds.Add(new CompoundBond(from, to, 1));
 
-        var result = PatternMatcher.Match(HorizontalChain(2), shifted);
+        var result = PatternMatcher.Match(HorizontalChain(3), shifted);
 
         Assert.That(result, Is.EqualTo(PatternMatchOutcome.FullMatch));
     }
@@ -173,7 +200,7 @@ public class PatternMatchTests
     [Test]
     public void Match_DifferentNucleus_ReturnsNoMatch()
     {
-        var result = PatternMatcher.Match(HorizontalChain(2, nucleus: 2), HorizontalChain(2, nucleus: 1));
+        var result = PatternMatcher.Match(HorizontalChain(3, nucleus: 2), HorizontalChain(3, nucleus: 1));
 
         Assert.That(result, Is.EqualTo(PatternMatchOutcome.NoMatch));
     }
@@ -181,10 +208,10 @@ public class PatternMatchTests
     [Test]
     public void Match_DifferentElectronConfiguration_ReturnsNoMatch()
     {
-        var tested = HorizontalChain(2);
+        var tested = HorizontalChain(3);
         tested.Atoms[0].Atom = new Atom(1, 0, 0, 0, 1);
 
-        var result = PatternMatcher.Match(tested, HorizontalChain(2));
+        var result = PatternMatcher.Match(tested, HorizontalChain(3));
 
         Assert.That(result, Is.EqualTo(PatternMatchOutcome.NoMatch));
     }
@@ -192,7 +219,7 @@ public class PatternMatchTests
     [Test]
     public void Match_RotationIsNotEquivalent_ReturnsNoMatch()
     {
-        var result = PatternMatcher.Match(HorizontalChain(2), VerticalChain(2));
+        var result = PatternMatcher.Match(HorizontalChain(3), VerticalChain(3));
 
         Assert.That(result, Is.EqualTo(PatternMatchOutcome.NoMatch));
     }
@@ -200,10 +227,10 @@ public class PatternMatchTests
     [Test]
     public void Match_MissingLink_ReturnsNoMatch()
     {
-        var target = HorizontalChain(2);
+        var target = HorizontalChain(3);
         target.Bonds.Clear();
 
-        var result = PatternMatcher.Match(HorizontalChain(2), target);
+        var result = PatternMatcher.Match(HorizontalChain(3), target);
 
         Assert.That(result, Is.EqualTo(PatternMatchOutcome.NoMatch));
     }
@@ -211,7 +238,7 @@ public class PatternMatchTests
     [Test]
     public void Match_TestedLargerThanTarget_ReturnsNoMatch()
     {
-        var result = PatternMatcher.Match(HorizontalChain(3), HorizontalChain(2));
+        var result = PatternMatcher.Match(HorizontalChain(4), HorizontalChain(3));
 
         Assert.That(result, Is.EqualTo(PatternMatchOutcome.NoMatch));
     }
@@ -219,7 +246,7 @@ public class PatternMatchTests
     [Test]
     public void Match_EmptyTarget_ReturnsNoMatch()
     {
-        var result = PatternMatcher.Match(HorizontalChain(2), new Compound("*-*"));
+        var result = PatternMatcher.Match(HorizontalChain(3), new Compound("*-*"));
 
         Assert.That(result, Is.EqualTo(PatternMatchOutcome.NoMatch));
     }
@@ -227,74 +254,180 @@ public class PatternMatchTests
     [Test]
     public void Match_AtomOrderDoesNotMatter()
     {
-        var target = HorizontalChain(2);
+        var target = HorizontalChain(3);
+        var atoms = target.Atoms.Reverse().Select(atom =>
+            new PositionedAtom(atom.Atom, atom.X, atom.Y)).ToList();
         target.Atoms.Clear();
-        target.Atoms.Add(new PositionedAtom(new Atom(0, 0, 0, 1, 1), 1, 0));
-        target.Atoms.Add(new PositionedAtom(new Atom(0, 1, 0, 0, 1), 0, 0));
+        foreach (var atom in atoms) target.Atoms.Add(atom);
 
-        var result = PatternMatcher.Match(HorizontalChain(2), target);
+        var result = PatternMatcher.Match(HorizontalChain(3), target);
 
         Assert.That(result, Is.EqualTo(PatternMatchOutcome.FullMatch));
     }
 
     [Test]
-    public void Accept_FullMatch_RoutesToWinOutput()
+    public void Update_BeforeBaseScanTime_DoesNotRoute()
     {
         var pm = new PatternMatch((0, 0));
+        pm.EnqueueInput(HorizontalChain(3));
 
-        var outcome = pm.Accept(HorizontalChain(2), HorizontalChain(2));
+        pm.Update(PatternMatch.BaseProcessingTimeSeconds - 0.1, HorizontalChain(3));
 
-        Assert.That(outcome, Is.EqualTo(PatternMatchOutcome.FullMatch));
+        Assert.That(pm.WinCount + pm.SuccessCount + pm.FailCount, Is.Zero);
+        Assert.That(pm.State, Is.EqualTo(ComponentState.Processing));
+
+        pm.Update(0.1, HorizontalChain(3));
+
+        Assert.That(pm.WinCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Update_FullMatch_RoutesToWinOutput()
+    {
+        var pm = new PatternMatch((0, 0));
+        pm.EnqueueInput(HorizontalChain(3));
+
+        pm.Update(PatternMatch.BaseProcessingTimeSeconds, HorizontalChain(3));
+
         Assert.That(pm.WinCount, Is.EqualTo(1));
         Assert.That(pm.SuccessCount, Is.Zero);
         Assert.That(pm.FailCount, Is.Zero);
     }
 
     [Test]
-    public void Accept_PartialMatch_RoutesToSuccessOutput()
+    public void Update_PartialMatch_RoutesToSuccessOutput()
     {
         var pm = new PatternMatch((0, 0));
+        pm.EnqueueInput(Subcompound(HorizontalChain(4), 3));
 
-        var outcome = pm.Accept(Subcompound(HorizontalChain(3), 2), HorizontalChain(3));
+        pm.Update(PatternMatch.BaseProcessingTimeSeconds, HorizontalChain(4));
 
-        Assert.That(outcome, Is.EqualTo(PatternMatchOutcome.PartialMatch));
         Assert.That(pm.SuccessCount, Is.EqualTo(1));
         Assert.That(pm.WinCount, Is.Zero);
         Assert.That(pm.FailCount, Is.Zero);
     }
 
     [Test]
-    public void Accept_NoMatch_RoutesToFailOutput()
+    public void Update_NoMatch_RoutesToFailOutput()
     {
         var pm = new PatternMatch((0, 0));
+        pm.EnqueueInput(HorizontalChain(3, nucleus: 2));
 
-        var outcome = pm.Accept(HorizontalChain(2, nucleus: 2), HorizontalChain(2));
+        pm.Update(PatternMatch.BaseProcessingTimeSeconds, HorizontalChain(3));
 
-        Assert.That(outcome, Is.EqualTo(PatternMatchOutcome.NoMatch));
         Assert.That(pm.FailCount, Is.EqualTo(1));
         Assert.That(pm.SuccessCount, Is.Zero);
         Assert.That(pm.WinCount, Is.Zero);
     }
 
     [Test]
-    public void Accept_NoWinCompound_RoutesToFailOutput()
+    public void Update_BelowMinimumSize_RoutesToFailOutput()
     {
         var pm = new PatternMatch((0, 0));
+        pm.EnqueueInput(HorizontalChain(2));
 
-        var outcome = pm.Accept(HorizontalChain(2), null);
+        pm.Update(PatternMatch.BaseProcessingTimeSeconds, HorizontalChain(2));
 
-        Assert.That(outcome, Is.EqualTo(PatternMatchOutcome.NoMatch));
         Assert.That(pm.FailCount, Is.EqualTo(1));
+        Assert.That(pm.WinCount + pm.SuccessCount, Is.Zero);
+    }
+
+    [Test]
+    public void Update_NoWinCompound_RoutesToFailOutput()
+    {
+        var pm = new PatternMatch((0, 0));
+        pm.EnqueueInput(HorizontalChain(3));
+
+        pm.Update(PatternMatch.BaseProcessingTimeSeconds, null);
+
+        Assert.That(pm.FailCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Update_PatternInsightActive_CompletesInFiveSeconds()
+    {
+        var pm = new PatternMatch((0, 0));
+        pm.EnqueueInput(HorizontalChain(3));
+
+        pm.Update(PatternMatch.AcceleratedProcessingTimeSeconds - 0.1, HorizontalChain(3),
+            patternInsightActive: true);
+        Assert.That(pm.WinCount, Is.Zero);
+        Assert.That(pm.State, Is.EqualTo(ComponentState.Processing));
+
+        pm.Update(0.1, HorizontalChain(3), patternInsightActive: true);
+        Assert.That(pm.WinCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Update_PatternInsight_SnapshotsAtOperationStart()
+    {
+        var pm = new PatternMatch((0, 0));
+        pm.EnqueueInput(HorizontalChain(3));
+
+        // Started without Pattern Insight: activating it mid-scan must not shorten the current scan.
+        pm.Update(1.0, HorizontalChain(3), patternInsightActive: false);
+        pm.Update(PatternMatch.BaseProcessingTimeSeconds - 1.1, HorizontalChain(3),
+            patternInsightActive: true);
+        Assert.That(pm.WinCount, Is.Zero);
+
+        pm.Update(0.1, HorizontalChain(3), patternInsightActive: false);
+        Assert.That(pm.WinCount, Is.EqualTo(1));
+
+        // Started with Pattern Insight: expiring mid-scan must not interrupt the fast scan.
+        pm.EnqueueInput(HorizontalChain(3));
+        pm.Update(1.0, HorizontalChain(3), patternInsightActive: true);
+        pm.Update(PatternMatch.AcceleratedProcessingTimeSeconds - 1.0, HorizontalChain(3),
+            patternInsightActive: false);
+        Assert.That(pm.WinCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void Update_PartialMatch_RecordsInCodex()
+    {
+        var pm = new PatternMatch((0, 0));
+        var codex = new Codex();
+        var partial = Subcompound(HorizontalChain(4), 3);
+        var target = HorizontalChain(4);
+        pm.EnqueueInput(partial);
+
+        pm.Update(PatternMatch.BaseProcessingTimeSeconds, target, codex: codex);
+
+        Assert.That(codex.Count, Is.EqualTo(1));
+        Assert.That(codex.Entries[0].Compound.SameAs(partial), Is.True);
+        Assert.That(codex.Entries[0].FoundCount, Is.EqualTo(1));
+
+        pm.EnqueueInput(partial);
+        pm.Update(PatternMatch.BaseProcessingTimeSeconds, target, codex: codex);
+
+        Assert.That(codex.Count, Is.EqualTo(1));
+        Assert.That(codex.Entries[0].FoundCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void Update_NoMatchOrFullMatch_DoesNotRecordInCodex()
+    {
+        var pm = new PatternMatch((0, 0));
+        var codex = new Codex();
+        var target = HorizontalChain(3);
+
+        pm.EnqueueInput(target);
+        pm.Update(PatternMatch.BaseProcessingTimeSeconds, target, codex: codex);
+        pm.EnqueueInput(HorizontalChain(3, nucleus: 2));
+        pm.Update(PatternMatch.BaseProcessingTimeSeconds, target, codex: codex);
+
+        Assert.That(codex.Count, Is.Zero);
     }
 
     [Test]
     public void TryTake_FollowsQueueOrder()
     {
         var pm = new PatternMatch((0, 0));
-        var first = HorizontalChain(2);
-        var second = HorizontalChain(2);
-        pm.Accept(first, HorizontalChain(2));
-        pm.Accept(second, HorizontalChain(2));
+        var first = HorizontalChain(3);
+        var second = HorizontalChain(3);
+        pm.EnqueueInput(first);
+        pm.EnqueueInput(second);
+        pm.Update(PatternMatch.BaseProcessingTimeSeconds, HorizontalChain(3));
+        pm.Update(PatternMatch.BaseProcessingTimeSeconds, HorizontalChain(3));
 
         Assert.That(pm.TryTakeWin(out var taken), Is.True);
         Assert.That(taken, Is.SameAs(first));

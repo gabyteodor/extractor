@@ -89,10 +89,13 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - Timed (10s) with shared time-reduction tech, runtime components, UI configuration, success/fail routing and ✓/✕ port indicators on the grid
 - **Deliverable**: All 6 filter types, evaluation engine
 
-**3.3 Pattern Match (Spec: Section 7)** ✅ Implemented
+**3.3 Pattern Match (Spec: Section 4.10)** ✅ Implemented
 - PM (Pattern Match): 1 compound input, 3 fixed output roles (fail / success / win)
 - Subgraph matching: both compounds normalized, atoms match nucleus + all four electron areas, links must exist between the mapped atoms
+- Minimum match size is 3 atoms and 2 links; smaller compounds route to fail
 - Partial match = proper subcompound; full match = identical compound (same atom and bond counts)
+- Timed scanning: 20 seconds per compound (fixed); Pattern Insight power-up (global, 2/4 min) reduces scans starting while active to 5 seconds
+- Partial matches are stored in the player's **Codex** page, persisted in saves with a found count per distinct compound
 - Win compound is server-wide (`WinCondition`) and shared by all players; currently configured in `Web/Program.cs`
 
 ### Phase 4: Inventory & Economy (Weeks 10-12)
@@ -262,13 +265,13 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 
 ### Phase 8: Power-ups (Spec: Section 26) ✅ Implemented
 **8.1 Core model and recipes**
-- `PowerUpCatalog` defines the 12 power-ups, small/big tiers, targeting rules, timed durations (2/4 min) and charge exceptions (Magic Gnomes 30/40, Surveyor's Charter 1/3).
+- `PowerUpCatalog` defines the 13 power-ups, small/big tiers, targeting rules, timed durations (2/4 min) and charge exceptions (Magic Gnomes 30/40, Surveyor's Charter 1/3).
 - `PowerUpFactory`, payload codecs and atlas `Detail` encoding generate/persist concrete blueprints and Side Odds payloads; atlas `Detail` also stores concrete upgrade node ids, compounds and component ids.
 - `PowerUpRecipes` evaluates all container-sale source recipes (full-container checks use current capacity); Side Odds can grant one reward per matching shared non-zero side.
 - `PowerUpState` stores owned items, active timed/charged effects, target locations (grid position or paused inventory slot) and the lifetime full-container move counter; every 100 full-container moves grants a small 30-charge Magic Gnomes item.
 
 **8.2 Effects and integration**
-- `GameTick` snapshots effects per substep and advances timers in game-loop seconds. AP cycles snapshot Stable Production/Side Odds/Overcharge; filters snapshot Overclock (1 second for EF/NF/all compound filters); LE snapshots Full Circle (all links at once); CE snapshots We are rich! (guaranteed fill all zero sides) and Stabilizer Field (break -> pass-through).
+- `GameTick` snapshots effects per substep and advances timers in game-loop seconds. AP cycles snapshot Stable Production/Side Odds/Overcharge; filters snapshot Overclock (1 second for EF/NF/all compound filters); Pattern Match snapshots Pattern Insight (5 seconds instead of 20, recorded partial matches go to the Codex); LE snapshots Full Circle (all links at once); CE snapshots We are rich! (guaranteed fill all zero sides) and Stabilizer Field (break -> pass-through).
 - Useless and Market Boom stack additively (+25% each) on container, atom and compound sale paths. Surveyor's Charter halves successful Atlas exploration costs and consumes charges only on success. Elemental Vision widens Core Stabilizer selection to 1-99 while active and preserves the configured high nucleus after expiry.
 - Magic Gnomes auto-moves full grid containers (ignoring locks, using normal store rules including Efficient Handling) while an inventory slot is free, consuming one charge per successful move.
 - Save/load persists owned items, active effects (remaining time/charges, payload, target grid position or inventory slot) and the move counter; old saves load with no power-ups and counter 0.

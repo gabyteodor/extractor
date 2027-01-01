@@ -154,6 +154,35 @@ public class GameStatePersistenceTests
     }
 
     [Test]
+    public void CaptureSave_RestoreSave_PreservesCodex()
+    {
+        var state = new GameStateService();
+        var chain = Chain(3);
+        state.Codex.Add(chain);
+        state.Codex.Add(chain);
+
+        var save = GameSaveSerializer.Deserialize(GameSaveSerializer.Serialize(state.CaptureSave()));
+        var restored = new GameStateService();
+
+        Assert.That(restored.TryRestoreSave(save), Is.True);
+        var entries = restored.GetCodexEntries();
+        Assert.That(entries, Has.Count.EqualTo(1));
+        Assert.That(entries[0].Compound.SameAs(chain), Is.True);
+        Assert.That(entries[0].FoundCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void TryRestoreSave_LegacySaveWithoutCodex_StartsEmpty()
+    {
+        var state = new GameStateService();
+        state.Codex.Add(Chain(3));
+        var save = new GameSaveData();
+
+        Assert.That(state.TryRestoreSave(save), Is.True);
+        Assert.That(state.GetCodexEntries(), Is.Empty);
+    }
+
+    [Test]
     public void TryRestoreSave_LegacyConnectors_FillOutputSlotsInListOrder()
     {
         var save = new GameSaveData
@@ -362,6 +391,20 @@ public class GameStatePersistenceTests
         OutputIndex = outputIndex,
         Cells = { new GameSaveData.CellData { X = cellX, Y = cellY } }
     };
+
+    private static Compound Chain(int length)
+    {
+        var compound = new Compound("*-*");
+        for (var index = 0; index < length; index++)
+        {
+            var right = index < length - 1 ? 1 : 0;
+            var left = index > 0 ? 1 : 0;
+            compound.Atoms.Add(new PositionedAtom(new Atom(0, right, 0, left, 1), index, 0));
+            if (index > 0)
+                compound.Bonds.Add(new CompoundBond((index - 1, 0), (index, 0), 1));
+        }
+        return compound;
+    }
 
     private static GameStateService CreateRichState()
     {

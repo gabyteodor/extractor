@@ -131,7 +131,7 @@ public class GameTickTests
         };
 
         var tick = new GameTick(components, null, connectors);
-        tick.Tick(0.2);
+        tick.Tick(PatternMatch.BaseProcessingTimeSeconds + 0.5);
 
         Assert.That(source.Count, Is.EqualTo(0));
         Assert.That(splitter.OutputCount, Is.EqualTo(0));
@@ -189,9 +189,9 @@ public class GameTickTests
     [Test]
     public void GameTick_PatternMatch_FullMatch_RoutesToWinOutput()
     {
-        var (tick, fail, success, win) = BuildPatternNetwork(Chain(2), Chain(2));
+        var (tick, fail, success, win) = BuildPatternNetwork(Chain(3), Chain(3));
 
-        tick.Tick(0.1);
+        tick.Tick(PatternMatch.BaseProcessingTimeSeconds + 0.1);
 
         Assert.That(win.Count, Is.EqualTo(1));
         Assert.That(success.Count, Is.EqualTo(0));
@@ -201,14 +201,11 @@ public class GameTickTests
     [Test]
     public void GameTick_PatternMatch_Subcompound_RoutesToSuccessOutput()
     {
-        var winTarget = Chain(3);
-        var sub = new Compound("*-*");
-        sub.Atoms.Add(new PositionedAtom(new Atom(0, 1, 0, 0, 1), 0, 0));
-        sub.Atoms.Add(new PositionedAtom(new Atom(0, 1, 0, 1, 1), 1, 0));
-        sub.Bonds.Add(new CompoundBond((0, 0), (1, 0), 1));
+        var winTarget = Chain(4);
+        var sub = Subchain(winTarget, 3);
         var (tick, fail, success, win) = BuildPatternNetwork(sub, winTarget);
 
-        tick.Tick(0.1);
+        tick.Tick(PatternMatch.BaseProcessingTimeSeconds + 0.1);
 
         Assert.That(success.Count, Is.EqualTo(1));
         Assert.That(win.Count, Is.EqualTo(0));
@@ -218,9 +215,9 @@ public class GameTickTests
     [Test]
     public void GameTick_PatternMatch_NoMatch_RoutesToFailOutput()
     {
-        var (tick, fail, success, win) = BuildPatternNetwork(Chain(2, nucleus: 2), Chain(2));
+        var (tick, fail, success, win) = BuildPatternNetwork(Chain(3, nucleus: 2), Chain(3));
 
-        tick.Tick(0.1);
+        tick.Tick(PatternMatch.BaseProcessingTimeSeconds + 0.1);
 
         Assert.That(fail.Count, Is.EqualTo(1));
         Assert.That(success.Count, Is.EqualTo(0));
@@ -230,13 +227,56 @@ public class GameTickTests
     [Test]
     public void GameTick_PatternMatch_NoWinCompound_RoutesToFailOutput()
     {
-        var (tick, fail, success, win) = BuildPatternNetwork(Chain(2), null);
+        var (tick, fail, success, win) = BuildPatternNetwork(Chain(3), null);
 
-        tick.Tick(0.1);
+        tick.Tick(PatternMatch.BaseProcessingTimeSeconds + 0.1);
 
         Assert.That(fail.Count, Is.EqualTo(1));
         Assert.That(success.Count, Is.EqualTo(0));
         Assert.That(win.Count, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void GameTick_PatternMatch_RecordsPartialMatchInCodex()
+    {
+        var codex = new Codex();
+        var target = Chain(4);
+        var sub = Subchain(target, 3);
+        var (tick, fail, success, win) = BuildPatternNetwork(sub, target, codex);
+
+        tick.Tick(PatternMatch.BaseProcessingTimeSeconds + 0.1);
+
+        Assert.That(success.Count, Is.EqualTo(1));
+        Assert.That(codex.Count, Is.EqualTo(1));
+        Assert.That(codex.Entries[0].Compound.SameAs(sub), Is.True);
+        Assert.That(fail.Count + win.Count, Is.Zero);
+    }
+
+    [Test]
+    public void GameTick_PatternMatch_PatternInsightActive_ProcessesInFiveSeconds()
+    {
+        var powerUps = new PowerUpState();
+        powerUps.AddActive(new PowerUpItem
+        {
+            Type = PowerUpType.PatternInsight,
+            Tier = PowerUpTier.Small
+        }, null);
+        var (tick, fail, success, win) = BuildPatternNetwork(Chain(3), Chain(3), powerUps: powerUps);
+
+        tick.Tick(5.1);
+
+        Assert.That(win.Count, Is.EqualTo(1));
+        Assert.That(success.Count + fail.Count, Is.Zero);
+    }
+
+    [Test]
+    public void GameTick_PatternMatch_NoPowerUp_NotScannedAfterFiveSeconds()
+    {
+        var (tick, fail, success, win) = BuildPatternNetwork(Chain(3), Chain(3));
+
+        tick.Tick(5.1);
+
+        Assert.That(win.Count + success.Count + fail.Count, Is.Zero);
     }
 
     [Test]
@@ -430,13 +470,10 @@ public class GameTickTests
     [Test]
     public void GameTick_PatternMatch_AfterFailRemoved_KeepsSuccessAndWinRoles()
     {
+        var target = Chain(4);
         var source = new MatterContainer((0, 0));
-        var subcompound = new Compound("*-*");
-        subcompound.Atoms.Add(new PositionedAtom(new Atom(0, 1, 0, 0, 1), 0, 0));
-        subcompound.Atoms.Add(new PositionedAtom(new Atom(0, 1, 0, 1, 1), 1, 0));
-        subcompound.Bonds.Add(new CompoundBond((0, 0), (1, 0), 1));
-        source.TryAdd(subcompound);
-        source.TryAdd(Chain(3));
+        source.TryAdd(Subchain(target, 3));
+        source.TryAdd(Chain(4));
         var pattern = new PatternMatch((1, 0));
         var success = new MatterContainer((2, 0));
         var win = new MatterContainer((1, 1));
@@ -449,8 +486,8 @@ public class GameTickTests
             new((1, 0), PortSide.Bottom, (1, 1), PortSide.Top, Array.Empty<(int X, int Y)>(), 2)
         };
 
-        var tick = new GameTick(components, null, connectors, Chain(3));
-        tick.Tick(0.2);
+        var tick = new GameTick(components, null, connectors, target);
+        tick.Tick(PatternMatch.BaseProcessingTimeSeconds * 2 + 1);
 
         Assert.That(success.Count, Is.EqualTo(1));
         Assert.That(win.Count, Is.EqualTo(1));
@@ -590,8 +627,30 @@ public class GameTickTests
         return compound;
     }
 
+    private static Compound Subchain(Compound target, int atomCount)
+    {
+        var included = target.Atoms.Take(atomCount).ToList();
+        var compound = new Compound(target.Notation);
+        foreach (var atom in included)
+        {
+            compound.Atoms.Add(new PositionedAtom(
+                new Atom(atom.Atom.Top, atom.Atom.Right, atom.Atom.Bottom, atom.Atom.Left,
+                    atom.Atom.NucleusNumber),
+                atom.X, atom.Y));
+        }
+
+        foreach (var bond in target.Bonds)
+        {
+            if (included.Any(a => (a.X, a.Y) == bond.From) && included.Any(a => (a.X, a.Y) == bond.To))
+                compound.Bonds.Add(new CompoundBond(bond.From, bond.To, bond.Strength));
+        }
+
+        return compound;
+    }
+
     private static (GameTick Tick, MatterContainer Fail, MatterContainer Success, MatterContainer Win)
-        BuildPatternNetwork(Compound tested, Compound? winCompound)
+        BuildPatternNetwork(Compound tested, Compound? winCompound, Codex? codex = null,
+            PowerUpState? powerUps = null)
     {
         var source = new MatterContainer((0, 0));
         source.TryAdd(tested);
@@ -609,6 +668,6 @@ public class GameTickTests
             new((1, 0), PortSide.Top, (1, 1), PortSide.Bottom, Array.Empty<(int X, int Y)>())
         };
 
-        return (new GameTick(components, null, connectors, winCompound), fail, success, win);
+        return (new GameTick(components, null, connectors, winCompound, powerUps, codex), fail, success, win);
     }
 }

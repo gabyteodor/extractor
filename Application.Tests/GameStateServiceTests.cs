@@ -24,6 +24,67 @@ public class GameStateServiceTests
     }
 
     [Test]
+    public void Advance_PartialMatch_RecordsCompoundInCodex()
+    {
+        var win = Chain(4);
+        var state = new GameStateService(winCondition: new WinCondition { TargetCompound = win });
+        var container = new MatterContainer((0, 0));
+        var partial = Subchain(win, 3);
+        container.TryAdd(partial);
+        state.Grid.TryPlace(container);
+        state.Grid.TryPlace(new PatternMatch((1, 0)));
+        state.AddConnector(new Connector(
+            (0, 0), PortSide.Right, (1, 0), PortSide.Left, Array.Empty<(int X, int Y)>(), 0));
+
+        state.Advance(PatternMatch.BaseProcessingTimeSeconds + 0.1);
+
+        var entries = state.GetCodexEntries();
+        Assert.That(entries, Has.Count.EqualTo(1));
+        Assert.That(entries[0].Compound.SameAs(partial), Is.True);
+        Assert.That(entries[0].FoundCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Advance_PatternInsightActive_ScansInFiveSecondsAndRecordsCodex()
+    {
+        var win = Chain(4);
+        var state = new GameStateService(winCondition: new WinCondition { TargetCompound = win });
+        var container = new MatterContainer((0, 0));
+        container.TryAdd(Subchain(win, 3));
+        state.Grid.TryPlace(container);
+        state.Grid.TryPlace(new PatternMatch((1, 0)));
+        state.AddConnector(new Connector(
+            (0, 0), PortSide.Right, (1, 0), PortSide.Left, Array.Empty<(int X, int Y)>(), 0));
+        state.PowerUps.Owned.Add(new PowerUpItem
+        {
+            Type = PowerUpType.PatternInsight,
+            Tier = PowerUpTier.Small
+        });
+        Assert.That(state.TryActivatePowerUp(0, out _, out _), Is.True);
+
+        state.Advance(5.1);
+
+        Assert.That(state.GetCodexEntries(), Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void Advance_PartialMatchWithoutPatternInsight_NotRecordedAfterFiveSeconds()
+    {
+        var win = Chain(4);
+        var state = new GameStateService(winCondition: new WinCondition { TargetCompound = win });
+        var container = new MatterContainer((0, 0));
+        container.TryAdd(Subchain(win, 3));
+        state.Grid.TryPlace(container);
+        state.Grid.TryPlace(new PatternMatch((1, 0)));
+        state.AddConnector(new Connector(
+            (0, 0), PortSide.Right, (1, 0), PortSide.Left, Array.Empty<(int X, int Y)>(), 0));
+
+        state.Advance(5.1);
+
+        Assert.That(state.GetCodexEntries(), Is.Empty);
+    }
+
+    [Test]
     public void TryConfigureCompoundFilter_NumberFilter_SetsCondition()
     {
         var state = new GameStateService();
@@ -141,5 +202,40 @@ public class GameStateServiceTests
         Assert.That(success, Is.False);
         Assert.That(error, Does.Contain("maximum level"));
         Assert.That(node.CurrentLevel, Is.EqualTo(node.MaxLevel));
+    }
+
+    private static Compound Chain(int length)
+    {
+        var compound = new Compound("*-*");
+        for (var index = 0; index < length; index++)
+        {
+            var right = index < length - 1 ? 1 : 0;
+            var left = index > 0 ? 1 : 0;
+            compound.Atoms.Add(new PositionedAtom(new Atom(0, right, 0, left, 1), index, 0));
+            if (index > 0)
+                compound.Bonds.Add(new CompoundBond((index - 1, 0), (index, 0), 1));
+        }
+        return compound;
+    }
+
+    private static Compound Subchain(Compound target, int atomCount)
+    {
+        var included = target.Atoms.Take(atomCount).ToList();
+        var compound = new Compound(target.Notation);
+        foreach (var atom in included)
+        {
+            compound.Atoms.Add(new PositionedAtom(
+                new Atom(atom.Atom.Top, atom.Atom.Right, atom.Atom.Bottom, atom.Atom.Left,
+                    atom.Atom.NucleusNumber),
+                atom.X, atom.Y));
+        }
+
+        foreach (var bond in target.Bonds)
+        {
+            if (included.Any(a => (a.X, a.Y) == bond.From) && included.Any(a => (a.X, a.Y) == bond.To))
+                compound.Bonds.Add(new CompoundBond(bond.From, bond.To, bond.Strength));
+        }
+
+        return compound;
     }
 }

@@ -104,7 +104,7 @@ public partial class GameStateService
         lock (_syncRoot)
         {
             var tick = new GameTick(
-                Grid.Components, mediator: null, _connectors, WinCondition.TargetCompound, PowerUps);
+                Grid.Components, mediator: null, _connectors, WinCondition.TargetCompound, PowerUps, Codex);
             tick.Tick(elapsedSeconds);
             ProcessMagicGnomesLocked();
             UpdateConnectionActivity(elapsedSeconds, tick);

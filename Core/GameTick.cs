@@ -20,6 +20,7 @@ public class GameTick
     private readonly Connector[] _connectors;
     private readonly Compound? _winCompound;
     private readonly PowerUpState? _powerUps;
+    private readonly Codex? _codex;
     private readonly Dictionary<Connector, int> _transferredByConnector = new();
 
     /// <summary>
@@ -49,12 +50,13 @@ public class GameTick
     /// Creates a tick processor for a component network.
     /// </summary>
     public GameTick(IEnumerable<Component> components, IMediator? mediator, IEnumerable<Connector> connectors,
-        Compound? winCompound = null, PowerUpState? powerUps = null)
+        Compound? winCompound = null, PowerUpState? powerUps = null, Codex? codex = null)
     {
         _components = components?.ToArray() ?? throw new ArgumentNullException(nameof(components));
         _connectors = connectors?.ToArray() ?? throw new ArgumentNullException(nameof(connectors));
         _winCompound = winCompound;
         _powerUps = powerUps;
+        _codex = codex;
     }
 
     /// <summary>
@@ -561,7 +563,12 @@ public class GameTick
             }
         }
 
-        // Pattern Match: route queued results. Output roles are fixed fail, success, win.
+        // Pattern Match: scan queued compounds, then route results. Output roles are fixed fail, success, win.
+        foreach (var pattern in _components.OfType<PatternMatch>())
+        {
+            pattern.Update(elapsedSeconds, _winCompound, effects.PatternInsightActive, _codex);
+        }
+
         foreach (var pattern in _components.OfType<PatternMatch>())
         {
             var outputs = OutputSlots(pattern);
@@ -774,8 +781,6 @@ public class GameTick
             var pending = splitter.OutputCountAt(outputIndex);
             if (target is MatterContainer container)
                 return container.Count + pending < container.Capacity;
-            if (target is PatternMatch)
-                return true;
 
             return pending == 0 && CanAcceptMatter(target, matter);
         };
@@ -796,7 +801,7 @@ public class GameTick
         LinkEnhancer enhancer => enhancer.IsIdle,
         CompoundEnricher enricher => enricher.IsIdle,
         CompoundEnhancer enhancer => enhancer.HasCompoundRoom,
-        PatternMatch => true,
+        PatternMatch pattern => pattern.PendingCount == 0,
         SplitterComponent splitter => splitter.HasInputRoom,
         _ => false
     };
@@ -826,7 +831,7 @@ public class GameTick
                 enhancer.EnqueueInput(matter);
                 return true;
             case PatternMatch pattern:
-                pattern.Accept(matter, _winCompound);
+                pattern.EnqueueInput(matter);
                 return true;
             case SplitterComponent splitter:
                 EnqueueSplitter(splitter, matter, byPosition);
@@ -877,7 +882,7 @@ public class GameTick
         LinkEnhancer enhancer => enhancer.IsIdle,
         CompoundEnricher enricher => enricher.IsIdle,
         CompoundEnhancer enhancer => enhancer.HasInputRoom,
-        PatternMatch => true,
+        PatternMatch pattern => pattern.PendingCount == 0,
         AtomAcceleratorComponent accelerator => accelerator.IsIdle,
         AtomColliderComponent collider => collider.IsIdle,
         EnhancerComponent enhancer => enhancer.IsIdle,
@@ -918,7 +923,7 @@ public class GameTick
                 enhancer.EnqueueInput(matter);
                 return true;
             case PatternMatch pattern:
-                pattern.Accept(matter, _winCompound);
+                pattern.EnqueueInput(matter);
                 return true;
             case AtomAcceleratorComponent accelerator:
                 accelerator.EnqueueInput(matter);

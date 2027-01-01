@@ -445,6 +445,7 @@ Matching treats a compound as a graph and tests whether the tested compound is a
 - **Atom match** `a ≡ b`: same nucleus number and same Top/Right/Bottom/Left electron counts.
 - **Link match**: a link exists between the two mapped positions in the win compound. Bond strength and endpoint order are ignored.
 - Atom positions are assumed unique, as required by §3.4.3.
+- **Minimum size**: a tested compound must have at least **3 atoms and 2 links** to match; smaller compounds always route to fail (no match).
 
 #### 4.10.2 Algorithm
 
@@ -490,8 +491,10 @@ With `n = |V(T)|`, `m = |V(W)|` and `e = |E(T)|`, at most `m` origin candidates 
 - Output connectors use fixed role slots: the first is **fail**, the second **success**, the third **win**. Removing an output connector leaves the remaining connectors on their existing roles, and a new output connector takes the lowest free role slot.
 - When no win compound is configured, every tested compound is routed to fail.
 - A compound stays queued on an output until that output role has a connector and its target can accept the compound.
+- Each scan takes **20 seconds** per compound (fixed, with no time-reduction tech). The **Pattern Insight** power-up reduces scans that start while it is active to **5 seconds**; the speed is snapshotted when the scan starts.
+- Every partial match is stored in the player's **Codex** page as a distinct compound; repeat discoveries increment that compound's found count. Codex entries are saved per player.
 
-The win compound is one per server and is shared by all players. Pattern Match is available from game start.
+The win compound (also called the god compound) is one per server and is shared by all players. Pattern Match is available from game start.
 
 ### 4.11 Splitter (SPL)
 
@@ -549,7 +552,7 @@ The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards
 - A node can be explored only when it is revealed, not yet explored, and **orthogonally adjacent** to an explored node.
 - Exploring costs **`100 × Manhattan distance from origin`** money.
 - Rarity is fixed when both coordinates are multiples of 5 (Rare), 10 (Epic), 50 (Legendary) or 100 (Mythic), with the larger divisor winning. Other nodes roll on reveal with per-100 chances: 1 Mythic, 4 Legendary, 15 Epic, 30 Rare, 50 Normal.
-- Each revealed node gets a prize: money, power-up, upgrade, compound, component or special. Prizes are generated per player and hidden until the node is explored. Money is granted on exploration. Power-up prizes use the existing Legendary/Mythic odds, roll one of the twelve concrete power-ups uniformly, and store their tier and payload in the prize detail: Legendary nodes grant the small tier and Mythic nodes grant the big tier. Upgrade prizes grant one free level to a randomly chosen repeatable tech node (capped at its maximum level). Compound prizes deliver a random connected compound inside a Matter Container at the player's current container capacity. Component prizes deliver a random catalog component instance. Compound and component prizes go to free inventory slots; when the inventory is full they are queued persistently and delivered automatically as soon as a slot becomes free. Special prizes remain placeholders until their systems exist (Section 26).
+- Each revealed node gets a prize: money, power-up, upgrade, compound, component or special. Prizes are generated per player and hidden until the node is explored. Money is granted on exploration. Power-up prizes use the existing Legendary/Mythic odds, roll one of the thirteen concrete power-ups uniformly, and store their tier and payload in the prize detail: Legendary nodes grant the small tier and Mythic nodes grant the big tier. Upgrade prizes grant one free level to a randomly chosen repeatable tech node (capped at its maximum level). Compound prizes deliver a random connected compound inside a Matter Container at the player's current container capacity. Component prizes deliver a random catalog component instance. Compound and component prizes go to free inventory slots; when the inventory is full they are queued persistently and delivered automatically as soon as a slot becomes free. Special prizes remain placeholders until their systems exist (Section 26).
 - Revealed/explored nodes and their prizes, plus queued inventory prizes, are saved with the player's progress. Surveyor's Charter (Section 26) halves the money cost of each successful exploration while active.
 
 ### 6.3 Component Unlock Path
@@ -800,7 +803,7 @@ No separate backend API needed for MVP — Blazor Server hosts game logic on the
 
 - **Autosave** every 10 seconds and on graceful server shutdown; each player has one save.
 - **Resume:** when a player connects, their session is restored from the save; a player with no save starts with the starter network.
-- Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), container alarm configurations and latched states, money, research atoms, tech-tree state, atlas state (including queued inventory rewards), power-up state (owned items, active effects with remaining time/charges and target location, and the lifetime full-container move counter) and owned schematic copies. In-flight production buffers are not restored yet, so components restart idle. Old saves without power-up, atlas or schematic data load with no power-ups/counter, a fresh atlas or no owned schematics as appropriate. The shared schematic market (active listings plus pending seller earnings) persists separately at `Web/market.json`.
+- Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), container alarm configurations and latched states, money, research atoms, tech-tree state, atlas state (including queued inventory rewards), power-up state (owned items, active effects with remaining time/charges and target location, and the lifetime full-container move counter), Codex discoveries (distinct partial-match compounds and found counts) and owned schematic copies. In-flight production buffers are not restored yet, so components restart idle. Old saves without power-up, atlas, codex or schematic data load with no power-ups/counter, a fresh atlas, an empty Codex or no owned schematics as appropriate. The shared schematic market (active listings plus pending seller earnings) persists separately at `Web/market.json`.
 - On restore, tech nodes whose prerequisites are already purchased are refreshed as unlocked, so saves created before a new node was added expose it without repeating prerequisite research.
 - Restore validates canonical component port/connector metadata and the complete connector network before changing live state. A malformed or incompatible save is rejected and the current game remains unchanged.
 - **Storage: server file system** at `saves/{userId}.json` under the Web content root (Blazor Server persists save files server-side), written atomically. Manual save/load slots and export/import are not implemented yet.
@@ -938,6 +941,7 @@ MediatR pipeline behaviors (`IPipelineBehavior<TRequest, TResponse>`) wrap every
 7. **Settings** — Display preferences: whether zero electron counts are drawn in compound previews (default: off), hiding UI/game animations, and hiding warning indicators/messages. Display preferences are stored per player on the server and restored between sessions (Section 25.4). Compound previews also offer a copy button for their notation and can be enlarged in a popup with zoom levels, so even tall compounds stay reachable by scrolling.
 8. **Power-ups Screen** — Dedicated sidebar page (no inventory slots) listing owned power-ups with tier, payload and effect description, plus active effects with remaining time or charges and target status. Eligibility, activation, targeting, and effect rules are in Section 26.
 9. **Targeting Banner** — When a targeted power-up is activated, the game grid shows a "Select target" banner and hint; clicking a valid AP/LE/CE applies the effect, while Escape or Cancel returns to normal play without consuming the item.
+10. **Codex Page** — Dedicated sidebar page listing distinct compounds that partially matched the god compound, with their compound preview and found count.
 
 **UI testing:** Every Blazor component and page in the Web project is covered by tests in `Web.Tests` using NUnit (with `HtmlRenderer` where rendering is needed). UI is treated as a pure projection of server state; tests verify rendering, user interactions (place, rotate, connect), and that actions correctly delegate to the Application layer.
 
@@ -1276,7 +1280,7 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 **Purpose:** Collectible, manually activated boosts earned from atlas exploration, qualifying container sales, and full-container storage milestones.
 
 ### 26.1 Tiers, Charges and Inventory
-- There are twelve power-ups: Stable Production, Side Odds, Magic Gnomes, Overcharge, Full Circle, We are rich!, Useless, Overclock, Stabilizer Field, Market Boom, Surveyor's Charter and Elemental Vision.
+- There are thirteen power-ups: Stable Production, Side Odds, Magic Gnomes, Overcharge, Full Circle, We are rich!, Useless, Overclock, Stabilizer Field, Market Boom, Surveyor's Charter, Elemental Vision and Pattern Insight.
 - Power-ups have **small** and **big** tiers. Timed effects last **2 minutes (small)** or **4 minutes (big)** measured in game-loop seconds, so they pause while the server/player is offline and persist in saves.
 - Charge-based exceptions: **Magic Gnomes** has 30 (small) / 40 (big) charges. **Surveyor's Charter** has 1 (small) / 3 (big) charges.
 - Atlas power-up prizes grant small on Legendary nodes and big on Mythic nodes. All container-sale recipe rewards grant small.
@@ -1304,6 +1308,7 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 - **Market Boom** (global, 2/4 min): +25% money on all sale paths. Additive with Useless (both active = +50% total).
 - **Surveyor's Charter** (global, 1/3 charges): each successful Atlas exploration costs 50% less and consumes one charge. Failed explorations consume no charge. Another Surveyor's Charter cannot be activated while charges remain.
 - **Elemental Vision** (global, 2/4 min): Core Stabilizers may select any nucleus 1-99 ignoring the Nucleus Enhancer limit. When it expires, the configured high nucleus continues producing, but new over-limit selections are blocked.
+- **Pattern Insight** (global, 2/4 min): Pattern Match scans each item in 5 seconds instead of 20. Scans starting while active stay at 5 seconds even if the effect expires mid-scan; scans already in progress when it activates finish at 20 seconds.
 
 ### 26.4 Container-Sale Recipe Rewards
 Selling an inventory container evaluates its contents before consumption and grants every matching power-up (small tier, one each except Side Odds). All "full" checks compare against the container's current capacity (`50 + 10 * container_capacity` tech level).
@@ -1318,7 +1323,7 @@ Selling an inventory container evaluates its contents before consumption and gra
 - **Market Boom**: full container where every stored item is a compound with at least one strength-4 bond; single atoms disqualify.
 - **Surveyor's Charter**: full container where every stored item is a single atom with nucleus >= 25 and at least 5 distinct nuclei are present.
 - **Elemental Vision**: full container where every stored item is a single atom with nucleus >= 40 and at least one electron.
-- **Magic Gnomes** is not a container-sale reward; see Section 8.4 for the 100-move lifetime counter.
+- **Magic Gnomes** and **Pattern Insight** are not container-sale rewards; Magic Gnomes comes from the 100-move lifetime counter (Section 8.4) and both can be granted by atlas power-up prizes.
 
 ---
 

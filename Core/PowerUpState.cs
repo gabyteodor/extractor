@@ -306,6 +306,9 @@ public sealed class PowerUpEffects
     /// <summary>Whether Surveyor's Charter is active.</summary>
     public bool SurveyorsCharterActive => HasGlobal(PowerUpType.SurveyorsCharter);
 
+    /// <summary>Whether Pattern Insight is active (Pattern Match scans in 5 seconds).</summary>
+    public bool PatternInsightActive => HasGlobal(PowerUpType.PatternInsight);
+
     /// <summary>Whether Overcharge is active on an Atom Producer at the position.</summary>
     public bool IsOverchargeActive((int X, int Y) position) =>
         HasTargeted(position, PowerUpType.Overcharge);

@@ -273,9 +273,11 @@
     {
         <div class="production-summary">
             <div><span>Win compound</span><strong>@(GameState.WinCondition.IsConfigured ? "Configured" : "Not configured")</strong></div>
+            <div><span>Scan time</span><strong>@(GameState.IsPowerUpActive(PowerUpType.PatternInsight) ? "5s (Pattern Insight)" : "20s")</strong></div>
+            <div><span>Pending</span><strong>@patternMatch.PendingCount</strong></div>
             <div><span>Fail queued / Success queued / Win queued</span><strong>@patternMatch.FailCount / @patternMatch.SuccessCount / @patternMatch.WinCount</strong></div>
         </div>
-        <p class="production-empty">Outputs in connector order: fail (no match), success (subcompound), win (identical compound).</p>
+        <p class="production-empty">Outputs in connector order: fail (no match), success (subcompound), win (identical compound). Partial matches are recorded in the Codex.</p>
     }
     else if (SelectedComponent is RotatorComponent rotator)
     {

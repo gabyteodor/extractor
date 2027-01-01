@@ -12,9 +12,9 @@ public partial class GameStateService
 {
     /// <summary>
     /// Captures money, research atoms, the grid, connectors, inventory, tech
-    /// tree, atlas state (including queued inventory rewards), power-ups and
-    /// owned schematics as a consistent snapshot. In-flight production buffers
-    /// are not included.
+    /// tree, atlas state (including queued inventory rewards), power-ups,
+    /// Codex discoveries and owned schematics as a consistent snapshot.
+    /// In-flight production buffers are not included.
     /// </summary>
     public GameSaveData CaptureSave()
     {
@@ -49,6 +49,7 @@ public partial class GameStateService
                     })
                     .ToList(),
                 PowerUps = PowerUps.CaptureData(),
+                Codex = Codex.CaptureData(),
                 OwnedSchematics = _ownedSchematics
                     .Select(SchematicSerializer.Capture)
                     .ToList()
@@ -206,6 +207,7 @@ public partial class GameStateService
 
             PendingPowerUpActivation = null;
             PowerUps.Restore(data.PowerUps, IsValidPowerUpTarget);
+            Codex.Restore(data.Codex);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);

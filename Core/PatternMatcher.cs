@@ -31,10 +31,17 @@ public enum PatternMatchOutcome
 /// </summary>
 public static class PatternMatcher
 {
+    /// <summary>Minimum atom count for a compound to be considered a match.</summary>
+    public const int MinimumAtoms = 3;
+
+    /// <summary>Minimum link count for a compound to be considered a match.</summary>
+    public const int MinimumLinks = 2;
+
     /// <summary>
     /// Matches a tested compound against the win compound. Both compounds are
     /// normalized first (translation only), so absolute grid offsets do not matter
-    /// while rotation and mirroring still do.
+    /// while rotation and mirroring still do. Tested compounds smaller than
+    /// <see cref="MinimumAtoms"/> atoms or <see cref="MinimumLinks"/> links never match.
     /// </summary>
     /// <param name="tested">The compound produced by the player's network.</param>
     /// <param name="target">The win compound.</param>
@@ -46,7 +53,9 @@ public static class PatternMatcher
 
         var source = NormalizedCopy(tested);
         var win = NormalizedCopy(target);
-        if (source.Atoms.Count == 0 || win.Atoms.Count == 0) return PatternMatchOutcome.NoMatch;
+        if (source.Atoms.Count < MinimumAtoms || source.Bonds.Count < MinimumLinks)
+            return PatternMatchOutcome.NoMatch;
+        if (win.Atoms.Count == 0) return PatternMatchOutcome.NoMatch;
         if (source.Atoms.Count > win.Atoms.Count) return PatternMatchOutcome.NoMatch;
 
         var winAtoms = new Dictionary<(int X, int Y), PositionedAtom>();

@@ -1,0 +1,59 @@
+@page "/codex"
+@attribute [Authorize]
+@inject GameStateService GameState
+@implements IDisposable
+
+<PageTitle>Codex - Elemental Synthesis</PageTitle>
+
+<div class="codex-page">
+    <div class="page-header">
+        <h1><span class="page-icon">📖</span>Codex</h1>
+        <p>Compounds that partially match the god compound are recorded here.</p>
+    </div>
+
+    <div class="codex-resources">
+        <span>Discovered: <strong>@_entries.Count</strong></span>
+        <NavLink href="game" class="codex-game-link">Open game</NavLink>
+    </div>
+
+    @if (_entries.Count == 0)
+    {
+        <p class="codex-empty">No partial matches recorded yet. Route compounds through a Pattern Match to add them to the Codex.</p>
+    }
+    else
+    {
+        <div class="codex-grid">
+            @foreach (var entry in _entries)
+            {
+                <article class="codex-card">
+                    <div class="codex-card-heading">
+                        <h2>@entry.Compound.Atoms.Count atoms &middot; @entry.Compound.Bonds.Count links</h2>
+                        <span class="codex-count">Found @entry.FoundCount&times;</span>
+                    </div>
+                    <CompoundView Compound="entry.Compound" AtomSize="56" BondLength="8" />
+                </article>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<CodexEntry> _entries = Array.Empty<CodexEntry>();
+
+    protected override void OnInitialized()
+    {
+        GameState.Changed += OnGameStateChanged;
+        Refresh();
+    }
+
+    private void OnGameStateChanged(object? sender, EventArgs args) =>
+        _ = InvokeAsync(() =>
+        {
+            Refresh();
+            StateHasChanged();
+        });
+
+    private void Refresh() => _entries = GameState.GetCodexEntries();
+
+    public void Dispose() => GameState.Changed -= OnGameStateChanged;
+}

@@ -2,7 +2,7 @@
 // Purpose: Win condition component (Pattern Match).
 // Compares an incoming compound with the server win compound and routes it to
 // fail (no match), success (subcompound) or win (identical compound).
-// Spec: Section 7 - Goal & Progression
+// Spec: Section 4.10 - Pattern Match (Win Condition)
 // Part of: Elemental Synthesis - Game Specification
 
 using System;
@@ -12,14 +12,23 @@ namespace ElementalSynthesis.Core;
 
 /// <summary>
 /// Pattern Match component that evaluates win conditions. It accepts one compound,
-/// compares it with the win compound, and queues it on the matching output.
-/// Output connectors use fixed roles: fail, success, win.
+/// scans it over time, compares it with the win compound and queues it on the
+/// matching output. Output connectors use fixed roles: fail, success, win.
 /// </summary>
 public class PatternMatch : Component
 {
+    /// <summary>Base scan time in seconds for one compound.</summary>
+    public const double BaseProcessingTimeSeconds = 20.0;
+
+    /// <summary>Scan time in seconds while the Pattern Insight power-up applies.</summary>
+    public const double AcceleratedProcessingTimeSeconds = 5.0;
+
+    private readonly Queue<Compound> _inputQueue = new();
     private readonly Queue<Compound> _failQueue = new();
     private readonly Queue<Compound> _successQueue = new();
     private readonly Queue<Compound> _winQueue = new();
+    private Compound? _current;
+    private double _remainingSeconds;
 
     /// <summary>
     /// Gets the number of compounds queued on the fail output.
@@ -35,6 +44,17 @@ public class PatternMatch : Component
     /// Gets the number of compounds queued on the win output.
     /// </summary>
     public int WinCount => _winQueue.Count;
+
+    /// <summary>
+    /// Gets the number of compounds waiting to be scanned (including the one currently scanning).
+    /// </summary>
+    public int PendingCount => _inputQueue.Count + (_current is null ? 0 : 1);
+
+    /// <summary>Whether a compound is currently being scanned.</summary>
+    public bool IsProcessing => _current is not null;
+
+    /// <summary>Remaining scan seconds for the current compound.</summary>
+    public double RemainingSeconds => _remainingSeconds;
 
     /// <summary>
     /// Creates a Pattern Match component at a grid position.
@@ -53,36 +73,84 @@ public class PatternMatch : Component
     }
 
     /// <summary>
-    /// Compares a compound with the win compound and queues it on the matching output.
-    /// When no win compound is configured every compound is routed to fail.
+    /// Enqueues a compound to be scanned against the win compound.
     /// </summary>
-    /// <param name="compound">The compound to evaluate.</param>
-    /// <param name="winCompound">The server win compound, or null when not configured.</param>
-    /// <returns>The match outcome.</returns>
-    public PatternMatchOutcome Accept(Compound compound, Compound? winCompound)
+    /// <param name="compound">The compound to scan.</param>
+    public void EnqueueInput(Compound compound)
     {
         ArgumentNullException.ThrowIfNull(compound);
-        MarkProcessed(compound);
+        _inputQueue.Enqueue(compound);
+        RefreshState();
+    }
 
-        var outcome = winCompound is null
-            ? PatternMatchOutcome.NoMatch
-            : PatternMatcher.Match(compound, winCompound);
+    /// <summary>
+    /// Advances scanning by the supplied elapsed time. A compound takes
+    /// <see cref="BaseProcessingTimeSeconds"/> seconds, or
+    /// <see cref="AcceleratedProcessingTimeSeconds"/> when Pattern Insight is
+    /// active as the scan starts. Partial matches are recorded in the codex.
+    /// </summary>
+    /// <param name="elapsedSeconds">Elapsed time in seconds.</param>
+    /// <param name="winCompound">The server win compound, or null when not configured.</param>
+    /// <param name="patternInsightActive">Whether Pattern Insight is active when a scan starts.</param>
+    /// <param name="codex">Optional codex that records partial matches.</param>
+    public void Update(double elapsedSeconds, Compound? winCompound,
+        bool patternInsightActive = false, Codex? codex = null)
+    {
+        if (!double.IsFinite(elapsedSeconds) || elapsedSeconds < 0) return;
 
-        switch (outcome)
+        var remaining = elapsedSeconds;
+        while (remaining > 1e-9)
         {
-            case PatternMatchOutcome.FullMatch:
-                _winQueue.Enqueue(compound);
-                break;
-            case PatternMatchOutcome.PartialMatch:
-                _successQueue.Enqueue(compound);
-                break;
-            default:
-                _failQueue.Enqueue(compound);
-                break;
+            if (_current is null)
+            {
+                if (_inputQueue.Count == 0)
+                {
+                    RefreshState();
+                    return;
+                }
+
+                _current = _inputQueue.Dequeue();
+                _remainingSeconds = patternInsightActive
+                    ? AcceleratedProcessingTimeSeconds
+                    : BaseProcessingTimeSeconds;
+                State = ComponentState.Processing;
+            }
+
+            var step = Math.Min(_remainingSeconds, remaining);
+            _remainingSeconds -= step;
+            remaining -= step;
+
+            if (_remainingSeconds <= 1e-9)
+            {
+                var current = _current;
+                _current = null;
+                _remainingSeconds = 0;
+                if (current is not null)
+                {
+                    var outcome = winCompound is null
+                        ? PatternMatchOutcome.NoMatch
+                        : PatternMatcher.Match(current, winCompound);
+                    MarkProcessed(current);
+                    if (outcome == PatternMatchOutcome.PartialMatch) codex?.Add(current);
+
+                    switch (outcome)
+                    {
+                        case PatternMatchOutcome.FullMatch:
+                            _winQueue.Enqueue(current);
+                            break;
+                        case PatternMatchOutcome.PartialMatch:
+                            _successQueue.Enqueue(current);
+                            break;
+                        default:
+                            _failQueue.Enqueue(current);
+                            break;
+                    }
+                }
+                RefreshState();
+            }
         }
 
         RefreshState();
-        return outcome;
     }
 
     /// <summary>
@@ -121,9 +189,19 @@ public class PatternMatch : Component
 
     private void RefreshState()
     {
-        State = _failQueue.Count + _successQueue.Count + _winQueue.Count > 0
-            ? ComponentState.WaitingOutput
-            : ComponentState.Idle;
+        if (_current is not null)
+        {
+            State = ComponentState.Processing;
+            return;
+        }
+
+        if (_failQueue.Count + _successQueue.Count + _winQueue.Count > 0)
+        {
+            State = ComponentState.WaitingOutput;
+            return;
+        }
+
+        State = _inputQueue.Count > 0 ? ComponentState.WaitingInput : ComponentState.Idle;
     }
 
     public override string ToString() =>
