@@ -2,16 +2,33 @@
 @inject IMediator Mediator
 @implements IDisposable
 
-<section class="production-panel" aria-labelledby="production-title">
+<section class="production-panel @(Collapsed ? "collapsed" : string.Empty)" aria-labelledby="production-title">
     <div class="production-header">
-        <h2 id="production-title">Production</h2>
+        <h2 id="production-title">
+            <button type="button"
+                    class="panel-title-button"
+                    aria-expanded="@((!Collapsed).ToString().ToLowerInvariant())"
+                    aria-controls="production-panel-body"
+                    title="@(Collapsed ? "Expand production panel" : "Collapse production panel")"
+                    @onclick="ToggleCollapsedAsync">Production</button>
+        </h2>
         <span class="production-live">● Live</span>
         @if (SelectedComponent is not null)
         {
             <button type="button" class="production-log-button" title="View component log" aria-label="Component log" @onclick="OpenLog">📜 Log</button>
         }
+        <button type="button"
+                class="panel-collapse-button"
+                aria-expanded="@((!Collapsed).ToString().ToLowerInvariant())"
+                aria-controls="production-panel-body"
+                title="@(Collapsed ? "Expand production panel" : "Collapse production panel")"
+                aria-label="@(Collapsed ? "Expand production panel" : "Collapse production panel")"
+                @onclick="ToggleCollapsedAsync">@(Collapsed ? "▸" : "▾")</button>
     </div>
 
+    @if (!Collapsed)
+    {
+    <div id="production-panel-body">
     <select class="production-selector" value="@SelectedKey" @onchange="SelectComponent" aria-label="Inspect production component">
         @foreach (var component in InspectableComponents)
         {
@@ -528,6 +545,8 @@
     {
         <p class="production-error" role="alert">@error</p>
     }
+    </div>
+    }
 </section>
 
 @if (_logOpen)
@@ -580,6 +599,18 @@
     /// </summary>
     [Parameter]
     public EventCallback<(int X, int Y)?> SelectedPositionChanged { get; set; }
+
+    /// <summary>
+    /// Whether the production panel is collapsed.
+    /// </summary>
+    [Parameter]
+    public bool Collapsed { get; set; }
+
+    /// <summary>
+    /// Raised when the collapse toggle is clicked.
+    /// </summary>
+    [Parameter]
+    public EventCallback<bool> CollapsedChanged { get; set; }
 
     private string? error;
     private bool _logOpen;
@@ -864,6 +895,8 @@
     private void OpenLog() => _logOpen = true;
 
     private void CloseLog() => _logOpen = false;
+
+    private Task ToggleCollapsedAsync() => CollapsedChanged.InvokeAsync(!Collapsed);
 
     private void OnGameStateChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 

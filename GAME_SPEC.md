@@ -542,6 +542,7 @@ The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards
 - Encourages expanding the grid outward to find nodes.
 
 **Atlas (infinite exploration grid):**
+- The Atlas page shows a draggable viewport of the grid that can also be panned with the arrow controls. Its zoom levels show 11×11, 25×25 or 50×50 cells; the 50×50 overview draws only revealed/explored nodes over a grid background.
 - The atlas is an infinite grid centred on the origin `(0, 0)`, which starts explored.
 - A node is **revealed** when the player can see it but has not been there (its prize is still there), and **explored** once visited (its prize is taken).
 - Every node within **Manhattan distance 4** of the origin or of any explored node is revealed.
@@ -929,7 +930,7 @@ MediatR pipeline behaviors (`IPipelineBehavior<TRequest, TResponse>`) wrap every
 **Rendering:** HTML5 Canvas 2D (best for performance; loads component/element image assets). Top-down 2D view.
 
 1. **Main Menu** — New Game, Load, Options, Quit.
-2. **Game View** — Top-down grid, component palette sidebar, tech tree panel, resource counters (money, tech points), mini-map.
+2. **Game View** — Top-down grid, component palette sidebar, tech tree panel, resource counters (money, tech points), mini-map. The Toolbox, Production and Alarms panels can each be collapsed to their header by clicking the panel title or its collapse chevron.
 3. **Inventory Panel** — 10 inventory slots, container management (view contents, capacity, full indicator), container upgrades.
 4. **Build Mode** — Select component from palette → click cell to place → click port to start connection → click target port to finish.
 5. **Tech Panel** — Show unlocked nodes, available unlocks, tech points, exploration sites found.

@@ -1,12 +1,29 @@
 @inject GameStateService GameState
 @inject IMediator Mediator
 
-<section class="alarms-panel" aria-labelledby="alarms-title">
+<section class="alarms-panel @(Collapsed ? "collapsed" : string.Empty)" aria-labelledby="alarms-title">
     <div class="alarms-header">
-        <h2 id="alarms-title">Alarms</h2>
+        <h2 id="alarms-title">
+            <button type="button"
+                    class="panel-title-button"
+                    aria-expanded="@((!Collapsed).ToString().ToLowerInvariant())"
+                    aria-controls="alarms-panel-body"
+                    title="@(Collapsed ? "Expand alarms panel" : "Collapse alarms panel")"
+                    @onclick="ToggleCollapsedAsync">Alarms</button>
+        </h2>
         <span class="alarms-count" aria-label="@($"{TriggeredAlarms.Count} triggered alarms")">@TriggeredAlarms.Count</span>
+        <button type="button"
+                class="panel-collapse-button"
+                aria-expanded="@((!Collapsed).ToString().ToLowerInvariant())"
+                aria-controls="alarms-panel-body"
+                title="@(Collapsed ? "Expand alarms panel" : "Collapse alarms panel")"
+                aria-label="@(Collapsed ? "Expand alarms panel" : "Collapse alarms panel")"
+                @onclick="ToggleCollapsedAsync">@(Collapsed ? "▸" : "▾")</button>
     </div>
 
+    @if (!Collapsed)
+    {
+    <div id="alarms-panel-body">
     <div class="alarm-notifications">
         @if (TriggeredAlarms.Count == 0)
         {
@@ -91,5 +108,7 @@
     @if (error is not null)
     {
         <p class="alarms-error" role="alert">@error</p>
+    }
+    </div>
     }
 </section>

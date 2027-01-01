@@ -19,6 +19,14 @@ public partial class AlarmsPanel : ComponentBase, IDisposable
     [Parameter]
     public EventCallback<(int X, int Y)?> SelectedPositionChanged { get; set; }
 
+    /// <summary>Whether the alarms panel is collapsed.</summary>
+    [Parameter]
+    public bool Collapsed { get; set; }
+
+    /// <summary>Raised when the collapse toggle is clicked.</summary>
+    [Parameter]
+    public EventCallback<bool> CollapsedChanged { get; set; }
+
     private ContainerAlarmCondition newCondition = ContainerAlarmCondition.CountChanged;
     private int newThreshold;
     private string? error;
@@ -71,6 +79,8 @@ public partial class AlarmsPanel : ComponentBase, IDisposable
 
     private void OnGameStateChanged(object? sender, EventArgs args) =>
         _ = InvokeAsync(StateHasChanged);
+
+    private Task ToggleCollapsedAsync() => CollapsedChanged.InvokeAsync(!Collapsed);
 
     private static string ConditionLabel(ContainerAlarmCondition condition) => condition switch
     {

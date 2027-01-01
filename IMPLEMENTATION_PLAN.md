@@ -145,6 +145,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 **5.3 Notation & Visuals**
 - Proper grid-aligned atom/link rendering
 - 90-degree links only
+- ✅ Implemented: game-page Toolbox, Production and Alarms panels collapse to their headers via title or chevron; the Atlas viewport supports drag panning and 11×11 / 25×25 / 50×50 zoom levels.
 - **Deliverable**: Canvas 2D rendering, grid system
 
 **5.4 Blueprints (Implemented)**

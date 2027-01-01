@@ -562,7 +562,7 @@ a.active::before {
 /* Toolbox (right side, below info panel) */
 .toolbox {
     width: 100%;
-    flex: 1;
+    flex: 0 0 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -574,13 +574,37 @@ a.active::before {
     scrollbar-color: #334155 transparent;
 }
 
+.toolbox:not(.collapsed) {
+    flex: 1;
+}
+
+.toolbox.collapsed {
+    overflow: visible;
+}
+
 .toolbox-header {
     position: sticky;
     top: 0;
     z-index: 1;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
     padding: 1rem 1.25rem;
     background: #172131;
     border-bottom: 1px solid #1e293b;
+}
+
+.toolbox.collapsed .toolbox-header {
+    border-bottom: none;
+}
+
+.toolbox.collapsed .toolbox-header h2 {
+    margin-bottom: 0;
+}
+
+.toolbox-heading {
+    min-width: 0;
 }
 
 .toolbox-header h2 {
@@ -594,6 +618,46 @@ a.active::before {
     margin: 0;
     font-size: 0.8rem;
     color: #94a3b8;
+}
+
+.panel-collapse-button {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.65rem;
+    height: 1.65rem;
+    padding: 0;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    background: #111827;
+    color: #cbd5e1;
+    font-size: 0.85rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.panel-collapse-button:hover {
+    border-color: #60a5fa;
+    background: rgba(59, 130, 246, 0.12);
+    color: #f8fafc;
+}
+
+.panel-title-button {
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.panel-title-button:hover {
+    color: #93c5fd;
 }
 
 .toolbox-category {

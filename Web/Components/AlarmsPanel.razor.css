@@ -1,13 +1,23 @@
 .alarms-panel {
-    flex: 1 1 220px;
-    min-height: 160px;
-    max-height: 340px;
+    flex: 0 0 auto;
+    min-height: 0;
+    max-height: none;
     padding: 0.875rem 1rem 1rem;
     overflow-y: auto;
     border: 1px solid #1e293b;
     border-radius: 12px;
     background: linear-gradient(180deg, #172131 0%, #0f172a 100%);
     scrollbar-width: thin;
+}
+
+.alarms-panel:not(.collapsed) {
+    flex: 1 1 220px;
+    min-height: 160px;
+    max-height: 340px;
+}
+
+.alarms-panel.collapsed {
+    overflow: visible;
 }
 
 .alarms-header,

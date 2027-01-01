@@ -322,7 +322,65 @@ public class ProductionPanelTests
         Assert.That(html, Does.Contain("📜"));
     }
 
-    private static async Task<string> RenderPanel(GameStateService state, (int X, int Y)? selectedPosition = null)
+    [Test]
+    public async Task ProductionPanel_Expanded_RendersCollapseToggleAndContent()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new RotatorComponent((0, 0)));
+
+        var html = await RenderPanel(state, (0, 0), collapsed: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(html, Does.Contain("aria-expanded=\"true\""));
+            Assert.That(html, Does.Contain("Collapse production panel"));
+            Assert.That(html, Does.Contain("Inspect production component"));
+        });
+    }
+
+    [Test]
+    public async Task ProductionPanel_Collapsed_RendersHeaderOnly()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new RotatorComponent((0, 0)));
+
+        var html = await RenderPanel(state, (0, 0), collapsed: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(html, Does.Contain("production-panel collapsed"));
+            Assert.That(html, Does.Contain("aria-expanded=\"false\""));
+            Assert.That(html, Does.Contain("Expand production panel"));
+            Assert.That(html, Does.Contain(">Production</button>"));
+            Assert.That(html, Does.Contain("panel-title-button"));
+            Assert.That(html, Does.Not.Contain("Inspect production component"));
+            Assert.That(html, Does.Not.Contain("production-selector"));
+        });
+    }
+
+    [Test]
+    public async Task ProductionPanel_ToggleCollapsed_RaisesChangedCallback()
+    {
+        var panel = new ProductionPanel();
+        bool? raised = null;
+        typeof(ProductionPanel)
+            .GetProperty(nameof(ProductionPanel.CollapsedChanged))!
+            .SetValue(panel, EventCallback.Factory.Create<bool>(new object(), value => raised = value));
+        typeof(ProductionPanel)
+            .GetProperty(nameof(ProductionPanel.Collapsed))!
+            .SetValue(panel, false);
+
+        await (Task)typeof(ProductionPanel)
+            .GetMethod("ToggleCollapsedAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(panel, null)!;
+
+        Assert.That(raised, Is.True);
+    }
+
+    private static async Task<string> RenderPanel(
+        GameStateService state,
+        (int X, int Y)? selectedPosition = null,
+        bool collapsed = false)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -335,13 +393,17 @@ public class ProductionPanelTests
 
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var parameters = selectedPosition is null
-                ? ParameterView.Empty
-                : ParameterView.FromDictionary(new Dictionary<string, object?>
-                {
-                    [nameof(ProductionPanel.SelectedPosition)] = selectedPosition
-                });
-            var output = await renderer.RenderComponentAsync<ProductionPanel>(parameters);
+            var values = new Dictionary<string, object?>
+            {
+                [nameof(ProductionPanel.Collapsed)] = collapsed
+            };
+            if (selectedPosition is not null)
+            {
+                values[nameof(ProductionPanel.SelectedPosition)] = selectedPosition;
+            }
+
+            var output = await renderer.RenderComponentAsync<ProductionPanel>(
+                ParameterView.FromDictionary(values));
             return output.ToHtmlString();
         });
     }

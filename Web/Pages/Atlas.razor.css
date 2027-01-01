@@ -60,16 +60,28 @@
 .atlas-map-toolbar {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
     margin-bottom: 0.875rem;
 }
 
-.atlas-pan {
+.atlas-pan,
+.atlas-zoom {
     display: flex;
+    align-items: center;
     gap: 0.25rem;
 }
 
+.atlas-zoom-label {
+    min-width: 3.4rem;
+    color: #94a3b8;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-align: center;
+}
+
 .atlas-pan button,
+.atlas-zoom button,
 .atlas-origin-button {
     min-width: 2rem;
     padding: 0.3rem 0.55rem;
@@ -82,10 +94,16 @@
 }
 
 .atlas-pan button:hover,
+.atlas-zoom button:hover:not(:disabled),
 .atlas-origin-button:hover {
     border-color: #60a5fa;
     color: #f8fafc;
     background: rgba(59, 130, 246, 0.12);
+}
+
+.atlas-zoom button:disabled {
+    opacity: 0.4;
+    cursor: default;
 }
 
 .atlas-view-label {
@@ -101,7 +119,28 @@
 .atlas-map {
     display: grid;
     grid-template-columns: repeat(11, minmax(0, 1fr));
+    aspect-ratio: 1;
     gap: 4px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.atlas-map.dragging {
+    cursor: grabbing;
+}
+
+.atlas-map.dragging .atlas-cell {
+    cursor: grabbing;
+}
+
+.atlas-map.dense {
+    gap: 0;
+    background-color: #0b1120;
+    background-image:
+        linear-gradient(to right, rgba(30, 41, 59, 0.6) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.6) 1px, transparent 1px);
+    background-size: calc(100% / var(--view-size)) calc(100% / var(--view-size));
 }
 
 .atlas-cell {
@@ -119,8 +158,42 @@
     cursor: pointer;
 }
 
+.atlas-map.dense .atlas-cell {
+    border: 0;
+    border-radius: 0;
+    font-size: 0;
+}
+
+.atlas-map.dense .atlas-cell-mark {
+    display: none;
+}
+
+.atlas-map.dense .atlas-cell.revealed {
+    background: var(--rarity);
+    opacity: 0.8;
+}
+
+.atlas-map.dense .atlas-cell.explored {
+    background: #22c55e;
+    opacity: 1;
+}
+
+.atlas-map.dense .atlas-cell.origin {
+    background: #facc15;
+}
+
+.atlas-map.dense .atlas-cell.explorable {
+    box-shadow: none;
+}
+
+.atlas-map.dense .atlas-cell.selected {
+    outline: 1px solid #f8fafc;
+    outline-offset: 0;
+}
+
 .atlas-cell:disabled {
     cursor: default;
+    pointer-events: none;
 }
 
 .atlas-cell.hidden {

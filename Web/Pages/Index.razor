@@ -20,13 +20,19 @@
         <div class="game-side">
             <InfoPanel />
             <ProductionPanel SelectedPosition="@selectedComponentPosition"
-                             SelectedPositionChanged="@OnComponentSelectionChanged" />
+                             SelectedPositionChanged="@OnComponentSelectionChanged"
+                             Collapsed="@productionCollapsed"
+                             CollapsedChanged="@OnProductionCollapsedChanged" />
             <AlarmsPanel SelectedPosition="@selectedComponentPosition"
-                         SelectedPositionChanged="@OnComponentSelectionChanged" />
+                         SelectedPositionChanged="@OnComponentSelectionChanged"
+                         Collapsed="@alarmsCollapsed"
+                         CollapsedChanged="@OnAlarmsCollapsedChanged" />
             <Toolbox SelectedTypeId="@selectedTypeId"
                      SelectedTypeIdChanged="@OnSelectionChanged"
                      SelectedBlueprintName="@selectedBlueprint?.Name"
-                     BlueprintSelected="@OnBlueprintSelected" />
+                     BlueprintSelected="@OnBlueprintSelected"
+                     Collapsed="@toolsCollapsed"
+                     CollapsedChanged="@OnToolsCollapsedChanged" />
         </div>
     </div>
 </div>
@@ -35,6 +41,9 @@
     private string? selectedTypeId;
     private (int X, int Y)? selectedComponentPosition;
     private Blueprint? selectedBlueprint;
+    private bool productionCollapsed;
+    private bool alarmsCollapsed;
+    private bool toolsCollapsed;
 
     protected override void OnInitialized()
     {
@@ -63,4 +72,10 @@
     {
         selectedBlueprint = blueprint;
     }
+
+    private void OnProductionCollapsedChanged(bool collapsed) => productionCollapsed = collapsed;
+
+    private void OnAlarmsCollapsedChanged(bool collapsed) => alarmsCollapsed = collapsed;
+
+    private void OnToolsCollapsedChanged(bool collapsed) => toolsCollapsed = collapsed;
 }

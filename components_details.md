@@ -18,6 +18,8 @@ UI=>current X. For change: A dropdown to select current X. The output side (only
 
 Every component keeps a runtime processing log of processed atoms/compounds with timestamps. The Production panel shows a 📜 Log icon for the selected component that opens this log in a centered popup.
 
+Game-page panels: the Toolbox, Production and Alarms panels can each be collapsed to their header by clicking the panel title text or its collapse chevron.
+
 Atom Producer	AP	Combines one EE charge cap and one CS nucleus into an atom with a randomized electron distribution
 UPG=>none
 TT=>ap_unlock; the probability distribution is fixed and not configurable
@@ -112,7 +114,7 @@ Container alarms (GAME_SPEC.md §8.5)
 
 Atlas (GAME_SPEC.md §6.2)
 
-- The Atlas page shows an 11×11 pannable viewport of the infinite grid. Nodes within Manhattan distance 4 of an explored node are revealed: their rarity is visible but their prize stays hidden until explored.
+- The Atlas page shows a pannable, draggable viewport of the infinite grid that starts at 11×11 and zooms out through 25×25 and 50×50 (the 50×50 view draws only revealed/explored nodes over a grid background). Nodes within Manhattan distance 4 of an explored node are revealed: their rarity is visible but their prize stays hidden until explored.
 - Exploring a revealed node orthogonally adjacent to an explored one costs 100 × Manhattan distance money and claims its prize. Money prizes are added to the balance. Power-up prizes roll one of the twelve power-ups uniformly and store the concrete item (tier, payload and description) in the prize detail: Legendary grants small, Mythic grants big. Upgrade prizes grant one free level to a randomly chosen repeatable tech node (capped at its maximum level). Compound prizes create a random connected compound inside a Matter Container at the player's current container capacity. Component prizes create a random catalog component instance. Compound and component prizes go to free inventory slots; if the inventory is full they are queued and delivered automatically once a slot frees up. Special prizes remain placeholders. While Surveyor's Charter is active, each successful exploration costs 50% less and consumes one charge; failed explorations consume none.
 - Rarity is fixed where both coordinates are multiples of 5/10/50/100 (Rare/Epic/Legendary/Mythic); other nodes roll 1/4/15/30/50 per 100 on reveal. Revealed/explored nodes and their prizes (including concrete power-up details, compounds and components) plus queued inventory prizes are saved with the player's progress.
 

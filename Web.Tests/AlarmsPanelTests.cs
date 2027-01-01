@@ -120,21 +120,81 @@ public class AlarmsPanelTests
         });
     }
 
+    [Test]
+    public async Task AlarmsPanel_Expanded_RendersCollapseToggleAndContent()
+    {
+        var state = new GameStateService();
+        state.Grid.TryPlace(new MatterContainer((2, 3)));
+
+        var html = await RenderPanel(state, (2, 3));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(html, Does.Contain("aria-expanded=\"true\""));
+            Assert.That(html, Does.Contain("Collapse alarms panel"));
+            Assert.That(html, Does.Contain("Add alarm"));
+        });
+    }
+
+    [Test]
+    public async Task AlarmsPanel_Collapsed_RendersHeaderAndTriggeredCountOnly()
+    {
+        var state = new GameStateService();
+        var container = new MatterContainer((2, 3));
+        container.AddAlarm(new ContainerAlarm(ContainerAlarmCondition.CountChanged));
+        container.TryAdd(Matter());
+        state.Grid.TryPlace(container);
+
+        var html = await RenderPanel(state, (2, 3), collapsed: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(html, Does.Contain("alarms-panel collapsed"));
+            Assert.That(html, Does.Contain("aria-expanded=\"false\""));
+            Assert.That(html, Does.Contain("Expand alarms panel"));
+            Assert.That(html, Does.Contain("panel-title-button"));
+            Assert.That(html, Does.Contain(">Alarms</button>"));
+            Assert.That(html, Does.Contain(">1</span>"));
+            Assert.That(html, Does.Not.Contain("Add alarm"));
+            Assert.That(html, Does.Not.Contain("Acknowledge this alarm"));
+        });
+    }
+
+    [Test]
+    public async Task AlarmsPanel_ToggleCollapsed_RaisesChangedCallback()
+    {
+        var state = new GameStateService();
+        await using var provider = CreateProvider(state);
+        var panel = CreatePanel(state, provider);
+        bool? raised = null;
+        SetProperty(panel, nameof(AlarmsPanel.CollapsedChanged),
+            EventCallback.Factory.Create<bool>(new object(), value => raised = value));
+
+        await Invoke(panel, "ToggleCollapsedAsync");
+
+        Assert.That(raised, Is.True);
+    }
+
     private static async Task<string> RenderPanel(
         GameStateService state,
-        (int X, int Y)? selectedPosition = null)
+        (int X, int Y)? selectedPosition = null,
+        bool collapsed = false)
     {
         await using var provider = CreateProvider(state);
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var parameters = selectedPosition is null
-                ? ParameterView.Empty
-                : ParameterView.FromDictionary(new Dictionary<string, object?>
-                {
-                    [nameof(AlarmsPanel.SelectedPosition)] = selectedPosition
-                });
-            var output = await renderer.RenderComponentAsync<AlarmsPanel>(parameters);
+            var values = new Dictionary<string, object?>
+            {
+                [nameof(AlarmsPanel.Collapsed)] = collapsed
+            };
+            if (selectedPosition is not null)
+            {
+                values[nameof(AlarmsPanel.SelectedPosition)] = selectedPosition;
+            }
+
+            var output = await renderer.RenderComponentAsync<AlarmsPanel>(
+                ParameterView.FromDictionary(values));
             return output.ToHtmlString();
         });
     }

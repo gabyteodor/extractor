@@ -2,84 +2,108 @@
 @inject BlueprintLibrary Blueprints
 @implements IDisposable
 
-<aside class="toolbox">
+<aside class="toolbox @(Collapsed ? "collapsed" : string.Empty)">
     <div class="toolbox-header">
-        <h2>Toolbox</h2>
-        <p>
-            @(SelectedBlueprintName is not null
-                ? $"Selected blueprint: {SelectedBlueprintName}"
-                : SelectedTypeId is null
-                    ? "Select a component to build"
-                    : $"Selected: {ComponentCatalog.Find(SelectedTypeId)?.Name}")
-        </p>
+        <div class="toolbox-heading">
+            <h2>
+                <button type="button"
+                        class="panel-title-button"
+                        aria-expanded="@((!Collapsed).ToString().ToLowerInvariant())"
+                        aria-controls="toolbox-body"
+                        title="@(Collapsed ? "Expand tools panel" : "Collapse tools panel")"
+                        @onclick="ToggleCollapsedAsync">Toolbox</button>
+            </h2>
+            @if (!Collapsed)
+            {
+                <p>
+                    @(SelectedBlueprintName is not null
+                        ? $"Selected blueprint: {SelectedBlueprintName}"
+                        : SelectedTypeId is null
+                            ? "Select a component to build"
+                            : $"Selected: {ComponentCatalog.Find(SelectedTypeId)?.Name}")
+                </p>
+            }
+        </div>
+        <button type="button"
+                class="panel-collapse-button"
+                aria-expanded="@((!Collapsed).ToString().ToLowerInvariant())"
+                aria-controls="toolbox-body"
+                title="@(Collapsed ? "Expand tools panel" : "Collapse tools panel")"
+                aria-label="@(Collapsed ? "Expand tools panel" : "Collapse tools panel")"
+                @onclick="ToggleCollapsedAsync">@(Collapsed ? "▸" : "▾")</button>
     </div>
 
-    <div class="toolbox-category">
-        <h3>Blueprints</h3>
-        @if (BlueprintList.Count == 0)
-        {
-            <p class="toolbox-empty">
-                Select components on the grid and press the save button to create a blueprint.
-            </p>
-        }
-        else
-        {
-            <ul class="toolbox-list">
-                @foreach (var blueprint in BlueprintList)
-                {
-                    <li>
-                        <button class="toolbox-entry @(blueprint.Name == SelectedBlueprintName ? "selected" : "")"
-                                title="@($"{blueprint.Components.Count} component(s), {blueprint.Connectors.Count} connection(s)")"
-                                @onclick="() => SelectBlueprint(blueprint)">
-                            <span class="toolbox-icon">&#128230;</span>
-                            <span class="toolbox-text">
-                                <span class="toolbox-name">@blueprint.Name</span>
-                                <span class="toolbox-lock">
-                                    @blueprint.Components.Count component(s) &middot; @blueprint.Connectors.Count connection(s)
-                                </span>
-                            </span>
-                            @if (blueprint.Name == SelectedBlueprintName)
-                            {
-                                <span class="toolbox-check">&#10003;</span>
-                            }
-                        </button>
-                    </li>
-                }
-            </ul>
-        }
-    </div>
-
-    @foreach (var category in Categories)
+    @if (!Collapsed)
     {
-        <div class="toolbox-category">
-            <h3>@category</h3>
-            <ul class="toolbox-list">
-                @foreach (var entry in ComponentCatalog.ByCategory(category))
+        <div id="toolbox-body">
+            <div class="toolbox-category">
+                <h3>Blueprints</h3>
+                @if (BlueprintList.Count == 0)
                 {
-                    var unlocked = ComponentCatalog.IsUnlocked(entry, GameState.TechTree);
-                    var lockReason = ComponentCatalog.GetLockReason(entry, GameState.TechTree);
-                    <li>
-                        <button class="toolbox-entry @(entry.TypeId == SelectedTypeId ? "selected" : "")"
-                                disabled="@(!unlocked)"
-                                title="@(unlocked ? (entry.Description ?? entry.Name) : lockReason)"
-                                @onclick="() => Select(entry)">
-                            <span class="toolbox-icon">@entry.Icon</span>
-                            <span class="toolbox-text">
-                                <span class="toolbox-name">@entry.Name</span>
-                                <span class="toolbox-cost">@GameState.GetComponentPurchaseCost(entry.TypeId).ToString("F0") money</span>
-                                @if (!unlocked)
-                                {
-                                    <span class="toolbox-lock">&#128274; @lockReason</span>
-                                }
-                            </span>
-                            @if (entry.TypeId == SelectedTypeId)
-                            {
-                                <span class="toolbox-check">&#10003;</span>
-                            }
-                        </button>
-                    </li>
+                    <p class="toolbox-empty">
+                        Select components on the grid and press the save button to create a blueprint.
+                    </p>
                 }
-            </ul>
+                else
+                {
+                    <ul class="toolbox-list">
+                        @foreach (var blueprint in BlueprintList)
+                        {
+                            <li>
+                                <button class="toolbox-entry @(blueprint.Name == SelectedBlueprintName ? "selected" : "")"
+                                        title="@($"{blueprint.Components.Count} component(s), {blueprint.Connectors.Count} connection(s)")"
+                                        @onclick="() => SelectBlueprint(blueprint)">
+                                    <span class="toolbox-icon">&#128230;</span>
+                                    <span class="toolbox-text">
+                                        <span class="toolbox-name">@blueprint.Name</span>
+                                        <span class="toolbox-lock">
+                                            @blueprint.Components.Count component(s) &middot; @blueprint.Connectors.Count connection(s)
+                                        </span>
+                                    </span>
+                                    @if (blueprint.Name == SelectedBlueprintName)
+                                    {
+                                        <span class="toolbox-check">&#10003;</span>
+                                    }
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+
+            @foreach (var category in Categories)
+            {
+                <div class="toolbox-category">
+                    <h3>@category</h3>
+                    <ul class="toolbox-list">
+                        @foreach (var entry in ComponentCatalog.ByCategory(category))
+                        {
+                            var unlocked = ComponentCatalog.IsUnlocked(entry, GameState.TechTree);
+                            var lockReason = ComponentCatalog.GetLockReason(entry, GameState.TechTree);
+                            <li>
+                                <button class="toolbox-entry @(entry.TypeId == SelectedTypeId ? "selected" : "")"
+                                        disabled="@(!unlocked)"
+                                        title="@(unlocked ? (entry.Description ?? entry.Name) : lockReason)"
+                                        @onclick="() => Select(entry)">
+                                    <span class="toolbox-icon">@entry.Icon</span>
+                                    <span class="toolbox-text">
+                                        <span class="toolbox-name">@entry.Name</span>
+                                        <span class="toolbox-cost">@GameState.GetComponentPurchaseCost(entry.TypeId).ToString("F0") money</span>
+                                        @if (!unlocked)
+                                        {
+                                            <span class="toolbox-lock">&#128274; @lockReason</span>
+                                        }
+                                    </span>
+                                    @if (entry.TypeId == SelectedTypeId)
+                                    {
+                                        <span class="toolbox-check">&#10003;</span>
+                                    }
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
         </div>
     }
 </aside>
@@ -114,6 +138,18 @@
     [Parameter]
     public EventCallback<Blueprint?> BlueprintSelected { get; set; }
 
+    /// <summary>
+    /// Whether the tools panel is collapsed.
+    /// </summary>
+    [Parameter]
+    public bool Collapsed { get; set; }
+
+    /// <summary>
+    /// Raised when the collapse toggle is clicked.
+    /// </summary>
+    [Parameter]
+    public EventCallback<bool> CollapsedChanged { get; set; }
+
     protected override void OnInitialized()
     {
         BlueprintList = Blueprints.Blueprints;
@@ -141,6 +177,8 @@
         var next = blueprint.Name == SelectedBlueprintName ? null : blueprint;
         return BlueprintSelected.InvokeAsync(next);
     }
+
+    private Task ToggleCollapsedAsync() => CollapsedChanged.InvokeAsync(!Collapsed);
 
     public void Dispose()
     {

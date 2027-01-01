@@ -66,6 +66,79 @@ public class AtlasPageTests
         Assert.That(CountOccurrences(html, "rarity-rare"), Is.GreaterThan(0));
     }
 
+    [Test]
+    public async Task AtlasPage_FreshGame_RendersZoomControlsWithDefaultSize()
+    {
+        var state = new GameStateService { Money = 1000 };
+
+        var html = await RenderPage(state);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(html, Does.Contain("Atlas zoom"));
+            Assert.That(html, Does.Contain(">11×11<"));
+            Assert.That(html, Does.Contain("title=\"Zoom in\""));
+            Assert.That(html, Does.Contain("title=\"Zoom out\""));
+            Assert.That(html, Does.Contain("grid-template-columns: repeat(11"));
+        });
+    }
+
+    [Test]
+    public void AtlasPage_ZoomOut_Reaches50By50AndStops()
+    {
+        var state = new GameStateService { Money = 1000 };
+        var page = CreatePage(state);
+
+        for (var i = 0; i < 10; i++)
+        {
+            Invoke(page, "ZoomOut");
+        }
+
+        var zoomIndex = (int)typeof(AtlasPage)
+            .GetField("zoomIndex", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(page)!;
+        var viewSize = (int)typeof(AtlasPage)
+            .GetProperty("ViewSize", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(page)!;
+        var canZoomOut = (bool)typeof(AtlasPage)
+            .GetProperty("CanZoomOut", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(page)!;
+        var canZoomIn = (bool)typeof(AtlasPage)
+            .GetProperty("CanZoomIn", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(page)!;
+        var cells = ((System.Collections.IEnumerable)typeof(AtlasPage)
+            .GetMethod("VisibleCells", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(page, null)!).Cast<object>().Count();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(zoomIndex, Is.EqualTo(2));
+            Assert.That(viewSize, Is.EqualTo(50));
+            Assert.That(canZoomOut, Is.False);
+            Assert.That(canZoomIn, Is.True);
+            Assert.That(cells, Is.EqualTo(41));
+        });
+
+        Invoke(page, "ZoomIn");
+        Assert.That(typeof(AtlasPage)
+            .GetProperty("ViewSize", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(page), Is.EqualTo(25));
+    }
+
+    private static AtlasPage CreatePage(GameStateService state)
+    {
+        var page = new AtlasPage();
+        typeof(AtlasPage)
+            .GetProperty("GameState", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .SetValue(page, state);
+        return page;
+    }
+
+    private static void Invoke(AtlasPage page, string name) =>
+        typeof(AtlasPage)
+            .GetMethod(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(page, null);
+
     private static int CountOccurrences(string text, string value)
     {
         var count = 0;
@@ -82,6 +155,7 @@ public class AtlasPageTests
         services.AddLogging();
         services.AddSingleton(state);
         services.AddSingleton<NavigationManager>(new TestNavigationManager());
+        services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(new NoopJsRuntime());
         services.AddMediatR(configuration => configuration.RegisterServicesFromAssembly(typeof(GameStateService).Assembly));
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
