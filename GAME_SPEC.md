@@ -23,7 +23,7 @@ The player builds a 2D grid-based network of components. Components take **atoms
 ### 2.1 Atoms
 Atoms are identified by a number from **1 to 99**. Element `X` refers to the element with number `X`.
 - Elements `1` through `99` are distinct atoms.
-- Atoms are the base inputs harvested from the world map.
+- Atoms are produced by the factory network and are the base inputs for compounds and sales.
 
 ### 2.2 Electron Areas
 Each atom has electrons distributed across **4 areas**:
@@ -64,12 +64,10 @@ Example: `X(1,0,0,0)` = Element X with 1 electron on Top, 0 on Right, 0 on Botto
    C
 ```
 
-### 2.6 The World Map
-- Top-down 2D view.
-- **Infinite / procedural square grid** — generates as the player expands; no fixed boundary.
-- Some cells contain **atom nodes** (source of a specific element).
-- Some cells contain **ruins / research sites** (exploration unlocks tech tree nodes).
-- The rest is empty buildable ground.
+### 2.6 The Build Grid and Exploration
+- The factory is built on an **infinite square grid**; there is no fixed boundary and no separate world map or map-node layer.
+- Atoms are not harvested from map cells. They are produced by the factory network (starting with the preplaced EE + CS + AP + CON starter network) and stored in containers or inventory.
+- Exploration is provided by the **Atlas** (Section 6.2), an infinite grid of revealed and explored nodes with prizes. There are no map ruins, research sites, or data samples.
 
 ---
 
@@ -528,21 +526,18 @@ The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards
 
 ---
 
-## 6. Tech Tree (Tech + Exploration)
+## 6. Tech Tree and Exploration
 
 ### 6.1 Structure
-- A directed acyclic graph (DAG), not strictly linear — described as "tech tree with exploration."
+- A directed acyclic graph (DAG), not strictly linear.
 - Each node = unlock (new component type, new recipe, or capacity upgrade).
-- Unlocking a node requires:
-  - **Tech points** (gained from Research Lab processing data samples), AND/OR
-  - **Exploration** (visiting a ruin/research site on the map), AND/OR
-  - **Prerequisite nodes** already unlocked, AND/OR
-  - **Money** (earned by selling atoms/compounds)
+- Unlocking a node requires its **prerequisite nodes** (if any) to be unlocked and costs **money** (earned by selling atoms/compounds). Tech nodes do not cost tech points or research atoms; there is no Research Lab, data-sample, or map-ruin progression system.
+- Repeatable upgrade nodes can be purchased multiple times up to their maximum level. Some nodes are free.
+- Atlas Upgrade prizes grant one free level to a randomly chosen repeatable tech node (Section 6.2).
 
-### 6.2 Exploration
-- Player moves a cursor/view over the map.
-- Ruins / research sites can later appear as special atlas prizes that grant a "data sample" or directly unlock a tech node.
-- Encourages expanding the grid outward to find nodes.
+### 6.2 Exploration (Atlas)
+- Exploration takes place entirely on the **Atlas** page; there is no separate world-map cursor or map-ruin layer.
+- Exploring outward from the origin reveals and unlocks new Atlas nodes.
 
 **Atlas (infinite exploration grid):**
 - The Atlas page shows a draggable viewport of the grid that can also be panned with the arrow controls. Its zoom levels show 11×11, 25×25 or 50×50 cells; the 50×50 overview draws only revealed/explored nodes over a grid background.
@@ -552,7 +547,7 @@ The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards
 - A node can be explored only when it is revealed, not yet explored, and **orthogonally adjacent** to an explored node.
 - Exploring costs **`100 × Manhattan distance from origin`** money.
 - Rarity is fixed when both coordinates are multiples of 5 (Rare), 10 (Epic), 50 (Legendary) or 100 (Mythic), with the larger divisor winning. Other nodes roll on reveal with per-100 chances: 1 Mythic, 4 Legendary, 15 Epic, 30 Rare, 50 Normal.
-- Each revealed node gets a prize: money, power-up, upgrade, compound, component or special. Prizes are generated per player and hidden until the node is explored; Rare and Epic nodes also roll a 25% quest chance when explored (Section 28). Money is granted on exploration. Power-up prizes use the existing Legendary/Mythic odds, roll one of the thirteen concrete power-ups uniformly, and store their tier and payload in the prize detail: Legendary nodes grant the small tier and Mythic nodes grant the big tier. Upgrade prizes grant one free level to a randomly chosen repeatable tech node (capped at its maximum level). Compound prizes deliver a random connected compound inside a Matter Container at the player's current container capacity. Component prizes deliver a random catalog component instance. Compound and component prizes go to free inventory slots; when the inventory is full they are queued persistently and delivered automatically as soon as a slot becomes free. Special prizes remain placeholders until their systems exist (Section 26).
+- Each revealed node gets a prize: money, power-up, upgrade, compound, component or special. Prizes are generated per player and hidden until the node is explored; Rare and Epic nodes also roll a 25% quest chance when explored (Section 28). Money is granted on exploration. Power-up prizes use the existing Legendary/Mythic odds, roll one of the thirteen concrete power-ups uniformly, and store their tier and payload in the prize detail: Legendary nodes grant the small tier and Mythic nodes grant the big tier. Upgrade prizes grant one free level to a randomly chosen repeatable tech node (capped at its maximum level). Compound prizes deliver a random connected compound inside a Matter Container at the player's current container capacity. Component prizes deliver a random catalog component instance. Compound and component prizes go to free inventory slots; when the inventory is full they are queued persistently and delivered automatically as soon as a slot becomes free. Special prizes remain placeholders for future systems.
 - Revealed/explored nodes and their prizes, plus queued inventory prizes, are saved with the player's progress. Surveyor's Charter (Section 26) halves the money cost of each successful exploration while active.
 
 ### 6.3 Component Unlock Path
@@ -584,7 +579,7 @@ Produce the **target compound** (a specific atomic compound with defined electro
 The target compound's configuration is hidden until enough tech is unlocked. The player must deduce/build the chain using EE, CS, AP, EF, NF, EH, Rotator, Atom Mirror, and Reverser components.
 
 ### 7.2 Competitive Mode (post-MVP, noted for spec completeness)
-- **Real-time race**: two players on separate procedurally-generated maps, same target compound, first to deliver wins.
+- **Real-time race**: two players on separate factory grids, same target compound, first to deliver wins.
 - Leaderboard: fewest components, fastest time, least waste.
 - MVP remains single-player; competitive is a separate mode sharing the same component/tech data.
 
@@ -693,7 +688,7 @@ power-up effects on the sold component.
 
 ### 9.5 Money Usage
 Money is used for **upgrades, research, and components**:
-- Tech tree unlocks may require both **tech points** and **money**.
+- Tech tree unlocks require **money** (plus any prerequisite nodes); tech points are not used.
 - Inventory slot upgrades require money.
 - Container capacity upgrades require money.
 - Other component capacity or speed upgrades may require money.
@@ -803,7 +798,7 @@ No separate backend API needed for MVP — Blazor Server hosts game logic on the
 
 - **Autosave** every 10 seconds and on graceful server shutdown; each player has one save.
 - **Resume:** when a player connects, their session is restored from the save; a player with no save starts with the starter network.
-- Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), container alarm configurations and latched states, money, research atoms, tech-tree state, atlas state (including queued inventory rewards), power-up state (owned items, active effects with remaining time/charges and target location, and the lifetime full-container move counter), Codex discoveries (distinct partial-match compounds and found counts), achievement state (unlocked, claimed and in-progress counters), quest state (stored and active quests with targets and rewards) and owned schematic copies. In-flight production buffers are not restored yet, so components restart idle. Old saves without power-up, atlas, codex, achievement or schematic data load with no power-ups/counter, a fresh atlas, an empty Codex, no unlocked/claimed achievements or no owned schematics as appropriate. The shared schematic market (active listings plus pending seller earnings) persists separately at `Web/market.json`.
+- Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), container alarm configurations and latched states, money, legacy research-atom balance (retained for save compatibility; tech purchases cost money only), tech-tree state, atlas state (including queued inventory rewards), power-up state (owned items, active effects with remaining time/charges and target location, and the lifetime full-container move counter), Codex discoveries (distinct partial-match compounds and found counts), achievement state (unlocked, claimed and in-progress counters), quest state (stored and active quests with targets and rewards) and owned schematic copies. In-flight production buffers are not restored yet, so components restart idle. Old saves without power-up, atlas, codex, achievement or schematic data load with no power-ups/counter, a fresh atlas, an empty Codex, no unlocked/claimed achievements or no owned schematics as appropriate. The shared schematic market (active listings plus pending seller earnings) persists separately at `Web/market.json`.
 - On restore, tech nodes whose prerequisites are already purchased are refreshed as unlocked, so saves created before a new node was added expose it without repeating prerequisite research.
 - Restore validates canonical component port/connector metadata and the complete connector network before changing live state. A malformed or incompatible save is rejected and the current game remains unchanged.
 - **Storage: server file system** at `saves/{userId}.json` under the Web content root (Blazor Server persists save files server-side), written atomically. Manual save/load slots and export/import are not implemented yet.
@@ -933,10 +928,10 @@ MediatR pipeline behaviors (`IPipelineBehavior<TRequest, TResponse>`) wrap every
 **Rendering:** HTML5 Canvas 2D (best for performance; loads component/element image assets). Top-down 2D view.
 
 1. **Main Menu** — New Game, Load, Options, Quit.
-2. **Game View** — Top-down grid, component palette sidebar, tech tree panel, resource counters (money, tech points), mini-map. The Toolbox, Production and Alarms panels can each be collapsed to their header by clicking the panel title or its collapse chevron.
+2. **Game View** — Top-down grid, component palette sidebar, tech tree panel, money counter, and Atlas exploration page. The Toolbox, Production and Alarms panels can each be collapsed to their header by clicking the panel title or its collapse chevron.
 3. **Inventory Panel** — 10 inventory slots, container management (view contents, capacity, full indicator), container upgrades.
 4. **Build Mode** — Select component from palette → click cell to place → click port to start connection → click target port to finish.
-5. **Tech Panel** — Show unlocked nodes, available unlocks, tech points, exploration sites found.
+5. **Tech Panel** — Show unlocked nodes, available unlocks, upgrade levels, repeatable upgrades, and money costs.
 6. **Pause / Save Menu** — Save, load, settings, return to main menu.
 7. **Settings** — Display preferences: whether zero electron counts are drawn in compound previews (default: off), hiding UI/game animations, and hiding warning indicators/messages. Display preferences are stored per player on the server and restored between sessions (Section 25.4). Compound previews also offer a copy button for their notation and can be enlarged in a popup with zoom levels, so even tall compounds stay reachable by scrolling.
 8. **Power-ups Screen** — Dedicated sidebar page (no inventory slots) listing owned power-ups with tier, payload and effect description, plus active effects with remaining time or charges and target status. Eligibility, activation, targeting, and effect rules are in Section 26.
@@ -956,9 +951,7 @@ MediatR pipeline behaviors (`IPipelineBehavior<TRequest, TResponse>`) wrap every
   "version": 1,
   "meta": { "seed": "...", "playTime": 12345, "win": false, "money": 0 },
   "grid": {
-    "type": "infinite_procedural",
     "cellSize": 64,
-    "generatedChunks": [{ "chunkX": 0, "chunkY": 0, "atoms": [...] }],
     "cells": [ { "x": 10, "y": 20, "componentId": "c1", "rotation": 90 }, ... ]
   },
   "components": {
@@ -974,9 +967,9 @@ MediatR pipeline behaviors (`IPipelineBehavior<TRequest, TResponse>`) wrap every
   "connections": [
     { "from": { "componentId": "c1", "side": "e" }, "to": { "componentId": "c3", "side": "w" } }
   ],
-  "atoms": [ { "number": 1, "electrons": { "top": 1, "right": 0, "bottom": 0, "left": 0 } }, ... ],
   "recipes": [ ... ],
-  "tech": { "points": 5, "unlocked": ["basic-production"], "exploredRuins": ["ruin-7"] },
+  "tech": { "nodes": [ { "id": "ee_unlock", "isUnlocked": true, "isPurchased": false, "currentLevel": 0 } ] },
+  "atlas": { "nodes": [ { "x": 0, "y": 0, "rarity": 0, "isRevealed": true, "isExplored": true, "prizeType": -1 } ] },
   "inventory": {
     "slotCount": 10,
     "slots": [
@@ -1019,8 +1012,8 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 8. **M8 — Enhancer component (EH):** Implement Electron Enhancer (consumes 10× X(A,0,0,0), outputs X(A+1,0,0,0), failure logic with lowest A + 1, 4-electron cap). Application.Tests cover enhancer transformation logic.
 9. **M9 — Connections & transformation:** Directional links, atom buffers, backpressure/blocked, static recipe-based transformation (no packet flow). Rotator/Atom Mirror/Reverser transformations. Application.Tests cover transformation simulation.
 10. **M10 — Recipes & synthesis:** Component transformations per recipes. Application.Tests cover recipe execution.
-11. **M11 — Tech tree:** Unlock nodes with tech points; UI panel. Include Inventory Upgrades, Container Upgrades, and money-cost nodes. Core.Tests + Application.Tests cover tech rules.
-12. **M12 — Exploration:** Map ruins, data samples, tech unlocks via exploration on infinite/procedural grid. Infrastructure.Tests cover chunk generation and map loading.
+11. **M11 — Tech tree:** Unlock nodes with money plus prerequisites; UI panel. Include Inventory Upgrades, Container Upgrades, and repeatable upgrades. Core.Tests + Application.Tests cover tech rules.
+12. **M12 — Exploration:** Atlas infinite exploration grid with reveal/explore rules, hidden prizes and save/load. Core.Tests, Application.Tests and Web.Tests cover atlas rules, prizes and the page.
 13. **M13 — Win condition:** Pattern Match component evaluates target compound match against win condition.
 14. **M14 — Save/load:** Server file system persistence; JSON export/import. Include inventory, container, and money state in save format. Infrastructure.Tests cover round-trip persistence.
 15. **M15 — Logging pipelines:** MediatR pipeline behaviors (logging, error logging, performance) implemented in Application and covered by tests.
@@ -1264,7 +1257,7 @@ This means a component with `duration: 5s` will sit in `Processing` for 5 second
 - The registry is in-process: running several web servers requires a distributed session registry to enforce this globally.
 
 ### 25.4 Per-User Isolation
-- `GameStateService` is scoped per Blazor circuit and resolved from `GameSessionManager` by the authenticated user id: grid, inventory, tech tree, money, atoms and owned schematics are per player.
+- `GameStateService` is scoped per Blazor circuit and resolved from `GameSessionManager` by the authenticated user id: grid, inventory, tech tree, money and owned schematics are per player.
 - `GameSettings` and the blueprint library are per player as well; blueprints persist at `blueprints/{userId}.json` and display settings at `settings/{userId}.json`.
 - The Schematix market is a server-wide singleton shared by all players; listings and pending seller earnings persist at `Web/market.json`.
 - The shared `GameLoopService` advances every player's production independently.

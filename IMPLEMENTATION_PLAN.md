@@ -134,8 +134,9 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 
 ### Phase 5: Advanced Features (Weeks 13-15)
 **5.1 Tech Tree (Spec: Section 6)**
-- DAG-based tech tree with points + money prerequisites
+- DAG-based tech tree with prerequisite + money costs (money-only tech; no tech points)
 - Inventory/container upgrades as tech nodes
+- ✅ Implemented: world-map atom nodes, ruins/research sites, Research Lab/data samples and tech points are removed from the spec; atoms come from the production network and exploration is the Atlas.
 - ✅ Implemented: Development-only **Playergod** button that unlocks and maxes every tech node for free (never shown in Production).
 - ✅ Implemented: component placement uses the existing component-specific unlock nodes; types without an unlock node remain available at start.
 - **Deliverable**: Tech tree unlock system

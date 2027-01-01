@@ -62,11 +62,9 @@
 
     private string Cost(TechNode node)
     {
-        if (node.CostMoney == 0 && node.CostAtoms == 0) return "Free";
-
         var (atoms, money) = TechTree.GetNextPurchaseCost(node);
-        var moneyText = $"{money:F0} money";
-        return atoms > 0 ? $"{moneyText} + {atoms:F0} atoms" : moneyText;
+        if (atoms == 0 && money == 0) return "Free";
+        return $"{money:F0} money";
     }
 
     private static string LevelBadge(TechNode node)
@@ -88,7 +86,7 @@
         if (response.Success)
         {
             purchaseSuccess = true;
-            purchaseResult = $"Purchased {node?.Name ?? response.NodeId}! Remaining: {response.RemainingMoney:F0} money, {response.RemainingAtoms:F0} atoms";
+            purchaseResult = $"Purchased {node?.Name ?? response.NodeId}! Remaining: {response.RemainingMoney:F0} money";
         }
         else
         {

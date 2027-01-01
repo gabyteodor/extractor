@@ -2,6 +2,7 @@
 // Purpose: Verifies tech upgrades and their costs are visible on the Tech Tree page.
 // Part of: Elemental Synthesis - Game Specification
 
+using System.Reflection;
 using ElementalSynthesis.Application.Services;
 using ElementalSynthesis.Core;
 using MediatR;
@@ -42,6 +43,50 @@ public class TechPageTests
         // It must look upgradeable, not like a completed node.
         Assert.That(html, Does.Contain("tech-node upgradeable"));
         Assert.That(html, Does.Not.Contain("tech-node purchased"));
+    }
+
+    [Test]
+    public async Task TechPage_MoneyOnly_DoesNotShowTechPointsOrResearchAtoms()
+    {
+        var html = await RenderTechPage(new GameStateService { Money = 1000, Atoms = 100 });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(html, Does.Not.Contain("tech points").IgnoreCase);
+            Assert.That(html, Does.Not.Contain("research atoms").IgnoreCase);
+            Assert.That(html, Does.Not.Contain("Remaining:").IgnoreCase);
+        });
+    }
+
+    [Test]
+    public async Task TechPage_PurchaseNode_ShowsMoneyOnlyResult()
+    {
+        var state = new GameStateService { Money = 1000, Atoms = 100 };
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(state);
+        services.AddMediatR(configuration =>
+            configuration.RegisterServicesFromAssembly(typeof(GameStateService).Assembly));
+        await using var provider = services.BuildServiceProvider();
+
+        var page = new TechPage();
+        typeof(TechPage).GetProperty("GameState", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(page, state);
+        typeof(TechPage).GetProperty("Mediator", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(page, provider.GetRequiredService<IMediator>());
+        var purchase = typeof(TechPage).GetMethod("PurchaseNode", BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+        await (Task)purchase.Invoke(page, new object[] { "ee_unlock" })!;
+
+        var result = typeof(TechPage)
+            .GetField("purchaseResult", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(page) as string;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo("Purchased Electron Emitter Unlock! Remaining: 950 money"));
+            Assert.That(result, Does.Not.Contain("atom"));
+        });
     }
 
     [Test]

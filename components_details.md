@@ -118,6 +118,12 @@ Atlas (GAME_SPEC.md §6.2)
 - Exploring a revealed node orthogonally adjacent to an explored one costs 100 × Manhattan distance money and claims its prize. Money prizes are added to the balance. Power-up prizes roll one of the thirteen power-ups uniformly and store the concrete item (tier, payload and description) in the prize detail: Legendary grants small, Mythic grants big. Upgrade prizes grant one free level to a randomly chosen repeatable tech node (capped at its maximum level). Compound prizes create a random connected compound inside a Matter Container at the player's current container capacity. Component prizes create a random catalog component instance. Compound and component prizes go to free inventory slots; if the inventory is full they are queued and delivered automatically once a slot frees up. Special prizes remain placeholders. While Surveyor's Charter is active, each successful exploration costs 50% less and consumes one charge; failed explorations consume none.
 - Rarity is fixed where both coordinates are multiples of 5/10/50/100 (Rare/Epic/Legendary/Mythic); other nodes roll 1/4/15/30/50 per 100 on reveal. Revealed/explored nodes and their prizes (including concrete power-up details, compounds and components) plus queued inventory prizes are saved with the player's progress.
 
+Tech Tree (GAME_SPEC.md §6)
+
+- The **Tech Tree** sidebar page shows purchased nodes, available unlocks, repeatable upgrades with their current/next levels, and money costs. Nodes are unlocked with money and satisfied prerequisites only; the page does not use tech points or research atoms (the legacy research-atom save field is retained for save compatibility).
+- Repeatable upgrades remain purchasable until their maximum level. Atlas Upgrade prizes grant one free level to a randomly chosen repeatable tech node.
+- In Development the page also shows the **Playergod** button that unlocks and maxes every tech node for free.
+
 Schematix market (GAME_SPEC.md §10)
 
 - Unlocked by the **Schematix Market** tech node (`schematix_unlock`, 500 money, prerequisites `ee_unlock` and `cs_unlock`). The node gates creating and buying schematics; already-owned schematics remain usable. Loading a save refreshes prerequisite unlocks, so existing saves with both prerequisites purchased show the node.
