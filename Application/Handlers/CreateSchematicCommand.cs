@@ -75,6 +75,7 @@ public class CreateSchematicHandler : IRequestHandler<CreateSchematicCommand, Cr
         if (!_market.TryList(schematic, out var marketError))
             return Failure(marketError ?? "The schematic could not be listed.");
 
+        _gameState.RecordSchematicCreated();
         return Task.FromResult(new CreateSchematicResponse(true, schematic));
     }
 

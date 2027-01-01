@@ -225,7 +225,7 @@ public class CompoundEnhancer : Component
         {
             _outputQueue.Enqueue(result);
             LastEnhanced = result;
-            MarkProcessed(result);
+            MarkProcessed(result, Component.ProducedCompoundAction);
         }
         else
         {

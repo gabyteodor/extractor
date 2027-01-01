@@ -286,6 +286,12 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - `Application.Tests/PowerUpServiceTests.cs`: activation/stacking/targeting lifecycle (move/store/pause/restore/remove), Magic Gnomes automation and Efficient Handling, move counter rewards, sale bonuses/rewards, Surveyor's Charter, Elemental Vision, through-loop Stable Production, and power-up persistence.
 - `Web.Tests/PowerUpsPageTests.cs`: Power-ups page rendering, grid target selection/cancel, and Inventory sale bonus preview.
 
+### Phase 9: Achievements (Spec: Section 27) ✅ Implemented
+- Dedicated Achievements sidebar page with locked/completed/claimed status, progress and one-time claimable rewards.
+- Tracks container fills, newly created compounds (compound/cycle/square/large/inert), Codex discovery, schematic creation and sales, power-up use, atlas exploration, 100,000 money and 100 stored items.
+- Money and free inventory component rewards (queued when inventory is full); unlocked/claimed/progress state persists with old-save compatibility.
+- **Tests:** Core achievement catalog/state, Application event/claim/persistence tests and Web Achievements page tests.
+
 **6.4 Local test account (development only)**
 - Account: `test@test.com` - activated in the SQL Express development database.
 - Password reminder: `T1-8t`

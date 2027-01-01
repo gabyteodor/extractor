@@ -53,11 +53,27 @@ public sealed class GameSaveData
     /// <summary>Saved Codex entries (compounds that partially matched the win compound).</summary>
     public CodexData Codex { get; set; } = new();
 
+    /// <summary>Saved unlocked/claimed achievement state. Old saves start empty.</summary>
+    public AchievementData Achievements { get; set; } = new();
+
     /// <summary>
     /// Schematics purchased by the player. Full arrangements are embedded so a
     /// purchased schematic remains usable if the seller later delists it.
     /// </summary>
     public List<SchematicData> OwnedSchematics { get; set; } = new();
+
+    /// <summary>Saved achievement progress. Old saves have no achievements.</summary>
+    public sealed class AchievementData
+    {
+        /// <summary>Ids of unlocked achievements.</summary>
+        public List<string> Unlocked { get; set; } = new();
+
+        /// <summary>Ids of achievements whose rewards have been claimed.</summary>
+        public List<string> Claimed { get; set; } = new();
+
+        /// <summary>Progress counters keyed by achievement id.</summary>
+        public Dictionary<string, int> Progress { get; set; } = new();
+    }
 
     /// <summary>Saved power-up state. Old saves have none and start empty.</summary>
     public sealed class PowerUpData

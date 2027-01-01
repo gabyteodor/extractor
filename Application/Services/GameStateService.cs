@@ -103,17 +103,44 @@ public partial class GameStateService
         int processed;
         lock (_syncRoot)
         {
+            var compoundLogStarts = Grid.Components
+                .Where(IsCompoundProducer)
+                .Select(component => (Component: component, LogCount: component.Log.Count))
+                .ToList();
+            var codexCountBefore = Codex.Count;
             var tick = new GameTick(
                 Grid.Components, mediator: null, _connectors, WinCondition.TargetCompound, PowerUps, Codex);
             tick.Tick(elapsedSeconds);
             ProcessMagicGnomesLocked();
             UpdateConnectionActivity(elapsedSeconds, tick);
             processed = tick.ComponentsProcessed;
+
+            var producedCompounds = new List<Compound>();
+            foreach (var (component, logCount) in compoundLogStarts)
+            {
+                for (var index = logCount; index < component.Log.Count; index++)
+                {
+                    var entry = component.Log[index];
+                    if (entry.Matter is not null
+                        && string.Equals(entry.Action, Component.ProducedCompoundAction, StringComparison.Ordinal))
+                    {
+                        producedCompounds.Add(entry.Matter);
+                    }
+                }
+            }
+
+            EvaluateTickAchievementsLocked(
+                tick.ContainerFilledThisTick,
+                producedCompounds,
+                Codex.Count > codexCountBefore);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
         return processed;
     }
+
+    private static bool IsCompoundProducer(Component component) =>
+        component is AtomicFuser or CompoundFuser or LinkEnhancer or CompoundEnricher or CompoundEnhancer;
 
     /// <summary>
     /// Raises <see cref="Changed"/> after a handler completes an atomic mutation.

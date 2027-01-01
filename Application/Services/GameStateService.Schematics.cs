@@ -71,7 +71,11 @@ public partial class GameStateService
     {
         if (!double.IsFinite(amount) || amount <= 0) return;
 
-        lock (_syncRoot) Money += amount;
+        lock (_syncRoot)
+        {
+            Money += amount;
+            UnlockAchievementLocked(AchievementIds.FirstMarketSale);
+        }
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

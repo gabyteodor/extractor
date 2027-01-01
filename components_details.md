@@ -139,3 +139,9 @@ Power-ups (GAME_SPEC.md section 26)
 - Global timed effects (Useless, Overclock, Market Boom, Elemental Vision, Pattern Insight) run 2/4 minutes of game-loop time and persist in saves. Pattern Insight makes Pattern Match process each item in 5 seconds (snapshotted at scan start). Charge effects: Magic Gnomes 30/40 charges auto-moves full containers (ignoring locks, using normal store rules); Surveyor's Charter 1/3 charges discounts successful atlas explores by 50%.
 - The **Codex** page lists distinct compounds that partially matched the god compound (with their found count). Each partial match recorded by Pattern Match is stored there and persisted per player.
 - Effect timing snapshots at operation start for AP cycles, filters, Pattern Match, LE and CE. Save data stores owned items, active effects with payloads/targets/remaining time or charges, the lifetime container-move counter and Codex entries; old saves load with no power-ups, empty Codex and counter 0.
+
+Achievements (GAME_SPEC.md section 27)
+
+- A dedicated Achievements page in the sidebar lists every achievement with its condition, progress, reward and locked/completed/claimed status; unlocked rewards are claimed once with a Claim button.
+- Conditions cover filling a container, creating compounds/cycles/squares/large/inert compounds, Codex discovery, schematic creation and market sales, first power-up activation, atlas exploration (10 nodes and a Mythic node), 100,000 money and 100 stored container items.
+- Rewards grant money and free inventory components (queued when inventory is full); unlocked, claimed and progress state persist, and old saves start with no achievements unlocked.

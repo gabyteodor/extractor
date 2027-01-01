@@ -34,6 +34,11 @@ public class GameTick
     public int AtomsProduced { get; private set; }
 
     /// <summary>
+    /// Whether any container transitioned from not full to full during the last tick.
+    /// </summary>
+    public bool ContainerFilledThisTick { get; private set; }
+
+    /// <summary>
     /// Gets the resource transfer count for each connector in the last tick.
     /// </summary>
     public IReadOnlyDictionary<Connector, int> TransferredByConnector => _transferredByConnector;
@@ -76,15 +81,23 @@ public class GameTick
         ComponentsProcessed = _components.Count(component =>
             component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or AtomColliderComponent or EnhancerComponent or LinkEnhancer or CompoundEnricher or CompoundEnhancer or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent);
         AtomsProduced = 0;
+        ContainerFilledThisTick = false;
         _transferredByConnector.Clear();
 
+        var containers = _components.OfType<MatterContainer>().ToArray();
         var remaining = elapsedSeconds;
         var transferred = 0;
         while (remaining > 1e-9)
         {
             var step = Math.Min(0.1, remaining);
+            var fullBefore = containers.Where(container => container.IsFull).ToHashSet();
             var effects = _powerUps?.CaptureEffects() ?? PowerUpEffects.Empty;
             transferred += TickStep(byPosition, step, nucleusTransfers, atomTransfers, effects);
+            if (!ContainerFilledThisTick
+                && containers.Any(container => container.IsFull && !fullBefore.Contains(container)))
+            {
+                ContainerFilledThisTick = true;
+            }
             _powerUps?.AdvanceTimers(step);
             remaining -= step;
         }

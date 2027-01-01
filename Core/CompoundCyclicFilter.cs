@@ -29,7 +29,14 @@ public class CompoundCyclicFilter : CompoundFilterComponent
     /// </summary>
     /// <param name="compound">The compound to evaluate.</param>
     /// <returns>true when at least one cycle exists.</returns>
-    public override bool Evaluate(Compound compound)
+    public override bool Evaluate(Compound compound) => HasCycle(compound);
+
+    /// <summary>
+    /// Determines whether a compound's bond graph contains a cycle.
+    /// </summary>
+    /// <param name="compound">The compound to inspect.</param>
+    /// <returns>true when at least one cycle exists.</returns>
+    public static bool HasCycle(Compound compound)
     {
         ArgumentNullException.ThrowIfNull(compound);
 

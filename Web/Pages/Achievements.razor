@@ -1,0 +1,119 @@
+@page "/achievements"
+@attribute [Authorize]
+@inject IMediator Mediator
+@inject GameStateService GameState
+@implements IDisposable
+
+<PageTitle>Achievements - Elemental Synthesis</PageTitle>
+
+<div class="achievements-page">
+    <div class="page-header">
+        <h1><span class="page-icon">🏆</span>Achievements</h1>
+        <p>Complete milestones to unlock one-time rewards.</p>
+    </div>
+
+    <div class="achievements-resources">
+        <span>Unlocked: <strong>@UnlockedCount / @AchievementCatalog.All.Count</strong></span>
+        <span>Claimed: <strong>@ClaimedCount</strong></span>
+        <span>Money: <strong>@GameState.Money.ToString("F0")</strong></span>
+        <NavLink href="game" class="achievements-game-link">Open game</NavLink>
+    </div>
+
+    @if (resultMessage is not null)
+    {
+        <div class="result @(resultSucceeded ? "success" : "error")"
+             role="@(resultSucceeded ? "status" : "alert")">
+            @resultMessage
+        </div>
+    }
+
+    <div class="achievements-grid">
+        @foreach (var achievement in AchievementCatalog.All)
+        {
+            var unlocked = GameState.IsAchievementUnlocked(achievement.Id);
+            var claimed = GameState.IsAchievementClaimed(achievement.Id);
+            <article class="achievement-card @(claimed ? "claimed" : unlocked ? "unlocked" : "locked")"
+                     @key="achievement.Id">
+                <div class="achievement-card-heading">
+                    <h2>@achievement.Name</h2>
+                    <span class="achievement-status">
+                        @(claimed ? "Claimed" : unlocked ? "Completed" : "Locked")
+                    </span>
+                </div>
+                <p class="achievement-description">@achievement.Description</p>
+                @if (!unlocked && achievement.Target > 1)
+                {
+                    var progress = GameState.GetAchievementProgress(achievement.Id);
+                    <p class="achievement-progress">Progress: @progress / @achievement.Target</p>
+                }
+                <p class="achievement-reward">Reward: @achievement.Reward.Describe()</p>
+                @if (claimed)
+                {
+                    <button type="button" class="achievement-claim" disabled>Claimed</button>
+                }
+                else if (unlocked)
+                {
+                    <button type="button" class="achievement-claim ready" disabled="@busy"
+                            @onclick="async () => await Claim(achievement)">
+                        Claim reward
+                    </button>
+                }
+                else
+                {
+                    <button type="button" class="achievement-claim" disabled>Locked</button>
+                }
+            </article>
+        }
+    </div>
+</div>
+
+@code {
+    private string? resultMessage;
+    private bool resultSucceeded;
+    private bool busy;
+
+    private int UnlockedCount =>
+        AchievementCatalog.All.Count(achievement => GameState.IsAchievementUnlocked(achievement.Id));
+
+    private int ClaimedCount =>
+        AchievementCatalog.All.Count(achievement => GameState.IsAchievementClaimed(achievement.Id));
+
+    protected override void OnInitialized() => GameState.Changed += OnGameStateChanged;
+
+    private void OnGameStateChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => GameState.Changed -= OnGameStateChanged;
+
+    private async Task Claim(AchievementDefinition achievement)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            var response = await Mediator.Send(new ClaimAchievementCommand(achievement.Id));
+            resultSucceeded = response.Success;
+            if (!response.Success)
+            {
+                resultMessage = response.Error ?? "The reward could not be claimed.";
+                return;
+            }
+
+            var parts = new List<string>();
+            if (response.MoneyAwarded > 0)
+                parts.Add($"{response.MoneyAwarded:F0} money");
+            if (response.ComponentsGranted is not null)
+                foreach (var typeId in response.ComponentsGranted)
+                    parts.Add($"{typeId} added to inventory");
+            if (response.ComponentsQueued is not null)
+                foreach (var typeId in response.ComponentsQueued)
+                    parts.Add($"{typeId} queued for a free inventory slot");
+
+            resultMessage = $"Claimed {achievement.Name}"
+                + (parts.Count > 0 ? $": {string.Join(", ", parts)}." : ".");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

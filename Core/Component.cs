@@ -44,6 +44,11 @@ public enum ComponentState
 public class Component
 {
     /// <summary>
+    /// Log action used when a component successfully creates or modifies a compound.
+    /// </summary>
+    public const string ProducedCompoundAction = "Produced compound";
+
+    /// <summary>
     /// Unique identifier for the component type.
     /// </summary>
     public string TypeId { get; set; }

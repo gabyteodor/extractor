@@ -803,7 +803,7 @@ No separate backend API needed for MVP — Blazor Server hosts game logic on the
 
 - **Autosave** every 10 seconds and on graceful server shutdown; each player has one save.
 - **Resume:** when a player connects, their session is restored from the save; a player with no save starts with the starter network.
-- Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), container alarm configurations and latched states, money, research atoms, tech-tree state, atlas state (including queued inventory rewards), power-up state (owned items, active effects with remaining time/charges and target location, and the lifetime full-container move counter), Codex discoveries (distinct partial-match compounds and found counts) and owned schematic copies. In-flight production buffers are not restored yet, so components restart idle. Old saves without power-up, atlas, codex or schematic data load with no power-ups/counter, a fresh atlas, an empty Codex or no owned schematics as appropriate. The shared schematic market (active listings plus pending seller earnings) persists separately at `Web/market.json`.
+- Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), container alarm configurations and latched states, money, research atoms, tech-tree state, atlas state (including queued inventory rewards), power-up state (owned items, active effects with remaining time/charges and target location, and the lifetime full-container move counter), Codex discoveries (distinct partial-match compounds and found counts), achievement state (unlocked, claimed and in-progress counters) and owned schematic copies. In-flight production buffers are not restored yet, so components restart idle. Old saves without power-up, atlas, codex, achievement or schematic data load with no power-ups/counter, a fresh atlas, an empty Codex, no unlocked/claimed achievements or no owned schematics as appropriate. The shared schematic market (active listings plus pending seller earnings) persists separately at `Web/market.json`.
 - On restore, tech nodes whose prerequisites are already purchased are refreshed as unlocked, so saves created before a new node was added expose it without repeating prerequisite research.
 - Restore validates canonical component port/connector metadata and the complete connector network before changing live state. A malformed or incompatible save is rejected and the current game remains unchanged.
 - **Storage: server file system** at `saves/{userId}.json` under the Web content root (Blazor Server persists save files server-side), written atomically. Manual save/load slots and export/import are not implemented yet.
@@ -942,6 +942,7 @@ MediatR pipeline behaviors (`IPipelineBehavior<TRequest, TResponse>`) wrap every
 8. **Power-ups Screen** — Dedicated sidebar page (no inventory slots) listing owned power-ups with tier, payload and effect description, plus active effects with remaining time or charges and target status. Eligibility, activation, targeting, and effect rules are in Section 26.
 9. **Targeting Banner** — When a targeted power-up is activated, the game grid shows a "Select target" banner and hint; clicking a valid AP/LE/CE applies the effect, while Escape or Cancel returns to normal play without consuming the item.
 10. **Codex Page** — Dedicated sidebar page listing distinct compounds that partially matched the god compound, with their compound preview and found count.
+11. **Achievements Page** — Dedicated sidebar page listing achievements with locked/completed/claimed state, progress, condition and reward, with a Claim button for unlocked rewards (Section 27).
 
 **UI testing:** Every Blazor component and page in the Web project is covered by tests in `Web.Tests` using NUnit (with `HtmlRenderer` where rendering is needed). UI is treated as a pure projection of server state; tests verify rendering, user interactions (place, rotate, connect), and that actions correctly delegate to the Application layer.
 
@@ -1324,6 +1325,38 @@ Selling an inventory container evaluates its contents before consumption and gra
 - **Surveyor's Charter**: full container where every stored item is a single atom with nucleus >= 25 and at least 5 distinct nuclei are present.
 - **Elemental Vision**: full container where every stored item is a single atom with nucleus >= 40 and at least one electron.
 - **Magic Gnomes** and **Pattern Insight** are not container-sale rewards; Magic Gnomes comes from the 100-move lifetime counter (Section 8.4) and both can be granted by atlas power-up prizes.
+
+---
+
+## 27. Achievements
+
+**Purpose:** One-time milestones that reward the player with money and free components. The dedicated **Achievements** page in the sidebar lists every achievement with its condition, progress (for multi-step targets), reward and status: locked, completed (unlocked but unclaimed) or claimed.
+
+### 27.1 General Rules
+- Achievements are per player and unlock when their condition is met **from now on**. Old saves load with no achievements unlocked and no retroactive unlocks; threshold achievements (`wealthy`, `stockpile`) use the restored values as their baseline, and container fill/compound achievement events are detected only for new production events.
+- Each achievement unlocks once and its reward is **claimable once** on the Achievements page (a `ClaimAchievementCommand` dispatched through MediatR). Claimed status is persisted.
+- Claiming credits money immediately. Component rewards are delivered to inventory as fresh component instances (no purchase price, bypassing tech placement locks; containers receive the current container capacity and start with alarms disabled). When inventory is full, component rewards are queued in the same persistent pending-reward queue as Atlas component prizes and delivered automatically when a slot frees up.
+- Compound achievements evaluate newly produced compounds from successful Atomic Fuser, Compound Fuser, Link Enhancer, Compound Enricher and Compound Enhancer outputs; pass-through/failed/destroyed operations do not count. A "compound" has at least two atoms. "Inert" uses the Compound Inert Filter open-link rule; "cyclic" uses the Compound Cyclic Filter cycle rule.
+- Achievement tracking counters, unlocked ids and claimed ids are saved in `GameSaveData.Achievements`; unknown/malformed saved ids and progress are skipped. Progress is capped below the target until the achievement unlocks.
+
+### 27.2 Achievement List
+
+| Id | Name | Condition | Reward |
+|----|------|-----------|--------|
+| `fill_container` | Packed Container | Fill a container to capacity | 10,000 money + 1x EE + 1x CS |
+| `create_compound` | First Compound | Create a compound (2+ atoms) | 10,000 money + 1x CF |
+| `create_cycle` | Full Circle | Create a compound whose bond graph contains a cycle | 25,000 money + 1x CCF |
+| `square_compound` | Perfect Square | Create a four-atom cyclic compound | 20,000 money |
+| `large_compound` | Giant Molecule | Create a compound with at least 5 atoms | 25,000 money + 1x CF |
+| `inert_compound` | Inert Matter | Create a compound with no open links | 15,000 money + 1x IF |
+| `first_codex` | Codex Entry | Record a partial match in the Codex | 15,000 money |
+| `first_schematic` | Schematix Author | Create and list a schematic on the market | 20,000 money + 1x CON |
+| `first_market_sale` | Market Seller | Earn money from a schematic sale (when seller earnings are credited) | 25,000 money |
+| `first_powerup` | Power Play | Activate a power-up (targeted power-ups count when their target is chosen) | 10,000 money |
+| `atlas_explorer` | Atlas Explorer | Explore 10 atlas nodes | 25,000 money |
+| `mythic_explorer` | Mythic Discovery | Explore a Mythic atlas node | 50,000 money |
+| `wealthy` | Wealthy | Reach 100,000 money | 25,000 money |
+| `stockpile` | Stockpile | Store 100 items across containers (grid and inventory) | 25,000 money + 1x CON |
 
 ---
 

@@ -152,6 +152,7 @@ public partial class GameStateService
             {
                 PowerUps.Owned.RemoveAt(ownedIndex);
                 PowerUps.AddActive(item, target: null);
+                UnlockAchievementLocked(AchievementIds.FirstPowerUp);
                 changed = true;
             }
         }
@@ -216,6 +217,7 @@ public partial class GameStateService
             {
                 PowerUps.AddActive(pending.Item, PowerUpTarget.OnGrid(x, y));
                 PendingPowerUpActivation = null;
+                UnlockAchievementLocked(AchievementIds.FirstPowerUp);
                 changed = true;
             }
         }

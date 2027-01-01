@@ -190,7 +190,7 @@ public class CompoundEnricher : Component
             var result = EnrichAllZeroSides(compound);
             _outputQueue.Enqueue(result);
             LastEnriched = result;
-            MarkProcessed(result);
+            MarkProcessed(result, Component.ProducedCompoundAction);
         }
         else if (Random.Shared.Next(100) < SuccessChancePercent)
         {
@@ -199,7 +199,7 @@ public class CompoundEnricher : Component
             {
                 _outputQueue.Enqueue(result);
                 LastEnriched = result;
-                MarkProcessed(result);
+                MarkProcessed(result, Component.ProducedCompoundAction);
             }
         }
         else if (_currentStabilizerField)

@@ -50,6 +50,7 @@ public partial class GameStateService
                     .ToList(),
                 PowerUps = PowerUps.CaptureData(),
                 Codex = Codex.CaptureData(),
+                Achievements = Achievements.CaptureData(),
                 OwnedSchematics = _ownedSchematics
                     .Select(SchematicSerializer.Capture)
                     .ToList()
@@ -208,6 +209,8 @@ public partial class GameStateService
             PendingPowerUpActivation = null;
             PowerUps.Restore(data.PowerUps, IsValidPowerUpTarget);
             Codex.Restore(data.Codex);
+            Achievements.Restore(data.Achievements);
+            ResetAchievementBaselinesLocked();
         }
 
         Changed?.Invoke(this, EventArgs.Empty);

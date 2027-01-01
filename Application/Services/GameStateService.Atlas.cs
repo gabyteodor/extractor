@@ -61,6 +61,9 @@ public partial class GameStateService
             }
 
             var node = Atlas.Explore(position.X, position.Y);
+            if (node.Rarity == AtlasRarity.Mythic)
+                UnlockAchievementLocked(AchievementIds.MythicExplorer);
+            RecordAchievementProgressLocked(AchievementIds.AtlasExplorer);
             Money -= cost;
             prize = node.Prize;
             if (prize is { Type: AtlasPrizeType.Money })

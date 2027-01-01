@@ -290,7 +290,7 @@ public class CompoundFuser : Component
 
             _outputQueue.Enqueue(result.ResultCompound);
             LastFused = result.ResultCompound;
-            MarkProcessed(result.ResultCompound);
+            MarkProcessed(result.ResultCompound, Component.ProducedCompoundAction);
         }
 
         State = _outputQueue.Count >= OutputCapacity ? ComponentState.WaitingOutput

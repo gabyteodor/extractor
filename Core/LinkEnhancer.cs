@@ -145,7 +145,9 @@ public class LinkEnhancer : Component
                 var result = _currentFullCircle ? EnhanceAll(_current) : Enhance(_current);
                 _outputQueue.Enqueue(result);
                 LastEnhanced = result;
-                MarkProcessed(result);
+                MarkProcessed(result, result.Bonds.Count > _current.Bonds.Count
+                    ? Component.ProducedCompoundAction
+                    : "Processed");
                 _current = null;
                 _currentFullCircle = false;
                 State = _inputQueue.Count > 0 ? ComponentState.Processing : ComponentState.Idle;

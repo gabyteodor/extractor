@@ -613,6 +613,44 @@ public class GameTickTests
         Assert.That(second.Items[0].Atoms[0].Atom.NucleusNumber, Is.EqualTo(9));
     }
 
+    [Test]
+    public void GameTick_ContainerBecomesFull_MarksContainerFilledThisTick()
+    {
+        var source = new MatterContainer((0, 0));
+        source.TryAdd(new Compound(new Atom(1, 0, 0, 0, 1)));
+        var target = new MatterContainer((2, 0), capacity: 1);
+        var components = new List<Component> { source, target };
+        var connectors = new List<Connector>
+        {
+            new((0, 0), PortSide.Right, (2, 0), PortSide.Left, Array.Empty<(int X, int Y)>())
+        };
+
+        var tick = new GameTick(components, null, connectors);
+        tick.Tick(0.1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(target.IsFull, Is.True);
+            Assert.That(tick.ContainerFilledThisTick, Is.True);
+        });
+
+        tick.Tick(0.1);
+        Assert.That(tick.ContainerFilledThisTick, Is.False);
+    }
+
+    [Test]
+    public void GameTick_AlreadyFullContainer_DoesNotMarkFilledThisTick()
+    {
+        var target = new MatterContainer((2, 0), capacity: 1);
+        target.TryAdd(new Compound(new Atom(1, 0, 0, 0, 1)));
+        var components = new List<Component> { target };
+
+        var tick = new GameTick(components, null, Array.Empty<Connector>());
+        tick.Tick(0.1);
+
+        Assert.That(tick.ContainerFilledThisTick, Is.False);
+    }
+
     private static Compound Chain(int length, int nucleus = 1)
     {
         var compound = new Compound("*-*");
