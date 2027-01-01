@@ -222,7 +222,7 @@ Rules (same as §3.4.3):
 
 #### 3.5.1 Split
 
-A compound can be split by breaking exactly one link. The split is valid only when removing that link leaves **exactly two connected groups** of atoms (the broken link must be a bridge: no alternative path remains between the two groups). Each resulting group must independently satisfy the compound definition (`n ≥ 2` linked atoms on the orthogonal grid). A lone single atom produced by a split is an **atom**, not a compound.
+A compound can be split by breaking exactly one link. The split is valid only when removing that link leaves **exactly two connected groups** of atoms (the broken link must be a bridge: no alternative path remains between the two groups). Each resulting group with two or more atoms must independently satisfy the compound definition (`n ≥ 2` linked atoms on the orthogonal grid) and is normalized; a lone single atom produced by a split is an **atom**, not a compound. The **Compound Splitter (CSP, Section 4.12)** performs this operation.
 
 #### 3.5.2 Fuse / Merge (Compound Fuser — CF)
 
@@ -498,6 +498,16 @@ The win compound (also called the god compound) is one per server and is shared 
 
 The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards it to **2 fixed output roles** (output 1 and output 2). Each item goes to the next output in round-robin order; when that output is blocked (its buffer is full or its target cannot accept the item), the item goes to the other output. Removing an output connector leaves the remaining connector on its existing output role, and a new output connector takes the lowest free role slot. When both outputs are blocked, items wait in the Splitter. It performs no transformation and has no configuration; it is available from game start.
 
+### 4.12 Compound Splitter (CSP)
+
+The Compound Splitter accepts **1 compound** on **1 input** and breaks exactly one bridge bond (Section 3.5.1) into **2 pieces** on **2 fixed output roles** (piece 1 and piece 2). It has no configuration, performs no timed processing, and is available from game start.
+
+- If several bridge bonds exist, one is chosen uniformly at random.
+- Piece 1 is the group containing the original compound's top-left atom (highest Y, then lowest X); piece 2 is the other group. Each piece with two or more atoms is normalized into a valid compound; a lone single atom piece is an **atom** item.
+- Compounds with no bridge bond (for example, cyclic compounds) pass through unchanged on piece 1; piece 2 receives nothing.
+- Both output roles carry generic matter and may connect to atom-only or compound-only inputs; delivery is checked per item and incompatible pieces wait on their output role (Section 5.1).
+- Removing an output connector leaves the remaining connector on its existing role, and a new output connector takes the lowest free role slot.
+
 ---
 
 ## 5. Connections & Transformation
@@ -506,7 +516,7 @@ The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards
 - A connection links an **output** of cell A to an **input** of adjacent cell B.
 - Connections are **directional** (output → input).
 - One output can feed multiple inputs (split). Multiple outputs cannot feed one input.
-- Multi-output components have fixed output role slots (filters and Pattern Match: success/fail/win as applicable; Splitter: output 1/2). Removing an output connector leaves the remaining connectors in their existing roles. A new output connector takes the lowest free role slot.
+- Multi-output components have fixed output role slots (filters and Pattern Match: success/fail/win as applicable; Splitter: output 1/2; Compound Splitter: piece 1/2). Removing an output connector leaves the remaining connectors in their existing roles. A new output connector takes the lowest free role slot.
 - Moving a component re-routes its connectors while preserving connector creation order and every connector's output role; a failed move leaves both unchanged.
 - Copying, pasting, saving and placing blueprints preserve connector creation order and fixed output roles.
 - Creating a connector fails without changing the network when no free route exists; enclosed or unreachable ports terminate the search instead of blocking the game operation.
@@ -519,7 +529,7 @@ The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards
 ### 5.1 Port Rules
 - A component's input port accepts only its declared atom type (or "any" for storage).
 - An output port emits only its declared atom type.
-- Container and Splitter outputs carry generic matter and may connect to atom-only or compound-only inputs. Delivery is checked per item: incompatible matter remains queued upstream instead of being consumed or dropped.
+- Container, Splitter and Compound Splitter outputs carry generic matter and may connect to atom-only or compound-only inputs. Delivery is checked per item: incompatible matter remains queued upstream instead of being consumed or dropped.
 - Rotation remaps which physical side (N/E/S/W) hosts which logical port.
 - Ports are selectable for connection only while their component is selected (or a connector is already pending), so ports never block selecting or moving an unselected component.
 - A Core Stabilizer's single output side is chosen by clicking any of its four ports while no connector is attached; once connected, the side is locked until the connector is removed.
@@ -1330,7 +1340,7 @@ Selling an inventory container evaluates its contents before consumption and gra
 - Achievements are per player and unlock when their condition is met **from now on**. Old saves load with no achievements unlocked and no retroactive unlocks; threshold achievements (`wealthy`, `stockpile`) use the restored values as their baseline, and container fill/compound achievement events are detected only for new production events.
 - Each achievement unlocks once and its reward is **claimable once** on the Achievements page (a `ClaimAchievementCommand` dispatched through MediatR). Claimed status is persisted.
 - Claiming credits money immediately. Component rewards are delivered to inventory as fresh component instances (no purchase price, bypassing tech placement locks; containers receive the current container capacity and start with alarms disabled). When inventory is full, component rewards are queued in the same persistent pending-reward queue as Atlas component prizes and delivered automatically when a slot frees up.
-- Compound achievements evaluate newly produced compounds from successful Atomic Fuser, Compound Fuser, Link Enhancer, Compound Enricher and Compound Enhancer outputs; pass-through/failed/destroyed operations do not count. A "compound" has at least two atoms. "Inert" uses the Compound Inert Filter open-link rule; "cyclic" uses the Compound Cyclic Filter cycle rule.
+- Compound achievements evaluate newly produced compounds from successful Atomic Fuser, Compound Fuser, Link Enhancer, Compound Enricher, Compound Enhancer and Compound Splitter outputs (split pieces only, not pass-through); failed, destroyed and pass-through operations do not count. A "compound" has at least two atoms. "Inert" uses the Compound Inert Filter open-link rule; "cyclic" uses the Compound Cyclic Filter cycle rule.
 - Achievement tracking counters, unlocked ids and claimed ids are saved in `GameSaveData.Achievements`; unknown/malformed saved ids and progress are skipped. Progress is capped below the target until the achievement unlocks.
 
 ### 27.2 Achievement List

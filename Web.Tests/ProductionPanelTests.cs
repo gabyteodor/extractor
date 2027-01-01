@@ -199,6 +199,23 @@ public class ProductionPanelTests
     }
 
     [Test]
+    public async Task ProductionPanel_CompoundSplitter_RendersQueueCountsAndPieces()
+    {
+        var state = new GameStateService();
+        var splitter = new CompoundSplitter((0, 0));
+        splitter.EnqueueInput(BuildChain(3));
+        state.Grid.TryPlace(splitter);
+
+        var html = await RenderPanel(state, (0, 0));
+
+        Assert.That(html, Does.Contain("Compound Splitter"));
+        Assert.That(html, Does.Contain("Output queued (piece 1 / piece 2)"));
+        Assert.That(html, Does.Contain("1 / 1"));
+        Assert.That(html, Does.Contain("Last piece 1"));
+        Assert.That(html, Does.Contain("Last piece 2"));
+    }
+
+    [Test]
     public async Task ProductionPanel_LinkEnhancer_RendersProcessingSummary()
     {
         var state = new GameStateService();
@@ -375,6 +392,16 @@ public class ProductionPanelTests
             .Invoke(panel, null)!;
 
         Assert.That(raised, Is.True);
+    }
+
+    private static Compound BuildChain(int length)
+    {
+        var compound = new Compound("*-*");
+        for (var index = 0; index < length; index++)
+            compound.Atoms.Add(new PositionedAtom(new Atom(0, 1, 0, 1, index + 1), index, 0));
+        for (var index = 0; index < length - 1; index++)
+            compound.Bonds.Add(new CompoundBond((index, 0), (index + 1, 0), 1));
+        return compound;
     }
 
     private static async Task<string> RenderPanel(

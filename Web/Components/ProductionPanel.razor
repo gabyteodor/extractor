@@ -483,6 +483,32 @@
         </div>
         <p class="production-empty">Items alternate between the two outputs in connector order; a blocked output falls back to the other one.</p>
     }
+    else if (SelectedComponent is CompoundSplitter compoundSplitter)
+    {
+        <div class="production-summary">
+            <div><span>Input queued</span><strong>@compoundSplitter.InputCount</strong></div>
+            <div><span>Output queued (piece 1 / piece 2)</span><strong>@compoundSplitter.OutputCountAt(0) / @compoundSplitter.OutputCountAt(1)</strong></div>
+            <div><span>Last piece 1</span></div>
+            @if (compoundSplitter.LastPiece1 is not null)
+            {
+                <CompoundView Compound="compoundSplitter.LastPiece1" AtomSize="56" BondLength="8" />
+            }
+            else
+            {
+                <strong>—</strong>
+            }
+            <div><span>Last piece 2</span></div>
+            @if (compoundSplitter.LastPiece2 is not null)
+            {
+                <CompoundView Compound="compoundSplitter.LastPiece2" AtomSize="56" BondLength="8" />
+            }
+            else
+            {
+                <strong>—</strong>
+            }
+        </div>
+        <p class="production-empty">Breaks one bridge bond into two pieces on fixed output roles. Compounds with no bridge pass through unchanged on piece 1.</p>
+    }
     else if (SelectedComponent is MatterContainer container)
     {
         <div class="container-heading">
@@ -618,7 +644,7 @@
     private bool _logOpen;
 
     private IEnumerable<Component> InspectableComponents => GameState.Grid.Components
-        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or AtomColliderComponent or EnhancerComponent or LinkEnhancer or CompoundEnricher or CompoundEnhancer or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent or MatterContainer)
+        .Where(component => component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or AtomColliderComponent or EnhancerComponent or LinkEnhancer or CompoundEnricher or CompoundEnhancer or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent or CompoundSplitter or MatterContainer)
         .OrderBy(component => component.Position.Y).ThenBy(component => component.Position.X);
 
     private Component? SelectedComponent => SelectedPosition is { } position

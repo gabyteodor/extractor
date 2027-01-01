@@ -19,7 +19,7 @@ public class ComponentCatalogTests
             "EE", "CS", "AP", "AA", "AC",
             "EF", "NF", "CNF", "CLF", "CCF", "CBF", "CSF", "IF",
             "EH", "LE", "CE", "CH",
-            "FZ", "CF", "ROT", "MIR", "REV", "PM", "SPL",
+            "FZ", "CF", "ROT", "MIR", "REV", "PM", "SPL", "CSP",
             "CON"
         };
 

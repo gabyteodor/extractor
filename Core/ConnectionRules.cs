@@ -234,7 +234,7 @@ public static class ConnectionRules
         {
             "AP" => PortPayload.Electron | PortPayload.Nucleus,
             "AA" or "AC" or "EF" or "NF" or "EH" or "FZ" or "ROT" or "MIR" or "REV" => PortPayload.Atom,
-            "CNF" or "CLF" or "CCF" or "CBF" or "CSF" or "IF" or "CF" or "PM" or "LE" or "CE" => PortPayload.Compound,
+            "CNF" or "CLF" or "CCF" or "CBF" or "CSF" or "IF" or "CF" or "PM" or "LE" or "CE" or "CSP" => PortPayload.Compound,
             "CH" => PortPayload.Matter,
             "CON" or "SPL" => PortPayload.Matter,
             _ => PortPayload.None
@@ -249,7 +249,7 @@ public static class ConnectionRules
             "CS" => PortPayload.Nucleus,
             "AP" or "AA" or "AC" or "EF" or "NF" or "EH" or "ROT" or "MIR" or "REV" => PortPayload.Atom,
             "CNF" or "CLF" or "CCF" or "CBF" or "CSF" or "IF" or "FZ" or "CF" or "PM" or "LE" or "CE" or "CH" => PortPayload.Compound,
-            "CON" or "SPL" => PortPayload.Matter,
+            "CON" or "SPL" or "CSP" => PortPayload.Matter,
             _ => PortPayload.None
         };
     }
@@ -335,7 +335,7 @@ public static class ConnectionRules
         {
             "EE" => 4,
             "CS" => 1,
-            "EF" or "NF" or "CNF" or "CLF" or "CCF" or "CBF" or "CSF" or "IF" or "SPL" => 2,
+            "EF" or "NF" or "CNF" or "CLF" or "CCF" or "CBF" or "CSF" or "IF" or "SPL" or "CSP" => 2,
             "PM" => 3,
             _ => 1
         };

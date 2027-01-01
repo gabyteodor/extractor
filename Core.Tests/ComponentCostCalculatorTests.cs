@@ -37,6 +37,7 @@ public class ComponentCostCalculatorTests
     [TestCase("REV")]
     [TestCase("PM")]
     [TestCase("SPL")]
+    [TestCase("CSP")]
     [TestCase("CNF")]
     [TestCase("CLF")]
     [TestCase("CCF")]

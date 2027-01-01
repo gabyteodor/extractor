@@ -164,8 +164,8 @@ public static class SchematicAnalyzer
             return $"Stores produced matter in {templates.OfType<MatterContainer>().Count()} container(s) from {sourceText} inputs";
 
         if (templates.Any(component => component is CompoundFilterComponent or CompoundEnhancer
-                or LinkEnhancer or CompoundEnricher))
-            return $"Processes compounds with {JoinTypeNames(templates, "CNF", "CLF", "CCF", "CBF", "CSF", "IF", "CH", "LE", "CE")} from {sourceText} inputs";
+                or LinkEnhancer or CompoundEnricher or CompoundSplitter))
+            return $"Processes compounds with {JoinTypeNames(templates, "CNF", "CLF", "CCF", "CBF", "CSF", "IF", "CH", "LE", "CE", "CSP")} from {sourceText} inputs";
 
         if (templates.Any(component => component is ElectronFilterComponent or NucleusFilterComponent
                 or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent))

@@ -79,7 +79,7 @@ public class GameTick
             byPosition.TryGetValue(connector.From, out var source) && source is AtomProducer
             && byPosition.TryGetValue(connector.To, out var target) && target is MatterContainer).ToArray();
         ComponentsProcessed = _components.Count(component =>
-            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or AtomColliderComponent or EnhancerComponent or LinkEnhancer or CompoundEnricher or CompoundEnhancer or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent);
+            component is ElectronEmitter or CoreStabilizer or AtomProducer or ElectronFilterComponent or NucleusFilterComponent or CompoundFilterComponent or PatternMatch or AtomAcceleratorComponent or AtomColliderComponent or EnhancerComponent or LinkEnhancer or CompoundEnricher or CompoundEnhancer or AtomicFuser or CompoundFuser or RotatorComponent or MirrorComponent or ReverserComponent or SplitterComponent or CompoundSplitter);
         AtomsProduced = 0;
         ContainerFilledThisTick = false;
         _transferredByConnector.Clear();
@@ -602,6 +602,19 @@ public class GameTick
             }
         }
 
+        // Compound Splitter: split queued compounds and route fixed piece roles.
+        foreach (var splitter in _components.OfType<CompoundSplitter>())
+        {
+            splitter.Update(elapsedSeconds);
+            var outputs = OutputSlots(splitter);
+            for (var role = 0; role < outputs.Length && role < 2; role++)
+            {
+                if (outputs[role] is { } connector)
+                    transferred += RouteSplitterRoleOutput(splitter, role, connector, byPosition);
+            }
+            splitter.Update(0);
+        }
+
         return transferred + TransferAtoms(byPosition, atomTransfers);
     }
 
@@ -781,6 +794,29 @@ public class GameTick
         return routed;
     }
 
+    private int RouteSplitterRoleOutput(CompoundSplitter splitter, int outputIndex, Connector connector,
+        IReadOnlyDictionary<(int X, int Y), Component> byPosition)
+    {
+        if (!byPosition.TryGetValue(connector.To, out var target)) return 0;
+
+        var routed = 0;
+        while (splitter.TryPeekOutput(outputIndex, out var item) && item is not null
+            && ConnectionRules.AcceptsMatter(target.TypeId, item)
+            && CanAcceptMatter(target, item))
+        {
+            if (!splitter.TryTakeOutput(outputIndex, out var taken) || taken is null)
+                break;
+            if (!DeliverMatter(target, taken, byPosition))
+            {
+                splitter.RequeueOutput(outputIndex, taken);
+                break;
+            }
+            RecordTransfer(connector);
+            routed++;
+        }
+        return routed;
+    }
+
     private Func<int, Compound, bool> GetSplitterDeliveryCheck(SplitterComponent splitter,
         Connector?[] outputs, IReadOnlyDictionary<(int X, int Y), Component> byPosition)
     {
@@ -816,6 +852,7 @@ public class GameTick
         CompoundEnhancer enhancer => enhancer.HasCompoundRoom,
         PatternMatch pattern => pattern.PendingCount == 0,
         SplitterComponent splitter => splitter.HasInputRoom,
+        CompoundSplitter splitter => splitter.HasInputRoom,
         _ => false
     };
 
@@ -848,6 +885,9 @@ public class GameTick
                 return true;
             case SplitterComponent splitter:
                 EnqueueSplitter(splitter, matter, byPosition);
+                return true;
+            case CompoundSplitter splitter:
+                splitter.EnqueueInput(matter);
                 return true;
             default:
                 return false;
@@ -905,6 +945,7 @@ public class GameTick
         MirrorComponent mirror => mirror.IsIdle,
         ReverserComponent reverser => reverser.IsIdle,
         SplitterComponent splitter => splitter.HasInputRoom,
+        CompoundSplitter splitter => splitter.HasInputRoom,
         _ => false
     };
 
@@ -964,6 +1005,9 @@ public class GameTick
                 return true;
             case SplitterComponent splitter:
                 EnqueueSplitter(splitter, matter, byPosition);
+                return true;
+            case CompoundSplitter splitter:
+                splitter.EnqueueInput(matter);
                 return true;
             default:
                 return false;

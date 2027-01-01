@@ -84,6 +84,7 @@ Rotator	ROT	Rotates electron areas: Top←Right, Right←Bottom, Bottom←Left, 
 Atom Mirror	MIR	Swaps Top↔Bottom and Left↔Right electrons
 Reverser	REV	Fully reverses all electron areas
 Splitter	SPL	Routes matter from 1 input to 2 fixed output roles (output 1/2), alternating between them and falling back when one is blocked by a full buffer or an unavailable target
+Compound Splitter	CSP	Breaks one bridge bond of a compound into two normalized pieces on fixed output roles (piece 1/piece 2); single-atom pieces are atoms; compounds with no bridge pass through unchanged on piece 1. Available from start, no timed processing. Outputs carry generic matter.
 
 ROT, MIR and REV each allow at most two connectors (one input and one output).
 

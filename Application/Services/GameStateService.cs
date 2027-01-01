@@ -147,11 +147,13 @@ public partial class GameStateService
     }
 
     private static bool IsCompoundProducer(Component component) =>
-        component is AtomicFuser or CompoundFuser or LinkEnhancer or CompoundEnricher or CompoundEnhancer;
+        component is AtomicFuser or CompoundFuser or LinkEnhancer or CompoundEnricher or CompoundEnhancer
+            or CompoundSplitter;
 
     private static bool IsQuestProducer(Component component) =>
         component is AtomProducer or AtomAcceleratorComponent or AtomColliderComponent or EnhancerComponent
-            or AtomicFuser or CompoundFuser or LinkEnhancer or CompoundEnricher or CompoundEnhancer;
+            or AtomicFuser or CompoundFuser or LinkEnhancer or CompoundEnricher or CompoundEnhancer
+            or CompoundSplitter;
 
     /// <summary>
     /// Raises <see cref="Changed"/> after a handler completes an atomic mutation.

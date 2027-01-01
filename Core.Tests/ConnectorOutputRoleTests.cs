@@ -71,6 +71,16 @@ public class ConnectorOutputRoleTests
     }
 
     [Test]
+    public void FindFreeOutputIndex_OnlySecondCompoundSplitterRoleUsed_ReturnsFirstSlot()
+    {
+        var existing = new[] { MakeConnector(0, PortSide.Bottom, 1, 1) };
+
+        var outputIndex = ConnectionRules.FindFreeOutputIndex((0, 0), "CSP", existing);
+
+        Assert.That(outputIndex, Is.EqualTo(0));
+    }
+
+    [Test]
     public void FindFreeOutputIndex_AllSlotsUsed_ReturnsUnspecified()
     {
         var existing = new[]

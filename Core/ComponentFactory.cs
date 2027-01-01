@@ -48,6 +48,7 @@ public static class ComponentFactory
             "PM" => new PatternMatch(position, rotation),
             "CON" => new MatterContainer(position, rotation),
             "SPL" => new SplitterComponent(position, rotation),
+            "CSP" => new CompoundSplitter(position, rotation),
             _ => new Component(entry.TypeId, 1, position, rotation,
                 (entry.Inputs.Top ? 1 : 0, entry.Inputs.Right ? 1 : 0,
                     entry.Inputs.Bottom ? 1 : 0, entry.Inputs.Left ? 1 : 0),

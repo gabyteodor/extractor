@@ -98,6 +98,12 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - Partial matches are stored in the player's **Codex** page, persisted in saves with a found count per distinct compound
 - Win compound is server-wide (`WinCondition`) and shared by all players; currently configured in `Web/Program.cs`
 
+**3.4 Compound Splitter (Spec: Section 3.5.1, 4.12)** ✅ Implemented
+- CSP accepts one compound and breaks one randomly chosen bridge bond into two normalized pieces on fixed output roles (piece 1/piece 2); lone single-atom pieces are atoms; compounds with no bridge pass through unchanged on piece 1.
+- Outputs carry generic matter with per-item delivery checks, fixed role slots and backpressure; available from game start with no timed processing.
+- Split pieces integrate with production logs, quests and compound achievement detection.
+- **Tests:** Core split rules, component/routing/serialization tests, Application quest/achievement integration tests and Web production panel test.
+
 ### Phase 4: Inventory & Economy (Weeks 10-12)
 **4.1 Inventory System (Spec: Section 8.2)**
 - 10-slot player inventory

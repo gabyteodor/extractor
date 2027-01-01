@@ -100,6 +100,9 @@ public static class ComponentCatalog
         new("SPL", "Splitter", ComponentCategory.Transformation, "🔀", availableAtStart: true,
             description: "Routes matter from 1 input to 2 fixed output roles, alternating between them and falling back when a buffer or target is blocked.",
             inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
+        new("CSP", "Compound Splitter", ComponentCategory.Transformation, "✂️", availableAtStart: true,
+            description: "Breaks one bridge bond of a compound into two pieces on fixed output roles; compounds without a bridge pass through unchanged.",
+            inputs: (true, true, true, true), outputs: (true, true, true, true), maxConnectors: 3),
 
         // Storage (Container)
         new("CON", "Container", ComponentCategory.Production, "📦", null, availableAtStart: true,

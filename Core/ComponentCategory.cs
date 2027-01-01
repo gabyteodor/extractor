@@ -26,7 +26,7 @@ public enum ComponentCategory
     Enhancer,
 
     /// <summary>
-    /// Components that fuse or reorient items (FZ, CF, Rotator, Mirror, Reverser, PM).
+    /// Components that fuse, split or reorient items (FZ, CF, CSP, Rotator, Mirror, Reverser, PM).
     /// </summary>
     Transformation
 }
