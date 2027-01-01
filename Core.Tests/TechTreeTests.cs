@@ -33,6 +33,50 @@ public class TechTreeTests
     }
 
     [Test]
+    public void TryGrantFreeLevel_RepeatableNode_IncrementsWithoutCost()
+    {
+        var tree = new TechTree { Money = 0, Atoms = 0 };
+
+        var granted = tree.TryGrantFreeLevel("ef_time_reduction", out var node);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(granted, Is.True);
+            Assert.That(node, Is.SameAs(tree.GetNode("ef_time_reduction")));
+            Assert.That(node!.CurrentLevel, Is.EqualTo(1));
+            Assert.That(node.IsPurchased, Is.True);
+            Assert.That(node.IsUnlocked, Is.True);
+            Assert.That(tree.Money, Is.Zero);
+            Assert.That(tree.Atoms, Is.Zero);
+        });
+    }
+
+    [Test]
+    public void TryGrantFreeLevel_MaxedNode_ReturnsFalseAndStaysCapped()
+    {
+        var tree = new TechTree();
+        var node = tree.GetNode("nucleus_enhancer")!;
+        node.CurrentLevel = node.MaxLevel;
+
+        var granted = tree.TryGrantFreeLevel("nucleus_enhancer", out var upgraded);
+
+        Assert.That(granted, Is.False);
+        Assert.That(upgraded, Is.Null);
+        Assert.That(node.CurrentLevel, Is.EqualTo(node.MaxLevel));
+    }
+
+    [Test]
+    public void TryGrantFreeLevel_NonRepeatableOrUnknown_ReturnsFalse()
+    {
+        var tree = new TechTree();
+
+        Assert.That(tree.TryGrantFreeLevel("ee_unlock", out _), Is.False);
+        Assert.That(tree.TryGrantFreeLevel("missing", out _), Is.False);
+        Assert.That(tree.TryGrantFreeLevel("container_capacity", out var node), Is.True);
+        Assert.That(node!.CurrentLevel, Is.EqualTo(1));
+    }
+
+    [Test]
     public void TechTree_EfficientHandling_IsVisibleFreeAndPurchasableWithoutResources()
     {
         var tree = new TechTree();

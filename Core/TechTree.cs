@@ -536,6 +536,30 @@ public class TechTree
     }
 
     /// <summary>
+    /// Grants one free level to a repeatable tech node without charging atoms
+    /// or money. Returns false when the node is not repeatable or already at
+    /// its maximum level.
+    /// </summary>
+    /// <param name="id">Tech node identifier.</param>
+    /// <param name="upgradedNode">The upgraded node, or null when no level was granted.</param>
+    /// <returns>true when a level was granted.</returns>
+    public bool TryGrantFreeLevel(string id, out TechNode? upgradedNode)
+    {
+        upgradedNode = null;
+        if (string.IsNullOrWhiteSpace(id)) return false;
+        var node = GetNode(id);
+        if (node is null || !node.IsRepeatable) return false;
+        if (node.MaxLevel > 0 && node.CurrentLevel >= node.MaxLevel) return false;
+
+        node.CurrentLevel++;
+        node.IsPurchased = true;
+        node.IsUnlocked = true;
+        UnlockDependents(node.Id);
+        upgradedNode = node;
+        return true;
+    }
+
+    /// <summary>
     /// Debug helper: unlocks and purchases every tech node without cost.
     /// Repeatable nodes are raised to their maximum level when one is defined;
     /// unlimited nodes are raised to at least level 1.

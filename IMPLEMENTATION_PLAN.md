@@ -238,7 +238,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 
 ### Phase 7: Game Persistence (Spec: Section 11.1) ✅ Implemented
 **7.1 Snapshot format**
-- `GameSaveData` (Core) captures money, atoms, grid components, connectors, inventory and tech tree.
+- `GameSaveData` (Core) captures money, atoms, grid components, connectors, inventory, tech tree, atlas state (including queued inventory rewards) and power-up state.
 - `GameSaveSerializer` round-trips components, stored matter and connectors to JSON.
 
 **7.2 Per-user saves**
@@ -258,7 +258,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 ### Phase 8: Power-ups (Spec: Section 26) ✅ Implemented
 **8.1 Core model and recipes**
 - `PowerUpCatalog` defines the 12 power-ups, small/big tiers, targeting rules, timed durations (2/4 min) and charge exceptions (Magic Gnomes 30/40, Surveyor's Charter 1/3).
-- `PowerUpFactory`, payload codecs and atlas `Detail` encoding generate/persist concrete blueprints and Side Odds payloads.
+- `PowerUpFactory`, payload codecs and atlas `Detail` encoding generate/persist concrete blueprints and Side Odds payloads; atlas `Detail` also stores concrete upgrade node ids, compounds and component ids.
 - `PowerUpRecipes` evaluates all container-sale source recipes (full-container checks use current capacity); Side Odds can grant one reward per matching shared non-zero side.
 - `PowerUpState` stores owned items, active timed/charged effects, target locations (grid position or paused inventory slot) and the lifetime full-container move counter; every 100 full-container moves grants a small 30-charge Magic Gnomes item.
 
@@ -271,7 +271,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 **8.3 UI**
 - New `Web/Pages/PowerUps.razor` page in the sidebar lists owned/active power-ups with tier, payload, timer/charges and target/paused state.
 - Targeted activation navigates to the game grid with a "Select target" banner; clicking a valid AP/LE/CE activates the effect; Escape/Cancel consumes nothing.
-- Inventory previews active sale bonuses and boosted sale values/rewards; Atlas displays Surveyor's Charter discounted costs and concrete power-up prize descriptions; Production panel respects Elemental Vision for Core Stabilizer nucleus options.
+- Inventory previews active sale bonuses and boosted sale values/rewards; Atlas displays Surveyor's Charter discounted costs and concrete prize descriptions for power-ups, upgrades, compounds and components; Production panel respects Elemental Vision for Core Stabilizer nucleus options.
 
 **8.4 Tests**
 - `Core.Tests/PowerUpTests.cs`: catalog/tiers, payload codecs, all recipes, effect integrations (AP, LE, CE, Overclock), state timers, save round-trip and old-save compatibility.
@@ -296,7 +296,7 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 **M9**: Connections & transformation (Rotator, Atom Mirror, Reverser)
 **M10**: Recipes & synthesis
 **M11**: Tech tree with inventory/container upgrades + money costs
-**M12**: Exploration - infinite atlas grid with fixed/rolled rarities, hidden prizes, reveal/explore rules and save/load ✅ Implemented
+**M12**: Exploration - infinite atlas grid with fixed/rolled rarities, hidden prizes (money, power-up, upgrade, compound, component; special reserved), persistent inventory-overflow queue, reveal/explore rules and save/load ✅ Implemented
 **M13**: Win condition (Pattern Match component) ✅ Implemented
 **M14**: Save/load (JSON export/inventory/container/money state)
 **M15**: Logging pipelines (MediatR behaviors)

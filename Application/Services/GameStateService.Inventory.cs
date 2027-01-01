@@ -207,7 +207,8 @@ public partial class GameStateService
     /// Restores an inventory component to its original grid cell when that cell is
     /// still free, otherwise to the first unoccupied cell in successive square rings
     /// around the origin. Cells crossed by connectors are not buildable. The component
-    /// instance, its configuration and any stored contents are preserved.
+    /// instance, its configuration and any stored contents are preserved. Any atlas
+    /// rewards queued for a free inventory slot are delivered immediately.
     /// </summary>
     /// <param name="slotIndex">Zero-based inventory slot.</param>
     /// <param name="position">The cell the component was restored to.</param>
@@ -264,6 +265,7 @@ public partial class GameStateService
 
             if (component is MatterContainer container) container.SetAlarmsEnabled(true);
             UpdatePowerUpTargetOnRestore(slotIndex, position);
+            DeliverPendingAtlasRewardsLocked();
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
@@ -273,6 +275,7 @@ public partial class GameStateService
     /// <summary>
     /// Sells every atom and compound in an inventory container, consuming the
     /// container and its contents and refunding the container's full purchase price.
+    /// Queued atlas rewards are delivered immediately when the slot is freed.
     /// </summary>
     public bool TrySellContainer(int slotIndex, out double moneyEarned, out string? error)
     {
@@ -281,7 +284,8 @@ public partial class GameStateService
 
     /// <summary>
     /// Sells every atom and compound in an inventory container, applying active
-    /// sale bonuses and granting every matching power-up recipe reward.
+    /// sale bonuses and granting every matching power-up recipe reward. Queued
+    /// atlas rewards are delivered immediately when the slot is freed.
     /// </summary>
     public bool TrySellContainer(
         int slotIndex,
@@ -316,6 +320,7 @@ public partial class GameStateService
             moneyEarned = saleMoney;
             grantedPowerUps = rewards;
             PowerUps.Owned.AddRange(rewards);
+            DeliverPendingAtlasRewardsLocked();
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
@@ -501,8 +506,9 @@ public partial class GameStateService
     }
 
     /// <summary>
-    /// Reconciles runtime components and inventory capacity with the purchased
-    /// tech nodes. Idempotent: safe to call after every purchase or placement.
+    /// Reconciles runtime components, inventory capacity and queued atlas
+    /// rewards with the purchased tech nodes. Idempotent: safe to call after
+    /// every purchase or placement.
     /// </summary>
     public void ApplyPurchasedTechEffects()
     {
@@ -539,14 +545,19 @@ public partial class GameStateService
             if (Inventory.Slots.Length < targetSlots)
                 Inventory.UpgradeSlots(targetSlots - Inventory.Slots.Length);
 
-            var containerCapacity = 50 + 10 * (TechTree.GetNode("container_capacity")?.CurrentLevel ?? 0);
+            var containerCapacity = GetContainerCapacityLocked();
             foreach (var container in Grid.Components.OfType<MatterContainer>()
                 .Concat(Inventory.Slots.Select(slot => slot.Component).OfType<MatterContainer>()))
             {
                 container.SetCapacity(containerCapacity);
             }
+
+            DeliverPendingAtlasRewardsLocked();
         }
     }
+
+    private int GetContainerCapacityLocked() =>
+        50 + 10 * (TechTree.GetNode("container_capacity")?.CurrentLevel ?? 0);
 
     private (int X, int Y) FindFirstEmptyCell()
     {

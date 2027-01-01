@@ -3,6 +3,7 @@
 // Spec: Section 6.2 - Exploration
 // Part of: Elemental Synthesis - Game Specification
 
+using System.Collections.Generic;
 using NUnit.Framework;
 using ElementalSynthesis.Core;
 
@@ -123,6 +124,113 @@ public class AtlasTests
             Assert.That(atlas.GetExploreCost(2, 2), Is.EqualTo(400));
             Assert.That(atlas.GetExploreCost(-3, 4), Is.EqualTo(700));
         });
+    }
+
+    [TestCase(AtlasRarity.Epic, 2, 2)]
+    [TestCase(AtlasRarity.Legendary, 2, 3)]
+    [TestCase(AtlasRarity.Mythic, 3, 4)]
+    public void CreateRandomCompound_Rarity_ProducesValidParseableCompound(
+        AtlasRarity rarity, int minAtoms, int maxAtoms)
+    {
+        for (var seed = 0; seed < 25; seed++)
+        {
+            var compound = Atlas.CreateRandomCompound(rarity, new Random(seed));
+
+            Assert.That(compound.Atoms.Count, Is.InRange(minAtoms, maxAtoms));
+            Assert.That(compound.Bonds.Count, Is.GreaterThanOrEqualTo(compound.Atoms.Count - 1));
+            var notation = CompoundFormalNotation.ToNotation(compound);
+            var parsed = CompoundFormalNotation.TryParse(notation);
+            Assert.That(parsed.Success, Is.True,
+                $"{rarity} seed {seed}: {string.Join("; ", parsed.Errors)}");
+            Assert.That(parsed.Compound!.Atoms.Count, Is.EqualTo(compound.Atoms.Count));
+            Assert.That(parsed.Compound.Bonds.Count, Is.EqualTo(compound.Bonds.Count));
+        }
+    }
+
+    [Test]
+    public void AtlasPrize_CompoundDetail_DecodesAndDescribes()
+    {
+        var compound = Atlas.CreateRandomCompound(AtlasRarity.Epic, new Random(12));
+        var prize = new AtlasPrize
+        {
+            Type = AtlasPrizeType.Compound,
+            Detail = CompoundFormalNotation.ToNotation(compound)
+        };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(prize.TryDecodeCompound(out var decoded), Is.True);
+            Assert.That(decoded, Is.Not.Null);
+            Assert.That(decoded!.SameAs(compound), Is.True);
+            Assert.That(prize.Describe(), Does.StartWith("Compound: 2 atoms, 1 bond"));
+        });
+    }
+
+    [Test]
+    public void AtlasPrize_ComponentDetail_DescribesCatalogEntry()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(new AtlasPrize { Type = AtlasPrizeType.Component, Detail = "EE" }.Describe(),
+                Is.EqualTo("Component: Electron Emitter"));
+            Assert.That(new AtlasPrize { Type = AtlasPrizeType.Component, Detail = "unknown" }.Describe(),
+                Is.EqualTo("Component"));
+        });
+    }
+
+    [Test]
+    public void AtlasPrize_UpgradeDetail_DescribesTechNode()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                new AtlasPrize { Type = AtlasPrizeType.Upgrade, Detail = "container_capacity" }.Describe(),
+                Is.EqualTo("Tech upgrade: Container Capacity"));
+            Assert.That(new AtlasPrize { Type = AtlasPrizeType.Upgrade }.Describe(),
+                Is.EqualTo("Tech upgrade"));
+        });
+    }
+
+    [Test]
+    public void AtlasPrize_SpecialDetail_RemainsPlaceholder()
+    {
+        Assert.That(new AtlasPrize { Type = AtlasPrizeType.Special }.Describe(),
+            Does.Contain("coming soon"));
+    }
+
+    [Test]
+    public void Atlas_RolledPrizes_IncludeConcreteUpgradeComponentAndCompoundPayloads()
+    {
+        var seen = new HashSet<AtlasPrizeType>();
+        for (var seed = 0; seed < 40; seed++)
+        {
+            var atlas = new Atlas(seed: seed);
+            foreach (var node in atlas.Nodes)
+            {
+                if (node.Prize is null) continue;
+                seen.Add(node.Prize.Type);
+                switch (node.Prize.Type)
+                {
+                    case AtlasPrizeType.Upgrade:
+                        Assert.That(Atlas.GetUpgradeNodeName(node.Prize.Detail), Is.Not.Null);
+                        break;
+                    case AtlasPrizeType.Component:
+                        Assert.That(ComponentCatalog.Find(node.Prize.Detail), Is.Not.Null);
+                        break;
+                    case AtlasPrizeType.Compound:
+                        Assert.That(node.Prize.TryDecodeCompound(out _), Is.True);
+                        break;
+                }
+            }
+        }
+
+        Assert.That(seen, Is.SupersetOf(new[]
+        {
+            AtlasPrizeType.Money,
+            AtlasPrizeType.Upgrade,
+            AtlasPrizeType.Compound,
+            AtlasPrizeType.Component
+        }));
     }
 
     [Test]
@@ -250,6 +358,7 @@ public class AtlasTests
 
             Assert.That(other.Prize!.Type, Is.EqualTo(node.Prize.Type), $"prize type at ({node.X}, {node.Y})");
             Assert.That(other.Prize.Money, Is.EqualTo(node.Prize.Money), $"prize money at ({node.X}, {node.Y})");
+            Assert.That(other.Prize.Detail, Is.EqualTo(node.Prize.Detail), $"prize detail at ({node.X}, {node.Y})");
         }
     }
 
@@ -291,6 +400,27 @@ public class AtlasTests
         Assert.That(copy.Rarity, Is.EqualTo(original.Rarity));
         Assert.That(copy.Prize!.Type, Is.EqualTo(original.Prize!.Type));
         Assert.That(copy.Prize.Money, Is.EqualTo(original.Prize.Money));
+    }
+
+    [Test]
+    public void CaptureData_Restore_PreservesConcretePrizeDetails()
+    {
+        var atlas = new Atlas(seed: 3);
+        var compound = Atlas.CreateRandomCompound(AtlasRarity.Mythic, new Random(9));
+        var compoundDetail = CompoundFormalNotation.ToNotation(compound);
+        atlas.GetNode(1, 0)!.Prize = new AtlasPrize { Type = AtlasPrizeType.Component, Detail = "ROT" };
+        atlas.GetNode(0, 1)!.Prize = new AtlasPrize { Type = AtlasPrizeType.Compound, Detail = compoundDetail };
+        atlas.GetNode(-1, 0)!.Prize = new AtlasPrize { Type = AtlasPrizeType.Upgrade, Detail = "ce_success" };
+
+        var restored = new Atlas(seed: 4);
+        restored.Restore(atlas.CaptureData());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(restored.GetNode(1, 0)!.Prize!.Detail, Is.EqualTo("ROT"));
+            Assert.That(restored.GetNode(0, 1)!.Prize!.Detail, Is.EqualTo(compoundDetail));
+            Assert.That(restored.GetNode(-1, 0)!.Prize!.Detail, Is.EqualTo("ce_success"));
+        });
     }
 
     [Test]

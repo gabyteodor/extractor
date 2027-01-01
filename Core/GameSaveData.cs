@@ -44,6 +44,9 @@ public sealed class GameSaveData
     /// <summary>Saved exploration atlas state.</summary>
     public AtlasData Atlas { get; set; } = new();
 
+    /// <summary>Atlas rewards waiting for a free inventory slot.</summary>
+    public List<PendingAtlasRewardData> PendingAtlasRewards { get; set; } = new();
+
     /// <summary>Saved owned/active power-ups and lifetime container-move counter.</summary>
     public PowerUpData PowerUps { get; set; } = new();
 
@@ -111,6 +114,19 @@ public sealed class GameSaveData
         public List<AtlasNodeData> Nodes { get; set; } = new();
     }
 
+    /// <summary>One saved atlas reward that is waiting for an inventory slot.</summary>
+    public sealed class PendingAtlasRewardData
+    {
+        /// <summary>Prize kind as an <see cref="AtlasPrizeType"/> value.</summary>
+        public int Type { get; set; }
+
+        /// <summary>Money granted by a money prize.</summary>
+        public double Money { get; set; }
+
+        /// <summary>Concrete payload for component or compound prizes.</summary>
+        public string Detail { get; set; } = string.Empty;
+    }
+
     /// <summary>One saved atlas node, its rarity and its (possibly claimed) prize.</summary>
     public sealed class AtlasNodeData
     {
@@ -135,7 +151,7 @@ public sealed class GameSaveData
         /// <summary>Money granted by a money prize.</summary>
         public double PrizeMoney { get; set; }
 
-        /// <summary>Future payload for non-money prizes.</summary>
+        /// <summary>Concrete payload for non-money prizes.</summary>
         public string PrizeDetail { get; set; } = string.Empty;
     }
 

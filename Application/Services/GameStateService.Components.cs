@@ -202,6 +202,7 @@ public partial class GameStateService
     /// Sells a component stored in an inventory slot, refunding 100% of its
     /// purchase price. A stored container is delegated to container sale so its
     /// contents value, sale bonuses, recipe rewards and container refund apply.
+    /// Selling frees a slot, so queued atlas rewards are delivered immediately.
     /// </summary>
     /// <param name="slotIndex">Zero-based inventory slot.</param>
     /// <param name="moneyEarned">Refund or sale proceeds credited to the balance.</param>
@@ -235,6 +236,7 @@ public partial class GameStateService
             NotifyInventoryComponentRemoved(slotIndex);
             moneyEarned = refund;
             Money += moneyEarned;
+            DeliverPendingAtlasRewardsLocked();
         }
 
         Changed?.Invoke(this, EventArgs.Empty);

@@ -2,6 +2,7 @@
 // Purpose: Captures and restores the durable state of one player's game.
 // Part of: Elemental Synthesis - Game Specification
 
+using System.Collections.Generic;
 using System.Linq;
 using ElementalSynthesis.Core;
 
@@ -10,8 +11,9 @@ namespace ElementalSynthesis.Application.Services;
 public partial class GameStateService
 {
     /// <summary>
-    /// Captures money, research atoms, the grid, connectors, inventory and tech
-    /// tree as a consistent snapshot. In-flight production buffers are not included.
+    /// Captures money, research atoms, the grid, connectors, inventory, tech
+    /// tree, atlas state (including queued inventory rewards) and power-ups as a
+    /// consistent snapshot. In-flight production buffers are not included.
     /// </summary>
     public GameSaveData CaptureSave()
     {
@@ -37,6 +39,14 @@ public partial class GameStateService
                     .Select(GameSaveSerializer.CaptureTechNode)
                     .ToList(),
                 Atlas = Atlas.CaptureData(),
+                PendingAtlasRewards = _pendingAtlasRewards
+                    .Select(reward => new GameSaveData.PendingAtlasRewardData
+                    {
+                        Type = (int)reward.Type,
+                        Money = reward.Money,
+                        Detail = reward.Detail
+                    })
+                    .ToList(),
                 PowerUps = PowerUps.CaptureData()
             };
         }
@@ -56,8 +66,22 @@ public partial class GameStateService
         List<Component> gridComponents;
         List<Connector> connectors;
         List<Component?> inventoryComponents;
+        var pendingRewards = new List<AtlasPrize>();
         try
         {
+            foreach (var savedReward in data.PendingAtlasRewards
+                ?? new List<GameSaveData.PendingAtlasRewardData>())
+            {
+                if (savedReward is null) continue;
+                if (!Enum.IsDefined(typeof(AtlasPrizeType), savedReward.Type)) continue;
+                pendingRewards.Add(new AtlasPrize
+                {
+                    Type = (AtlasPrizeType)savedReward.Type,
+                    Money = savedReward.Money,
+                    Detail = savedReward.Detail ?? string.Empty
+                });
+            }
+
             gridComponents = data.GridComponents
                 .Select(GameSaveSerializer.RestoreComponent)
                 .ToList();
@@ -105,6 +129,7 @@ public partial class GameStateService
             Grid.Clear();
             _connectors.Clear();
             _connectionActivity.Clear();
+            _pendingAtlasRewards.Clear();
 
             foreach (var savedNode in data.TechNodes)
             {
@@ -153,6 +178,8 @@ public partial class GameStateService
             {
                 _connectors.Add(connector);
             }
+
+            _pendingAtlasRewards.AddRange(pendingRewards);
 
             // Reconcile container capacities and timed-component levels with the tech tree.
             ApplyPurchasedTechEffects();

@@ -31,25 +31,28 @@ public enum AtlasRarity
 }
 
 /// <summary>
-/// Kind of prize hidden in an atlas node. Only money has an effect yet; the other
-/// kinds are modelled so their systems can be filled in later.
+/// Kind of prize hidden in an atlas node. Special is reserved for a future
+/// system; every other kind is granted when the node is explored.
 /// </summary>
 public enum AtlasPrizeType
 {
     /// <summary>Money added to the player's balance.</summary>
     Money,
 
-    /// <summary>A power-up (effect not implemented yet).</summary>
+    /// <summary>A concrete power-up item added to the player's owned power-ups.</summary>
     PowerUp,
 
-    /// <summary>A tech upgrade (effect not implemented yet).</summary>
+    /// <summary>A free level in an eligible repeatable tech node.</summary>
     Upgrade,
 
-    /// <summary>A compound (effect not implemented yet).</summary>
+    /// <summary>A compound delivered inside a Matter Container.</summary>
     Compound,
 
-    /// <summary>A special prize (effect not implemented yet).</summary>
-    Special
+    /// <summary>A special prize (reserved for later).</summary>
+    Special,
+
+    /// <summary>A random component instance added to the inventory.</summary>
+    Component
 }
 
 /// <summary>
@@ -64,7 +67,10 @@ public sealed class AtlasPrize
     /// <summary>Money granted by a <see cref="AtlasPrizeType.Money"/> prize.</summary>
     public double Money { get; set; }
 
-    /// <summary>Future payload for non-money prizes (upgrade id, compound notation, ...).</summary>
+    /// <summary>
+    /// Concrete payload for non-money prizes: encoded power-up item, tech node
+    /// id, formal compound notation, or component catalog type id.
+    /// </summary>
     public string Detail { get; set; } = string.Empty;
 
     /// <summary>Human-readable description shown after the node is explored.</summary>
@@ -74,11 +80,43 @@ public sealed class AtlasPrize
         AtlasPrizeType.PowerUp => PowerUpPayloads.TryDecodeDetail(Detail, out var item)
             ? $"Power-up: {item.DisplayName}"
             : "Power-up",
-        AtlasPrizeType.Upgrade => "Tech upgrade (coming soon)",
-        AtlasPrizeType.Compound => "Compound (coming soon)",
+        AtlasPrizeType.Upgrade => Atlas.GetUpgradeNodeName(Detail) is { } upgradeName
+            ? $"Tech upgrade: {upgradeName}"
+            : string.IsNullOrWhiteSpace(Detail) ? "Tech upgrade" : $"Tech upgrade: {Detail}",
+        AtlasPrizeType.Compound => TryDecodeCompound(out var compound) && compound is not null
+            ? DescribeCompound(compound)
+            : "Compound",
+        AtlasPrizeType.Component => DescribeComponent(Detail),
         AtlasPrizeType.Special => "Special prize (coming soon)",
         _ => "Unknown prize"
     };
+
+    /// <summary>Decodes the compound stored in a <see cref="AtlasPrizeType.Compound"/> detail.</summary>
+    /// <param name="compound">The decoded compound, or null when the detail is invalid.</param>
+    /// <returns>true when the detail contains a valid compound.</returns>
+    public bool TryDecodeCompound(out Compound? compound)
+    {
+        compound = null;
+        if (Type != AtlasPrizeType.Compound) return false;
+
+        var parsed = CompoundFormalNotation.TryParse(Detail);
+        if (!parsed.Success || parsed.Compound is null) return false;
+        compound = parsed.Compound;
+        return true;
+    }
+
+    private static string DescribeCompound(Compound compound)
+    {
+        var atomCount = compound.Atoms.Count;
+        var bondCount = compound.Bonds.Count;
+        return $"Compound: {atomCount} atom{(atomCount == 1 ? string.Empty : "s")}, " +
+            $"{bondCount} bond{(bondCount == 1 ? string.Empty : "s")}";
+    }
+
+    private static string DescribeComponent(string detail) =>
+        !string.IsNullOrWhiteSpace(detail) && ComponentCatalog.Find(detail) is { } entry
+            ? $"Component: {entry.Name}"
+            : "Component";
 }
 
 /// <summary>
@@ -131,6 +169,19 @@ public sealed class Atlas
 
     /// <summary>Money charged per unit of Manhattan distance when exploring.</summary>
     public const double CostPerDistance = 100;
+
+    /// <summary>Repeatable tech node ids eligible for an upgrade prize.</summary>
+    public static IReadOnlyList<string> UpgradeNodeIds { get; } = Array.AsReadOnly(new[]
+    {
+        "nucleus_enhancer",
+        "ef_time_reduction",
+        "nf_time_reduction",
+        "cf_time_reduction",
+        "aa_time_reduction",
+        "ac_time_reduction",
+        "ce_success",
+        "container_capacity"
+    });
 
     private readonly Dictionary<(int X, int Y), AtlasNode> _nodes = new();
     private readonly Random _random;
@@ -295,6 +346,24 @@ public sealed class Atlas
     }
 
     /// <summary>
+    /// Gets the display name for a repeatable tech node id used by upgrade prizes.
+    /// </summary>
+    /// <param name="nodeId">Upgrade prize detail value.</param>
+    /// <returns>The player-facing node name, or null when the id is not an upgrade target.</returns>
+    public static string? GetUpgradeNodeName(string? nodeId) => nodeId switch
+    {
+        "nucleus_enhancer" => "Nucleus Enhancer",
+        "ef_time_reduction" => "EF Time Reduction",
+        "nf_time_reduction" => "NF Time Reduction",
+        "cf_time_reduction" => "Compound Filter Time Reduction",
+        "aa_time_reduction" => "AA Time Reduction",
+        "ac_time_reduction" => "AC Time Reduction",
+        "ce_success" => "CE Success Chance",
+        "container_capacity" => "Container Capacity",
+        _ => null
+    };
+
+    /// <summary>
     /// Money range for a money prize of each rarity. Rarer nodes pay more.
     /// </summary>
     public static (double Min, double Max) GetMoneyRange(AtlasRarity rarity) => rarity switch
@@ -305,6 +374,91 @@ public sealed class Atlas
         AtlasRarity.Legendary => (5000, 15000),
         AtlasRarity.Mythic => (30000, 100000),
         _ => (0, 0)
+    };
+
+    /// <summary>
+    /// Rolls a random compound for a compound prize. Rarer nodes yield larger
+    /// connected compounds: Epic has 2 atoms, Legendary 2-3 and Mythic 3-4.
+    /// </summary>
+    /// <param name="rarity">Node rarity controlling the compound size.</param>
+    /// <param name="rng">Random source used for size, shape, atoms and bonds.</param>
+    /// <returns>A valid connected compound.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="rng"/> is null.</exception>
+    public static Compound CreateRandomCompound(AtlasRarity rarity, Random rng)
+    {
+        ArgumentNullException.ThrowIfNull(rng);
+
+        var atomCount = rarity switch
+        {
+            AtlasRarity.Epic => 2,
+            AtlasRarity.Legendary => rng.Next(2, 4),
+            AtlasRarity.Mythic => rng.Next(3, 5),
+            _ => 2
+        };
+
+        var positions = new List<(int X, int Y)> { (0, 0) };
+        var edges = new List<((int X, int Y) From, (int X, int Y) To, int Strength)>();
+        var directions = new[] { (X: 1, Y: 0), (X: -1, Y: 0), (X: 0, Y: 1), (X: 0, Y: -1) };
+
+        while (positions.Count < atomCount)
+        {
+            var candidates = new List<((int X, int Y) Parent, (int X, int Y) Position)>();
+            foreach (var position in positions)
+            {
+                foreach (var direction in directions)
+                {
+                    var neighbor = (position.X + direction.X, position.Y + direction.Y);
+                    if (!positions.Contains(neighbor))
+                        candidates.Add((position, neighbor));
+                }
+            }
+
+            var choice = candidates[rng.Next(candidates.Count)];
+            positions.Add(choice.Position);
+            edges.Add((choice.Parent, choice.Position, rng.Next(1, 5)));
+        }
+
+        var sides = new Dictionary<(int X, int Y), int[]>();
+        foreach (var position in positions)
+        {
+            var electronSides = new int[4];
+            for (var side = 0; side < electronSides.Length; side++)
+                electronSides[side] = rng.Next(0, 5);
+            sides[position] = electronSides;
+        }
+
+        foreach (var edge in edges)
+        {
+            var fromSide = SideIndexForStep(edge.To.X - edge.From.X, edge.To.Y - edge.From.Y);
+            var toSide = SideIndexForStep(edge.From.X - edge.To.X, edge.From.Y - edge.To.Y);
+            sides[edge.From][fromSide] = edge.Strength;
+            sides[edge.To][toSide] = edge.Strength;
+        }
+
+        var compound = new Compound("*");
+        foreach (var position in positions)
+        {
+            var electronSides = sides[position];
+            var atom = new Atom(
+                electronSides[0], electronSides[1], electronSides[2], electronSides[3],
+                rng.Next(1, 100));
+            compound.Atoms.Add(new PositionedAtom(atom, position.X, position.Y));
+        }
+
+        foreach (var edge in edges)
+            compound.Bonds.Add(new CompoundBond(edge.From, edge.To, edge.Strength));
+
+        compound.Normalize();
+        return compound;
+    }
+
+    private static int SideIndexForStep(int dx, int dy) => (dx, dy) switch
+    {
+        (0, 1) => 0,  // Top
+        (1, 0) => 1,  // Right
+        (0, -1) => 2, // Bottom
+        (-1, 0) => 3, // Left
+        _ => 0
     };
 
     /// <summary>
@@ -409,19 +563,24 @@ public sealed class Atlas
         var type = rarity switch
         {
             AtlasRarity.Normal => AtlasPrizeType.Money,
-            AtlasRarity.Rare => typeRoll < 90 ? AtlasPrizeType.Money : AtlasPrizeType.Upgrade,
-            AtlasRarity.Epic => typeRoll < 80 ? AtlasPrizeType.Money
-                : typeRoll < 90 ? AtlasPrizeType.Upgrade
-                : AtlasPrizeType.Compound,
-            AtlasRarity.Legendary => typeRoll < 70 ? AtlasPrizeType.Money
+            AtlasRarity.Rare => typeRoll < 85 ? AtlasPrizeType.Money
+                : typeRoll < 95 ? AtlasPrizeType.Upgrade
+                : AtlasPrizeType.Component,
+            AtlasRarity.Epic => typeRoll < 75 ? AtlasPrizeType.Money
+                : typeRoll < 85 ? AtlasPrizeType.Upgrade
+                : typeRoll < 95 ? AtlasPrizeType.Compound
+                : AtlasPrizeType.Component,
+            AtlasRarity.Legendary => typeRoll < 65 ? AtlasPrizeType.Money
+                : typeRoll < 80 ? AtlasPrizeType.Compound
+                : typeRoll < 90 ? AtlasPrizeType.PowerUp
+                : typeRoll < 95 ? AtlasPrizeType.Upgrade
+                : AtlasPrizeType.Component,
+            AtlasRarity.Mythic => typeRoll < 50 ? AtlasPrizeType.Money
+                : typeRoll < 70 ? AtlasPrizeType.PowerUp
                 : typeRoll < 85 ? AtlasPrizeType.Compound
-                : typeRoll < 95 ? AtlasPrizeType.PowerUp
-                : AtlasPrizeType.Upgrade,
-            AtlasRarity.Mythic => typeRoll < 55 ? AtlasPrizeType.Money
-                : typeRoll < 75 ? AtlasPrizeType.PowerUp
-                : typeRoll < 90 ? AtlasPrizeType.Compound
-                : typeRoll < 95 ? AtlasPrizeType.Special
-                : AtlasPrizeType.Upgrade,
+                : typeRoll < 90 ? AtlasPrizeType.Special
+                : typeRoll < 95 ? AtlasPrizeType.Upgrade
+                : AtlasPrizeType.Component,
             _ => AtlasPrizeType.Money
         };
 
@@ -434,6 +593,35 @@ public sealed class Atlas
             {
                 Type = AtlasPrizeType.PowerUp,
                 Detail = PowerUpPayloads.EncodeDetail(item)
+            };
+        }
+
+        if (type == AtlasPrizeType.Component)
+        {
+            var entry = ComponentCatalog.All[_random.Next(ComponentCatalog.All.Count)];
+            return new AtlasPrize
+            {
+                Type = AtlasPrizeType.Component,
+                Detail = entry.TypeId
+            };
+        }
+
+        if (type == AtlasPrizeType.Compound)
+        {
+            var compound = CreateRandomCompound(rarity, _random);
+            return new AtlasPrize
+            {
+                Type = AtlasPrizeType.Compound,
+                Detail = CompoundFormalNotation.ToNotation(compound)
+            };
+        }
+
+        if (type == AtlasPrizeType.Upgrade)
+        {
+            return new AtlasPrize
+            {
+                Type = AtlasPrizeType.Upgrade,
+                Detail = UpgradeNodeIds[_random.Next(UpgradeNodeIds.Count)]
             };
         }
 
