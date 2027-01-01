@@ -552,7 +552,7 @@ The Splitter accepts **matter** (atoms or compounds) on **1 input** and forwards
 - A node can be explored only when it is revealed, not yet explored, and **orthogonally adjacent** to an explored node.
 - Exploring costs **`100 × Manhattan distance from origin`** money.
 - Rarity is fixed when both coordinates are multiples of 5 (Rare), 10 (Epic), 50 (Legendary) or 100 (Mythic), with the larger divisor winning. Other nodes roll on reveal with per-100 chances: 1 Mythic, 4 Legendary, 15 Epic, 30 Rare, 50 Normal.
-- Each revealed node gets a prize: money, power-up, upgrade, compound, component or special. Prizes are generated per player and hidden until the node is explored. Money is granted on exploration. Power-up prizes use the existing Legendary/Mythic odds, roll one of the thirteen concrete power-ups uniformly, and store their tier and payload in the prize detail: Legendary nodes grant the small tier and Mythic nodes grant the big tier. Upgrade prizes grant one free level to a randomly chosen repeatable tech node (capped at its maximum level). Compound prizes deliver a random connected compound inside a Matter Container at the player's current container capacity. Component prizes deliver a random catalog component instance. Compound and component prizes go to free inventory slots; when the inventory is full they are queued persistently and delivered automatically as soon as a slot becomes free. Special prizes remain placeholders until their systems exist (Section 26).
+- Each revealed node gets a prize: money, power-up, upgrade, compound, component or special. Prizes are generated per player and hidden until the node is explored; Rare and Epic nodes also roll a 25% quest chance when explored (Section 28). Money is granted on exploration. Power-up prizes use the existing Legendary/Mythic odds, roll one of the thirteen concrete power-ups uniformly, and store their tier and payload in the prize detail: Legendary nodes grant the small tier and Mythic nodes grant the big tier. Upgrade prizes grant one free level to a randomly chosen repeatable tech node (capped at its maximum level). Compound prizes deliver a random connected compound inside a Matter Container at the player's current container capacity. Component prizes deliver a random catalog component instance. Compound and component prizes go to free inventory slots; when the inventory is full they are queued persistently and delivered automatically as soon as a slot becomes free. Special prizes remain placeholders until their systems exist (Section 26).
 - Revealed/explored nodes and their prizes, plus queued inventory prizes, are saved with the player's progress. Surveyor's Charter (Section 26) halves the money cost of each successful exploration while active.
 
 ### 6.3 Component Unlock Path
@@ -803,7 +803,7 @@ No separate backend API needed for MVP — Blazor Server hosts game logic on the
 
 - **Autosave** every 10 seconds and on graceful server shutdown; each player has one save.
 - **Resume:** when a player connects, their session is restored from the save; a player with no save starts with the starter network.
-- Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), container alarm configurations and latched states, money, research atoms, tech-tree state, atlas state (including queued inventory rewards), power-up state (owned items, active effects with remaining time/charges and target location, and the lifetime full-container move counter), Codex discoveries (distinct partial-match compounds and found counts), achievement state (unlocked, claimed and in-progress counters) and owned schematic copies. In-flight production buffers are not restored yet, so components restart idle. Old saves without power-up, atlas, codex, achievement or schematic data load with no power-ups/counter, a fresh atlas, an empty Codex, no unlocked/claimed achievements or no owned schematics as appropriate. The shared schematic market (active listings plus pending seller earnings) persists separately at `Web/market.json`.
+- Save format: JSON (`GameSaveData`) containing grid components and their configuration, connectors, inventory (including stored matter), container alarm configurations and latched states, money, research atoms, tech-tree state, atlas state (including queued inventory rewards), power-up state (owned items, active effects with remaining time/charges and target location, and the lifetime full-container move counter), Codex discoveries (distinct partial-match compounds and found counts), achievement state (unlocked, claimed and in-progress counters), quest state (stored and active quests with targets and rewards) and owned schematic copies. In-flight production buffers are not restored yet, so components restart idle. Old saves without power-up, atlas, codex, achievement or schematic data load with no power-ups/counter, a fresh atlas, an empty Codex, no unlocked/claimed achievements or no owned schematics as appropriate. The shared schematic market (active listings plus pending seller earnings) persists separately at `Web/market.json`.
 - On restore, tech nodes whose prerequisites are already purchased are refreshed as unlocked, so saves created before a new node was added expose it without repeating prerequisite research.
 - Restore validates canonical component port/connector metadata and the complete connector network before changing live state. A malformed or incompatible save is rejected and the current game remains unchanged.
 - **Storage: server file system** at `saves/{userId}.json` under the Web content root (Blazor Server persists save files server-side), written atomically. Manual save/load slots and export/import are not implemented yet.
@@ -943,6 +943,7 @@ MediatR pipeline behaviors (`IPipelineBehavior<TRequest, TResponse>`) wrap every
 9. **Targeting Banner** — When a targeted power-up is activated, the game grid shows a "Select target" banner and hint; clicking a valid AP/LE/CE applies the effect, while Escape or Cancel returns to normal play without consuming the item.
 10. **Codex Page** — Dedicated sidebar page listing distinct compounds that partially matched the god compound, with their compound preview and found count.
 11. **Achievements Page** — Dedicated sidebar page listing achievements with locked/completed/claimed state, progress, condition and reward, with a Claim button for unlocked rewards (Section 27).
+12. **Quests Page** — Dedicated sidebar page listing stored quests and up to three active (in-progress) quests, with Activate and Abandon actions and reward/objective details (Section 28).
 
 **UI testing:** Every Blazor component and page in the Web project is covered by tests in `Web.Tests` using NUnit (with `HtmlRenderer` where rendering is needed). UI is treated as a pure projection of server state; tests verify rendering, user interactions (place, rotate, connect), and that actions correctly delegate to the Application layer.
 
@@ -1357,6 +1358,35 @@ Selling an inventory container evaluates its contents before consumption and gra
 | `mythic_explorer` | Mythic Discovery | Explore a Mythic atlas node | 50,000 money |
 | `wealthy` | Wealthy | Reach 100,000 money | 25,000 money |
 | `stockpile` | Stockpile | Store 100 items across containers (grid and inventory) | 25,000 money + 1x CON |
+
+---
+
+## 28. Quests
+
+**Purpose:** Optional objectives obtained from Rare and Epic Atlas nodes, stored in a dedicated Quests inventory and completed automatically by producing or obtaining matching atoms/compounds.
+
+### 28.1 Obtaining Quests
+- Exploring a Rare or Epic Atlas node rolls a **25% quest chance** at explore time. On success, the node yields a quest in place of its normal prize; the quest objective is generated when the node is explored.
+- A Rare node grants an **atom quest**: produce an atom with an exact nucleus number rolled from 5 to 95. Any electron configuration qualifies.
+- An Epic node grants a **compound quest** chosen uniformly from three types:
+  - **Exact compound:** produce a structurally identical compound matching a randomly generated valid connected compound with 3–32 atoms.
+  - **Chain count:** produce a compound with at least a rolled number of atoms (3–32).
+  - **Nucleus threshold:** produce a compound with at least 2 atoms where **every** atom has nucleus number strictly greater than a rolled threshold (5–95).
+- Quests are saved in the player's **Quests inventory** (a dedicated sidebar **Quests** page). Stored quests are unlimited; at most **3** can be active at a time.
+
+### 28.2 Activation, Completion and Abandoning
+- Activating a stored quest moves it to an active (in-progress) slot if fewer than 3 quests are active.
+- Only active quests detect completion. Detection applies to atoms/compounds newly produced or newly obtained after activation; existing stored items do not retroactively count.
+- A newly obtained item is not consumed and can complete every active quest it satisfies.
+- Completing a quest credits its reward immediately and removes the quest from the inventory.
+- Abandoning either a stored or an active quest removes it without reward.
+- Completion detection covers new production-component outputs (atoms and compounds) and compound prizes delivered from the Atlas.
+
+### 28.3 Rewards
+- Every quest grants **10,000 money + 10 × item value**.
+- Atom quests use the value of the atom that completed the quest (`AtomMoneyCalculator.CalculateMoney(atom)`).
+- Compound quests use the value of their generated target (the exact target for exact quests; the minimal qualifying target for threshold quests) and store the resulting fixed reward with the quest.
+- Quest state (type, number, target notation, reward and active status) is persisted in `GameSaveData.Quests`; old saves load with no quests.
 
 ---
 

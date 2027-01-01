@@ -107,6 +107,12 @@ public partial class GameStateService
                 .Where(IsCompoundProducer)
                 .Select(component => (Component: component, LogCount: component.Log.Count))
                 .ToList();
+            var questLogStarts = Quests.ActiveCount > 0
+                ? Grid.Components
+                    .Where(IsQuestProducer)
+                    .Select(component => (Component: component, LogCount: component.Log.Count))
+                    .ToList()
+                : new List<(Component Component, int LogCount)>();
             var codexCountBefore = Codex.Count;
             var tick = new GameTick(
                 Grid.Components, mediator: null, _connectors, WinCondition.TargetCompound, PowerUps, Codex);
@@ -129,6 +135,7 @@ public partial class GameStateService
                 }
             }
 
+            EvaluateTickQuestsLocked(questLogStarts);
             EvaluateTickAchievementsLocked(
                 tick.ContainerFilledThisTick,
                 producedCompounds,
@@ -141,6 +148,10 @@ public partial class GameStateService
 
     private static bool IsCompoundProducer(Component component) =>
         component is AtomicFuser or CompoundFuser or LinkEnhancer or CompoundEnricher or CompoundEnhancer;
+
+    private static bool IsQuestProducer(Component component) =>
+        component is AtomProducer or AtomAcceleratorComponent or AtomColliderComponent or EnhancerComponent
+            or AtomicFuser or CompoundFuser or LinkEnhancer or CompoundEnricher or CompoundEnhancer;
 
     /// <summary>
     /// Raises <see cref="Changed"/> after a handler completes an atomic mutation.

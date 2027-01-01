@@ -56,11 +56,43 @@ public sealed class GameSaveData
     /// <summary>Saved unlocked/claimed achievement state. Old saves start empty.</summary>
     public AchievementData Achievements { get; set; } = new();
 
+    /// <summary>Saved stored/active quests. Old saves start with no quests.</summary>
+    public QuestData Quests { get; set; } = new();
+
     /// <summary>
     /// Schematics purchased by the player. Full arrangements are embedded so a
     /// purchased schematic remains usable if the seller later delists it.
     /// </summary>
     public List<SchematicData> OwnedSchematics { get; set; } = new();
+
+    /// <summary>Saved quest inventory. Old saves have no quests.</summary>
+    public sealed class QuestData
+    {
+        /// <summary>Stored and active quests.</summary>
+        public List<SavedQuestData> Quests { get; set; } = new();
+    }
+
+    /// <summary>One saved quest definition and its active state.</summary>
+    public sealed class SavedQuestData
+    {
+        /// <summary>Stable quest identifier.</summary>
+        public Guid Id { get; set; }
+
+        /// <summary>Quest objective type as a <see cref="QuestType"/> value.</summary>
+        public int Type { get; set; }
+
+        /// <summary>Objective number (nucleus number, atom count or threshold).</summary>
+        public int Number { get; set; }
+
+        /// <summary>Formal notation of the generated target, or empty for atom quests.</summary>
+        public string TargetNotation { get; set; } = string.Empty;
+
+        /// <summary>Fixed reward money for compound quests.</summary>
+        public double RewardMoney { get; set; }
+
+        /// <summary>Whether the quest is currently active.</summary>
+        public bool IsActive { get; set; }
+    }
 
     /// <summary>Saved achievement progress. Old saves have no achievements.</summary>
     public sealed class AchievementData

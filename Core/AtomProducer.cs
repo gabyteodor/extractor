@@ -181,7 +181,7 @@ public class AtomProducer : Component
             remaining -= secondsNeeded;
             var producedAtom = new Compound(new Atom(_cycleSides[0], _cycleSides[1], _cycleSides[2], _cycleSides[3], _cycleNucleus));
             _outputs.Enqueue(producedAtom);
-            MarkProcessed(producedAtom);
+            MarkProcessed(producedAtom, Component.ProducedAtomAction);
             produced++;
             _inProgress = false;
             CycleProgress = 0;

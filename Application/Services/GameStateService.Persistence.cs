@@ -51,6 +51,7 @@ public partial class GameStateService
                 PowerUps = PowerUps.CaptureData(),
                 Codex = Codex.CaptureData(),
                 Achievements = Achievements.CaptureData(),
+                Quests = Quests.CaptureData(),
                 OwnedSchematics = _ownedSchematics
                     .Select(SchematicSerializer.Capture)
                     .ToList()
@@ -149,6 +150,7 @@ public partial class GameStateService
             _connectionActivity.Clear();
             _pendingAtlasRewards.Clear();
             _ownedSchematics.Clear();
+            Quests.Clear();
 
             foreach (var savedNode in data.TechNodes)
             {
@@ -210,6 +212,7 @@ public partial class GameStateService
             PowerUps.Restore(data.PowerUps, IsValidPowerUpTarget);
             Codex.Restore(data.Codex);
             Achievements.Restore(data.Achievements);
+            Quests.Restore(data.Quests);
             ResetAchievementBaselinesLocked();
         }
 

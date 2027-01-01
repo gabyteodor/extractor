@@ -52,7 +52,10 @@ public enum AtlasPrizeType
     Special,
 
     /// <summary>A random component instance added to the inventory.</summary>
-    Component
+    Component,
+
+    /// <summary>A quest added to the player's Quests inventory.</summary>
+    Quest
 }
 
 /// <summary>
@@ -87,9 +90,22 @@ public sealed class AtlasPrize
             ? DescribeCompound(compound)
             : "Compound",
         AtlasPrizeType.Component => DescribeComponent(Detail),
+        AtlasPrizeType.Quest => TryDecodeQuest(out var quest) && quest is not null
+            ? $"Quest: {quest.DescribeObjective()}"
+            : "Quest",
         AtlasPrizeType.Special => "Special prize (coming soon)",
         _ => "Unknown prize"
     };
+
+    /// <summary>Decodes the quest stored in a <see cref="AtlasPrizeType.Quest"/> detail.</summary>
+    /// <param name="quest">The decoded quest, or null when the detail is invalid.</param>
+    /// <returns>true when the detail contains a valid quest.</returns>
+    public bool TryDecodeQuest(out Quest? quest)
+    {
+        quest = null;
+        if (Type != AtlasPrizeType.Quest) return false;
+        return QuestFactory.TryDecodeDetail(Detail, out quest);
+    }
 
     /// <summary>Decodes the compound stored in a <see cref="AtlasPrizeType.Compound"/> detail.</summary>
     /// <param name="compound">The decoded compound, or null when the detail is invalid.</param>
@@ -141,8 +157,36 @@ public sealed class AtlasNode
     /// <summary>Rarity, fixed on special coordinates and rolled elsewhere.</summary>
     public AtlasRarity Rarity { get; set; }
 
-    /// <summary>The prize, or null for the origin.</summary>
-    public AtlasPrize? Prize { get; set; }
+    private AtlasPrize? _prize;
+
+    /// <summary>
+    /// The prize, or null for the origin. Setting this property explicitly marks
+    /// the prize as fixed so exploring does not reroll a quest chance over it.
+    /// </summary>
+    public AtlasPrize? Prize
+    {
+        get => _prize;
+        set
+        {
+            _prize = value;
+            PrizeFromReveal = false;
+        }
+    }
+
+    /// <summary>Whether the prize was rolled with the node and may still roll a quest on explore.</summary>
+    internal bool PrizeFromReveal { get; private set; }
+
+    internal void SetPrizeFromReveal(AtlasPrize? prize)
+    {
+        _prize = prize;
+        PrizeFromReveal = prize is not null;
+    }
+
+    internal void SetExplorePrize(AtlasPrize prize)
+    {
+        _prize = prize;
+        PrizeFromReveal = false;
+    }
 
     /// <summary>Whether the player can see this node.</summary>
     public bool IsRevealed { get; set; }
@@ -169,6 +213,9 @@ public sealed class Atlas
 
     /// <summary>Money charged per unit of Manhattan distance when exploring.</summary>
     public const double CostPerDistance = 100;
+
+    /// <summary>Chance for a Rare or Epic node to yield a quest when explored.</summary>
+    public const int QuestChancePercent = 25;
 
     /// <summary>Repeatable tech node ids eligible for an upgrade prize.</summary>
     public static IReadOnlyList<string> UpgradeNodeIds { get; } = Array.AsReadOnly(new[]
@@ -272,6 +319,24 @@ public sealed class Atlas
         }
 
         var node = _nodes[(x, y)];
+        if (!node.IsExplored)
+        {
+            if (node.Prize is null)
+                node.SetPrizeFromReveal(RollPrize(node.Rarity));
+
+            if (node.PrizeFromReveal
+                && node.Rarity is AtlasRarity.Rare or AtlasRarity.Epic
+                && _random.Next(100) < QuestChancePercent)
+            {
+                var quest = QuestFactory.CreateForRarity(node.Rarity, _random);
+                node.SetExplorePrize(new AtlasPrize
+                {
+                    Type = AtlasPrizeType.Quest,
+                    Detail = QuestFactory.EncodeDetail(quest)
+                });
+            }
+        }
+
         node.IsExplored = true;
         node.IsRevealed = true;
         RevealAround(x, y);
@@ -396,70 +461,8 @@ public sealed class Atlas
             _ => 2
         };
 
-        var positions = new List<(int X, int Y)> { (0, 0) };
-        var edges = new List<((int X, int Y) From, (int X, int Y) To, int Strength)>();
-        var directions = new[] { (X: 1, Y: 0), (X: -1, Y: 0), (X: 0, Y: 1), (X: 0, Y: -1) };
-
-        while (positions.Count < atomCount)
-        {
-            var candidates = new List<((int X, int Y) Parent, (int X, int Y) Position)>();
-            foreach (var position in positions)
-            {
-                foreach (var direction in directions)
-                {
-                    var neighbor = (position.X + direction.X, position.Y + direction.Y);
-                    if (!positions.Contains(neighbor))
-                        candidates.Add((position, neighbor));
-                }
-            }
-
-            var choice = candidates[rng.Next(candidates.Count)];
-            positions.Add(choice.Position);
-            edges.Add((choice.Parent, choice.Position, rng.Next(1, 5)));
-        }
-
-        var sides = new Dictionary<(int X, int Y), int[]>();
-        foreach (var position in positions)
-        {
-            var electronSides = new int[4];
-            for (var side = 0; side < electronSides.Length; side++)
-                electronSides[side] = rng.Next(0, 5);
-            sides[position] = electronSides;
-        }
-
-        foreach (var edge in edges)
-        {
-            var fromSide = SideIndexForStep(edge.To.X - edge.From.X, edge.To.Y - edge.From.Y);
-            var toSide = SideIndexForStep(edge.From.X - edge.To.X, edge.From.Y - edge.To.Y);
-            sides[edge.From][fromSide] = edge.Strength;
-            sides[edge.To][toSide] = edge.Strength;
-        }
-
-        var compound = new Compound("*");
-        foreach (var position in positions)
-        {
-            var electronSides = sides[position];
-            var atom = new Atom(
-                electronSides[0], electronSides[1], electronSides[2], electronSides[3],
-                rng.Next(1, 100));
-            compound.Atoms.Add(new PositionedAtom(atom, position.X, position.Y));
-        }
-
-        foreach (var edge in edges)
-            compound.Bonds.Add(new CompoundBond(edge.From, edge.To, edge.Strength));
-
-        compound.Normalize();
-        return compound;
+        return RandomCompoundFactory.Create(atomCount, rng);
     }
-
-    private static int SideIndexForStep(int dx, int dy) => (dx, dy) switch
-    {
-        (0, 1) => 0,  // Top
-        (1, 0) => 1,  // Right
-        (0, -1) => 2, // Bottom
-        (-1, 0) => 3, // Left
-        _ => 0
-    };
 
     /// <summary>
     /// Captures every known node for saving.
@@ -506,12 +509,16 @@ public sealed class Atlas
 
             if (saved.PrizeType >= 0 && Enum.IsDefined(typeof(AtlasPrizeType), saved.PrizeType))
             {
-                node.Prize = new AtlasPrize
+                var prize = new AtlasPrize
                 {
                     Type = (AtlasPrizeType)saved.PrizeType,
                     Money = saved.PrizeMoney,
                     Detail = saved.PrizeDetail ?? string.Empty
                 };
+                if (saved.IsExplored)
+                    node.Prize = prize;
+                else
+                    node.SetPrizeFromReveal(prize);
             }
 
             _nodes[(saved.X, saved.Y)] = node;
@@ -547,12 +554,13 @@ public sealed class Atlas
                 var rarity = HasFixedRarity(x, y, out var fixedRarity)
                     ? fixedRarity
                     : RollRarity(_random.Next(100));
-                _nodes[(x, y)] = new AtlasNode(x, y)
+                var node = new AtlasNode(x, y)
                 {
                     Rarity = rarity,
-                    Prize = RollPrize(rarity),
                     IsRevealed = true
                 };
+                node.SetPrizeFromReveal(RollPrize(rarity));
+                _nodes[(x, y)] = node;
             }
         }
     }

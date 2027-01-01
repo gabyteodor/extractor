@@ -145,7 +145,7 @@ public class EnhancerComponent : Component
                 var result = new Compound(Transform(_templateAtom));
                 _outputQueue.Enqueue(result);
                 LastTransformed = result;
-                MarkProcessed(result);
+                MarkProcessed(result, Component.ProducedAtomAction);
                 _templateAtom = null;
                 TemplateCount = 0;
             }

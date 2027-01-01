@@ -49,6 +49,11 @@ public class Component
     public const string ProducedCompoundAction = "Produced compound";
 
     /// <summary>
+    /// Log action used when a component successfully creates an atom.
+    /// </summary>
+    public const string ProducedAtomAction = "Produced atom";
+
+    /// <summary>
     /// Unique identifier for the component type.
     /// </summary>
     public string TypeId { get; set; }

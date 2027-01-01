@@ -145,3 +145,9 @@ Achievements (GAME_SPEC.md section 27)
 - A dedicated Achievements page in the sidebar lists every achievement with its condition, progress, reward and locked/completed/claimed status; unlocked rewards are claimed once with a Claim button.
 - Conditions cover filling a container, creating compounds/cycles/squares/large/inert compounds, Codex discovery, schematic creation and market sales, first power-up activation, atlas exploration (10 nodes and a Mythic node), 100,000 money and 100 stored container items.
 - Rewards grant money and free inventory components (queued when inventory is full); unlocked, claimed and progress state persist, and old saves start with no achievements unlocked.
+
+Quests (GAME_SPEC.md section 28)
+
+- Exploring a Rare or Epic Atlas node rolls a 25% quest chance at explore time. Rare nodes award an atom quest (exact nucleus number 5–95); Epic nodes award a compound quest (exact generated 3–32 atom compound, compound with at least 3–32 atoms, or compound of 2+ atoms whose nuclei all exceed 5–95). Existing revealed-but-unexplored nodes roll this chance when explored.
+- The dedicated **Quests** sidebar page lists stored quests and up to 3 active quests. Stored quests can be activated or abandoned; active quests can be abandoned. Completing a quest automatically removes it and credits 10,000 + 10× item value.
+- Active quests detect newly produced atoms/compounds after activation (production outputs and Atlas compound prizes); items are not consumed and every matching active quest completes. Stored/active quests and generated targets persist in the save.

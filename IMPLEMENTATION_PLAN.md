@@ -292,6 +292,12 @@ This plan implements the "Elemental Synthesis" game specification based on the c
 - Money and free inventory component rewards (queued when inventory is full); unlocked/claimed/progress state persists with old-save compatibility.
 - **Tests:** Core achievement catalog/state, Application event/claim/persistence tests and Web Achievements page tests.
 
+### Phase 10: Quests (GAME_SPEC.md §28) ✅ Implemented
+- Exploring a Rare or Epic Atlas node rolls a 25% quest chance at explore time; Rare yields an atom quest (exact nucleus 5–95), Epic yields a compound quest (exact compound, atom count threshold 3–32, or all atoms above nucleus threshold 5–95).
+- Dedicated Quests page stores unactivated quests and enforces max 3 active; stored/active quests can be activated and abandoned, completion removes the quest and credits 10,000 + 10× item value.
+- Active quests detect new production outputs and Atlas compound prizes; items are not consumed and all matching active quests complete. Quest state persists with old-save compatibility.
+- **Tests:** Core quest generation/matching/targets/inventory/Atlas tests, Application acquisition/completion/persistence tests and Web Quests page tests.
+
 **6.4 Local test account (development only)**
 - Account: `test@test.com` - activated in the SQL Express development database.
 - Password reminder: `T1-8t`

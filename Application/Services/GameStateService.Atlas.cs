@@ -82,6 +82,12 @@ public partial class GameStateService
                     ApplyPurchasedTechEffects();
                 }
             }
+            else if (prize is { Type: AtlasPrizeType.Quest }
+                && QuestFactory.TryDecodeDetail(prize.Detail, out var quest)
+                && quest is not null)
+            {
+                Quests.Add(quest);
+            }
             else if (prize is { Type: AtlasPrizeType.Component or AtlasPrizeType.Compound })
             {
                 if (!TryDeliverAtlasRewardLocked(prize))
@@ -171,7 +177,9 @@ public partial class GameStateService
                 container.SetAlarmsEnabled(false);
                 if (!container.TryAdd(compound)) return true;
 
-                return Inventory.AddComponent(container);
+                var added = Inventory.AddComponent(container);
+                if (added) EvaluateActiveQuestsForMatterLocked(compound);
+                return added;
             }
             default:
                 return true;

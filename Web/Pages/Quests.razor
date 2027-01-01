@@ -1,0 +1,155 @@
+@page "/quests"
+@attribute [Authorize]
+@inject IMediator Mediator
+@inject GameStateService GameState
+@implements IDisposable
+
+<PageTitle>Quests - Elemental Synthesis</PageTitle>
+
+<div class="quests-page">
+    <div class="page-header">
+        <h1><span class="page-icon">📜</span>Quests</h1>
+        <p>Activate up to three quests earned from Rare and Epic Atlas nodes and earn money by fulfilling them.</p>
+    </div>
+
+    <div class="quests-resources">
+        <span>Active: <strong>@GameState.ActiveQuestCount / @QuestInventory.MaxActiveQuests</strong></span>
+        <span>Stored: <strong>@GameState.GetStoredQuests().Count</strong></span>
+        <span>Money: <strong>@GameState.Money.ToString("F0")</strong></span>
+        <NavLink href="game" class="quests-game-link">Open game</NavLink>
+    </div>
+
+    @if (resultMessage is not null)
+    {
+        <div class="result @(resultSucceeded ? "success" : "error")"
+             role="@(resultSucceeded ? "status" : "alert")">
+            @resultMessage
+        </div>
+    }
+
+    <section class="quests-section">
+        <h2>Active quests</h2>
+        @if (GameState.GetActiveQuests().Count == 0)
+        {
+            <p class="quests-empty">No active quests. Activate one from your stored quests.</p>
+        }
+        else
+        {
+            <div class="quests-grid">
+                @foreach (var quest in GameState.GetActiveQuests())
+                {
+                    <article class="quest-card active @(quest.IsEpic ? "epic" : "rare")" @key="quest.Id">
+                        <div class="quest-card-heading">
+                            <h3>@quest.RarityLabel quest</h3>
+                            <span class="quest-status">In progress</span>
+                        </div>
+                        <p class="quest-objective">@quest.DescribeObjective()</p>
+                        @if (quest.Type == QuestType.CompoundExact && quest.TargetCompound is not null)
+                        {
+                            <div class="quest-target">
+                                <CompoundView Compound="quest.TargetCompound" AtomSize="44" BondLength="8" />
+                                <code class="quest-target-notation">@quest.TargetNotation</code>
+                            </div>
+                        }
+                        <p class="quest-reward">Reward: @quest.DescribeReward()</p>
+                        <div class="quest-actions">
+                            <button type="button" class="quest-abandon" disabled="@busy"
+                                    @onclick="async () => await Abandon(quest)">
+                                Abandon
+                            </button>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="quests-section">
+        <h2>Stored quests</h2>
+        @if (GameState.GetStoredQuests().Count == 0)
+        {
+            <p class="quests-empty">No stored quests. Explore Rare and Epic Atlas nodes to find more.</p>
+        }
+        else
+        {
+            <div class="quests-grid">
+                @foreach (var quest in GameState.GetStoredQuests())
+                {
+                    <article class="quest-card stored @(quest.IsEpic ? "epic" : "rare")" @key="quest.Id">
+                        <div class="quest-card-heading">
+                            <h3>@quest.RarityLabel quest</h3>
+                            <span class="quest-status">Stored</span>
+                        </div>
+                        <p class="quest-objective">@quest.DescribeObjective()</p>
+                        @if (quest.Type == QuestType.CompoundExact && quest.TargetCompound is not null)
+                        {
+                            <div class="quest-target">
+                                <CompoundView Compound="quest.TargetCompound" AtomSize="44" BondLength="8" />
+                                <code class="quest-target-notation">@quest.TargetNotation</code>
+                            </div>
+                        }
+                        <p class="quest-reward">Reward: @quest.DescribeReward()</p>
+                        <div class="quest-actions">
+                            <button type="button" class="quest-activate" disabled="@busy"
+                                    @onclick="async () => await Activate(quest)">
+                                Activate
+                            </button>
+                            <button type="button" class="quest-abandon" disabled="@busy"
+                                    @onclick="async () => await Abandon(quest)">
+                                Abandon
+                            </button>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    private string? resultMessage;
+    private bool resultSucceeded;
+    private bool busy;
+
+    protected override void OnInitialized() => GameState.Changed += OnGameStateChanged;
+
+    private void OnGameStateChanged(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => GameState.Changed -= OnGameStateChanged;
+
+    private async Task Activate(Quest quest)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            var response = await Mediator.Send(new ActivateQuestCommand(quest.Id));
+            resultSucceeded = response.Success;
+            resultMessage = response.Success
+                ? $"Activated quest: {quest.DescribeObjective()}"
+                : response.Error ?? "The quest could not be activated.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Abandon(Quest quest)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            var response = await Mediator.Send(new AbandonQuestCommand(quest.Id));
+            resultSucceeded = response.Success;
+            resultMessage = response.Success
+                ? $"Abandoned quest: {quest.DescribeObjective()}"
+                : response.Error ?? "The quest could not be abandoned.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

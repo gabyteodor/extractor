@@ -229,7 +229,7 @@ public class AtomColliderComponent : Component
             {
                 var output = new Compound(result);
                 _outputQueue.Enqueue(output);
-                MarkProcessed(output);
+                MarkProcessed(output, Component.ProducedAtomAction);
             }
         }
 
